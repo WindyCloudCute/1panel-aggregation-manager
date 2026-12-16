@@ -11,8 +11,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Logs;
 
 /// <summary>P10 系统日志查询（只读）：面板/系统/容器/网站四个范围，多节点并发聚合、按节点隔离错误。</summary>
-public interface ILogService
-{
+public interface ILogService {
     /// <summary>按范围查询日志；容器/网站范围需要对应上下文参数。</summary>
     Task<LogQueryResult> QueryAsync(LogQuery query, CancellationToken cancellationToken);
 
@@ -24,8 +23,7 @@ public interface ILogService
 /// 日志查询服务：逐节点并发调用 1Panel（并发上限/单节点超时/整轮预算），单节点失败不影响其他节点；
 /// 结果统一行模型并对行数、单行长度与总字节数做上限截断。不落盘、不跟随流。
 /// </summary>
-public sealed class LogService : ILogService
-{
+public sealed class LogService : ILogService {
     private const int MaxLineLength = 8192;
 
     private const int DefaultLimit = 200;
@@ -45,8 +43,7 @@ public sealed class LogService : ILogService
         IContainerLogClientFactory containerLogFactory,
         LogOptions options,
         TimeProvider time,
-        ILogger<LogService> logger)
-    {
+        ILogger<LogService> logger) {
         _nodes = nodes;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -56,8 +53,7 @@ public sealed class LogService : ILogService
         _logger = logger;
     }
 
-    public async Task<LogQueryResult> QueryAsync(LogQuery query, CancellationToken cancellationToken)
-    {
+    public async Task<LogQueryResult> QueryAsync(LogQuery query, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(query);
         ValidateQuery(query);
 
@@ -91,8 +87,7 @@ public sealed class LogService : ILogService
             _time.GetUtcNow());
     }
 
-    public async Task<LogFilterOptions> GetFilterOptionsAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<LogFilterOptions> GetFilterOptionsAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var nodes = await ResolveNodesAsync(nodeId, cancellationToken).ConfigureAwait(false);
 
         using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -131,23 +126,16 @@ public sealed class LogService : ILogService
         LogQuery query,
         SemaphoreSlim semaphore,
         CancellationToken budgetToken,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
+        CancellationToken cancellationToken) {
+        try {
             await semaphore.WaitAsync(budgetToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             return Failed(node, "整轮查询预算已用完，未执行该节点。", PanelErrorKind.Timeout, TimeSpan.Zero);
         }
 
-        try
-        {
+        try {
             return await QueryNodeAsync(node, limit, query, budgetToken, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
+        } finally {
             semaphore.Release();
         }
     }
@@ -157,17 +145,14 @@ public sealed class LogService : ILogService
         int limit,
         LogQuery query,
         CancellationToken budgetToken,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         using var nodeCts = CancellationTokenSource.CreateLinkedTokenSource(budgetToken);
         nodeCts.CancelAfter(_options.NodeTimeout);
 
-        try
-        {
+        try {
             using var client = _clientFactory.Create(BuildDescriptor(node));
-            var payload = query.Scope switch
-            {
+            var payload = query.Scope switch {
                 LogScope.Panel => await QueryPanelAsync(client, node, limit, query, nodeCts.Token).ConfigureAwait(false),
                 LogScope.System => await QuerySystemAsync(client, node, limit, query, nodeCts.Token).ConfigureAwait(false),
                 LogScope.Container => await QueryContainerAsync(node, limit, query, nodeCts.Token).ConfigureAwait(false),
@@ -186,21 +171,17 @@ public sealed class LogService : ILogService
                 payload.Error,
                 payload.ErrorMessage,
                 stopwatch.Elapsed);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             return Failed(
                 node,
                 $"读取日志超时（超过 {_options.NodeTimeoutSeconds} 秒）。",
                 PanelErrorKind.Timeout,
                 stopwatch.Elapsed);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
+        } catch (PanelFleet.Application.Overview.PanelCallException exception) {
+            return Failed(node, exception.Error.Message, exception.Error.Kind, stopwatch.Elapsed);
+        } catch (Exception exception) when (exception is not OutOfMemoryException) {
             _logger.LogWarning(exception, "读取节点日志异常 节点 {NodeId} 范围 {Scope}", node.Id, query.Scope);
             return Failed(
                 node,
@@ -215,16 +196,13 @@ public sealed class LogService : ILogService
         NodeRecord node,
         int limit,
         LogQuery query,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var pageSize = Math.Clamp(limit, 1, 200);
         var login = string.Equals(NormalizePanelLog(query.PanelLog), "login", StringComparison.Ordinal);
         var keyword = NormalizeText(query.Keyword);
 
-        if (login)
-        {
-            var body = new
-            {
+        if (login) {
+            var body = new {
                 page = 1,
                 pageSize,
                 info = keyword,
@@ -234,8 +212,7 @@ public sealed class LogService : ILogService
             var result = await client
                 .PostAsync<PagedLogItemsDto<PanelLoginLogDto>>(LogRoutes.PanelLogin, body, cancellationToken)
                 .ConfigureAwait(false);
-            if (result.Error is not null)
-            {
+            if (result.Error is not null) {
                 return NodePayload.FromError(result.Error);
             }
 
@@ -248,8 +225,7 @@ public sealed class LogService : ILogService
         var operation = await client
             .PostAsync<PagedLogItemsDto<PanelOperationLogDto>>(LogRoutes.PanelOperation, operationBody, cancellationToken)
             .ConfigureAwait(false);
-        if (operation.Error is not null)
-        {
+        if (operation.Error is not null) {
             return NodePayload.FromError(operation.Error);
         }
 
@@ -263,11 +239,9 @@ public sealed class LogService : ILogService
         NodeRecord node,
         int limit,
         LogQuery query,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var pageSize = Math.Clamp(limit, 1, 500);
-        var body = new
-        {
+        var body = new {
             pageSize,
             cursor = NormalizeText(query.Cursor),
             startTime = query.StartTime?.ToString("O", CultureInfo.InvariantCulture),
@@ -280,8 +254,7 @@ public sealed class LogService : ILogService
         var result = await client
             .PostAsync<SystemLogPageDto>(LogRoutes.SystemRead, body, cancellationToken)
             .ConfigureAwait(false);
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return NodePayload.FromError(result.Error);
         }
 
@@ -302,8 +275,7 @@ public sealed class LogService : ILogService
         NodeRecord node,
         int limit,
         LogQuery query,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var container = query.Container!.Trim();
         var since = query.StartTime is { } start
             ? start.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)
@@ -316,8 +288,7 @@ public sealed class LogService : ILogService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (read.Error is not null)
-        {
+        if (read.Error is not null) {
             return new NodePayload(
                 [],
                 read.Truncated,
@@ -340,24 +311,19 @@ public sealed class LogService : ILogService
         NodeRecord node,
         int limit,
         LogQuery query,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var input = query.Website!.Trim();
         long siteId;
         string siteLabel;
 
-        if (long.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numericId))
-        {
+        if (long.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numericId)) {
             siteId = numericId;
             siteLabel = input;
-        }
-        else
-        {
+        } else {
             var search = await client
                 .PostAsync<WebsiteLogTargetPageDto>(
                     LogRoutes.WebsiteSearch,
-                    new
-                    {
+                    new {
                         page = 1,
                         pageSize = 20,
                         name = input,
@@ -366,14 +332,12 @@ public sealed class LogService : ILogService
                     },
                     cancellationToken)
                 .ConfigureAwait(false);
-            if (search.Error is not null)
-            {
+            if (search.Error is not null) {
                 return NodePayload.FromError(search.Error);
             }
 
             var target = FindWebsite(search.Data?.Items, input);
-            if (target is null)
-            {
+            if (target is null) {
                 return new NodePayload(
                     [],
                     false,
@@ -398,16 +362,14 @@ public sealed class LogService : ILogService
                 new { id = siteId, logType, page = 1, pageSize },
                 cancellationToken)
             .ConfigureAwait(false);
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return NodePayload.FromError(result.Error);
         }
 
         var content = result.Data?.Content;
         var lines = SplitLines(content);
         var truncated = result.Data is { End: false } || lines.Count > limit;
-        if (lines.Count > limit)
-        {
+        if (lines.Count > limit) {
             lines = lines.Skip(lines.Count - limit).ToList();
         }
 
@@ -423,19 +385,14 @@ public sealed class LogService : ILogService
         NodeRecord node,
         SemaphoreSlim semaphore,
         CancellationToken budgetToken,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
+        CancellationToken cancellationToken) {
+        try {
             await semaphore.WaitAsync(budgetToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             return new FilterNodeResult([], [], Failed: true);
         }
 
-        try
-        {
+        try {
             using var nodeCts = CancellationTokenSource.CreateLinkedTokenSource(budgetToken);
             nodeCts.CancelAfter(_options.NodeTimeout);
             using var client = _clientFactory.Create(BuildDescriptor(node));
@@ -448,30 +405,23 @@ public sealed class LogService : ILogService
             var files = await filesTask.ConfigureAwait(false);
             var failed = services.Error is not null || files.Error is not null;
             return new FilterNodeResult(services.Data ?? [], files.Data ?? [], failed);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
+        } catch (PanelFleet.Application.Overview.PanelCallException) {
+            return new FilterNodeResult([], [], Failed: true);
+        } catch (Exception exception) when (exception is not OutOfMemoryException) {
             _logger.LogWarning(exception, "读取节点日志过滤选项失败 节点 {NodeId}", node.Id);
             return new FilterNodeResult([], [], Failed: true);
-        }
-        finally
-        {
+        } finally {
             semaphore.Release();
         }
     }
 
-    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
-        if (nodeId is { } id)
-        {
+        if (nodeId is { } id) {
             var record = records.FirstOrDefault(item => item.Id.Value == id);
-            if (record is null || !record.IsEnabled)
-            {
+            if (record is null || !record.IsEnabled) {
                 throw new LogNodeNotFoundException(id);
             }
 
@@ -481,20 +431,16 @@ public sealed class LogService : ILogService
         return records.Where(record => record.IsEnabled).ToArray();
     }
 
-    private static void ValidateQuery(LogQuery query)
-    {
-        if (query.Scope == LogScope.Container && string.IsNullOrWhiteSpace(query.Container))
-        {
+    private static void ValidateQuery(LogQuery query) {
+        if (query.Scope == LogScope.Container && string.IsNullOrWhiteSpace(query.Container)) {
             throw new LogValidationException("容器日志查询需要指定容器名（container）。");
         }
 
-        if (query.Scope == LogScope.Website && string.IsNullOrWhiteSpace(query.Website))
-        {
+        if (query.Scope == LogScope.Website && string.IsNullOrWhiteSpace(query.Website)) {
             throw new LogValidationException("网站日志查询需要指定网站域名或 id（website）。");
         }
 
-        if (query.StartTime is { } start && query.EndTime is { } end && start > end)
-        {
+        if (query.StartTime is { } start && query.EndTime is { } end && start > end) {
             throw new LogValidationException("开始时间不能晚于结束时间。");
         }
     }
@@ -505,41 +451,34 @@ public sealed class LogService : ILogService
         IEnumerable<LogEntry> entries,
         LogQuery query,
         int limit,
-        out bool truncated)
-    {
+        out bool truncated) {
         truncated = false;
         var keyword = NormalizeText(query.Keyword);
         var result = new List<LogEntry>(Math.Min(limit, 256));
         long bytes = 0;
 
-        foreach (var entry in entries)
-        {
-            if (keyword is { Length: > 0 } && !ContainsKeyword(entry, keyword))
-            {
+        foreach (var entry in entries) {
+            if (keyword is { Length: > 0 } && !ContainsKeyword(entry, keyword)) {
                 continue;
             }
 
-            if (query.StartTime is { } start && entry.Timestamp is { } entryTime && entryTime < start)
-            {
+            if (query.StartTime is { } start && entry.Timestamp is { } entryTime && entryTime < start) {
                 continue;
             }
 
-            if (query.EndTime is { } end && entry.Timestamp is { } entryEndTime && entryEndTime > end)
-            {
+            if (query.EndTime is { } end && entry.Timestamp is { } entryEndTime && entryEndTime > end) {
                 continue;
             }
 
             var message = TruncateLine(entry.Message);
             var detail = entry.Detail is null ? null : TruncateLine(entry.Detail);
-            if (message.Length < entry.Message.Length || (entry.Detail is { } rawDetail && detail!.Length < rawDetail.Length))
-            {
+            if (message.Length < entry.Message.Length || (entry.Detail is { } rawDetail && detail!.Length < rawDetail.Length)) {
                 truncated = true;
             }
 
             var size = Encoding.UTF8.GetByteCount(message)
                 + (detail is null ? 0 : Encoding.UTF8.GetByteCount(detail));
-            if (result.Count >= limit || bytes + size > _options.MaxBytes)
-            {
+            if (result.Count >= limit || bytes + size > _options.MaxBytes) {
                 truncated = true;
                 break;
             }
@@ -557,32 +496,26 @@ public sealed class LogService : ILogService
         || (entry.Service?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false)
         || (entry.Level?.Contains(keyword, StringComparison.OrdinalIgnoreCase) ?? false);
 
-    private static LogEntry MapOperationEntry(PanelOperationLogDto item)
-    {
+    private static LogEntry MapOperationEntry(PanelOperationLogDto item) {
         var message = FirstNonEmpty(item.DetailZH, item.Message, item.Path, "（无描述）");
         var detailParts = new List<string>(4);
-        if (!string.IsNullOrWhiteSpace(item.Method))
-        {
+        if (!string.IsNullOrWhiteSpace(item.Method)) {
             detailParts.Add(item.Method.Trim().ToUpperInvariant());
         }
 
-        if (!string.IsNullOrWhiteSpace(item.Path))
-        {
+        if (!string.IsNullOrWhiteSpace(item.Path)) {
             detailParts.Add(item.Path.Trim());
         }
 
-        if (!string.IsNullOrWhiteSpace(item.User))
-        {
+        if (!string.IsNullOrWhiteSpace(item.User)) {
             detailParts.Add(item.User.Trim());
         }
 
-        if (!string.IsNullOrWhiteSpace(item.Ip))
-        {
+        if (!string.IsNullOrWhiteSpace(item.Ip)) {
             detailParts.Add(item.Ip.Trim());
         }
 
-        if (item.Latency is { } latency && latency > 0)
-        {
+        if (item.Latency is { } latency && latency > 0) {
             detailParts.Add((latency / 1_000_000d).ToString("0.#", CultureInfo.InvariantCulture) + " ms");
         }
 
@@ -595,29 +528,24 @@ public sealed class LogService : ILogService
             item.CreatedAt);
     }
 
-    private static LogEntry MapLoginEntry(PanelLoginLogDto item)
-    {
+    private static LogEntry MapLoginEntry(PanelLoginLogDto item) {
         var message = FirstNonEmpty(
             item.Message,
             string.Equals(item.Status, "Success", StringComparison.OrdinalIgnoreCase) ? "登录成功" : "登录失败");
         var detailParts = new List<string>(4);
-        if (!string.IsNullOrWhiteSpace(item.User))
-        {
+        if (!string.IsNullOrWhiteSpace(item.User)) {
             detailParts.Add(item.User.Trim());
         }
 
-        if (!string.IsNullOrWhiteSpace(item.Ip))
-        {
+        if (!string.IsNullOrWhiteSpace(item.Ip)) {
             detailParts.Add(item.Ip.Trim());
         }
 
-        if (!string.IsNullOrWhiteSpace(item.Address))
-        {
+        if (!string.IsNullOrWhiteSpace(item.Address)) {
             detailParts.Add(item.Address.Trim());
         }
 
-        if (!string.IsNullOrWhiteSpace(item.Agent))
-        {
+        if (!string.IsNullOrWhiteSpace(item.Agent)) {
             detailParts.Add(TruncateLine(item.Agent.Trim()));
         }
 
@@ -638,8 +566,7 @@ public sealed class LogService : ILogService
         null,
         null);
 
-    private static string? MapPriority(string? priority) => priority?.Trim() switch
-    {
+    private static string? MapPriority(string? priority) => priority?.Trim() switch {
         "0" => "紧急",
         "1" => "警报",
         "2" => "严重",
@@ -653,18 +580,15 @@ public sealed class LogService : ILogService
 
     private static WebsiteLogTargetDto? FindWebsite(
         IReadOnlyList<WebsiteLogTargetDto>? items,
-        string input)
-    {
-        if (items is not { Count: > 0 })
-        {
+        string input) {
+        if (items is not { Count: > 0 }) {
             return null;
         }
 
         var exact = items.FirstOrDefault(item =>
             string.Equals(item.PrimaryDomain, input, StringComparison.OrdinalIgnoreCase)
             || string.Equals(item.Alias, input, StringComparison.OrdinalIgnoreCase));
-        if (exact is not null)
-        {
+        if (exact is not null) {
             return exact;
         }
 
@@ -674,10 +598,8 @@ public sealed class LogService : ILogService
         return contains ?? (items.Count == 1 ? items[0] : null);
     }
 
-    private static List<string> SplitLines(string? content)
-    {
-        if (string.IsNullOrEmpty(content))
-        {
+    private static List<string> SplitLines(string? content) {
+        if (string.IsNullOrEmpty(content)) {
             return [];
         }
 
@@ -686,10 +608,8 @@ public sealed class LogService : ILogService
             .Replace('\r', '\n')
             .Split('\n');
         var result = new List<string>(lines.Length);
-        foreach (var line in lines)
-        {
-            if (line.Length == 0 && result.Count == lines.Length - 1)
-            {
+        foreach (var line in lines) {
+            if (line.Length == 0 && result.Count == lines.Length - 1) {
                 continue;
             }
 
@@ -699,10 +619,8 @@ public sealed class LogService : ILogService
         return result;
     }
 
-    private static string TruncateLine(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
+    private static string TruncateLine(string? value) {
+        if (string.IsNullOrEmpty(value)) {
             return string.Empty;
         }
 
@@ -721,12 +639,9 @@ public sealed class LogService : ILogService
     private static string NormalizeLogType(string? value) =>
         string.Equals(value?.Trim(), "error", StringComparison.OrdinalIgnoreCase) ? "error" : "access";
 
-    private static string FirstNonEmpty(params string?[] values)
-    {
-        foreach (var value in values)
-        {
-            if (!string.IsNullOrWhiteSpace(value))
-            {
+    private static string FirstNonEmpty(params string?[] values) {
+        foreach (var value in values) {
+            if (!string.IsNullOrWhiteSpace(value)) {
                 return value.Trim();
             }
         }
@@ -751,14 +666,8 @@ public sealed class LogService : ILogService
         message,
         elapsed);
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 
     /// <summary>单节点日志查询载荷（错误与数据互斥）。</summary>
     private sealed record NodePayload(
@@ -768,8 +677,7 @@ public sealed class LogService : ILogService
         bool HasMore,
         string? NextCursor,
         PanelError? Error,
-        string? ErrorMessage)
-    {
+        string? ErrorMessage) {
         public static NodePayload FromError(PanelError error) =>
             new([], false, null, false, null, error, error.Message);
     }

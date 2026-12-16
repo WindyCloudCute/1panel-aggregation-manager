@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PanelFleet.Application.Abstractions;
@@ -14,8 +13,7 @@ namespace PanelFleet.Application.Websites;
 /// P7 网站管理只读查询（scoped）：列表/分组、详情、域名、反向代理、HTTPS/SSL、PHP 运行环境。
 /// <para>写操作由 <c>IOperationHandler</c> 执行（website.* / domain.* / proxy.* / ssl.*）。</para>
 /// </summary>
-public sealed class WebsiteService
-{
+public sealed class WebsiteService {
     /// <summary>单分组最多拉取的网站数（服务端合并/过滤/分页前的上限）。</summary>
     public const int PerGroupLimit = 200;
 
@@ -35,8 +33,7 @@ public sealed class WebsiteService
         INodeStore nodes,
         INodeSecretProtector protector,
         IPanelClientFactory clientFactory,
-        ILogger<WebsiteService> logger)
-    {
+        ILogger<WebsiteService> logger) {
         _nodes = nodes;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -44,8 +41,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>网站列表：按分组逐个查询以取得分组归属，合并后按名称过滤、收藏优先排序并分页。</summary>
-    public async Task<WebsiteListResult> ListAsync(WebsiteQuery query, CancellationToken cancellationToken)
-    {
+    public async Task<WebsiteListResult> ListAsync(WebsiteQuery query, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(query);
         var record = await ResolveNodeAsync(query.NodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
@@ -62,8 +58,7 @@ public sealed class WebsiteService
         var total = 0;
         var truncated = false;
 
-        if (targetGroups.Count == 0)
-        {
+        if (targetGroups.Count == 0) {
             // 无分组（或分组接口不可用/筛选分组不存在）：退化为不带分组的全量查询。
             var (fallbackRows, fallbackTotal, fallbackTruncated) = await SearchGroupAsync(
                 client,
@@ -75,33 +70,27 @@ public sealed class WebsiteService
             rows.AddRange(fallbackRows);
             total += fallbackTotal;
             truncated |= fallbackTruncated;
-        }
-        else
-        {
-            foreach (var group in targetGroups)
-            {
+        } else {
+            foreach (var group in targetGroups) {
                 var (groupRows, groupTotal, groupTruncated) = await SearchGroupAsync(
                     client, record, query.Name, group.Id, group.Name, cancellationToken).ConfigureAwait(false);
                 rows.AddRange(groupRows);
                 total += groupTotal;
                 truncated |= groupTruncated;
 
-                if (rows.Count >= MaxRows)
-                {
+                if (rows.Count >= MaxRows) {
                     truncated = true;
                     break;
                 }
             }
         }
 
-        if (rows.Count > MaxRows)
-        {
+        if (rows.Count > MaxRows) {
             rows = rows.Take(MaxRows).ToList();
             truncated = true;
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Name))
-        {
+        if (!string.IsNullOrWhiteSpace(query.Name)) {
             var filter = query.Name.Trim();
             rows = rows
                 .Where(row =>
@@ -117,7 +106,7 @@ public sealed class WebsiteService
             .ToList();
 
         var pageSize = Math.Clamp(query.PageSize <= 0 ? 20 : query.PageSize, 1, 200);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)pageSize));
+        var totalPages = Math.Max(1, (int) Math.Ceiling(rows.Count / (double) pageSize));
         var page = Math.Clamp(query.Page <= 0 ? 1 : query.Page, 1, totalPages);
         var pageRows = rows.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
 
@@ -134,8 +123,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>网站分组列表（UI 分组树）。</summary>
-    public async Task<IReadOnlyList<WebsiteGroupInfo>> GetGroupsAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<WebsiteGroupInfo>> GetGroupsAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
         var warnings = new List<string>();
@@ -143,8 +131,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>网站详情。</summary>
-    public async Task<WebsiteDetail> GetDetailAsync(Guid? nodeId, long websiteId, CancellationToken cancellationToken)
-    {
+    public async Task<WebsiteDetail> GetDetailAsync(Guid? nodeId, long websiteId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -196,8 +183,7 @@ public sealed class WebsiteService
     public async Task<IReadOnlyList<WebsiteDomain>> GetDomainsAsync(
         Guid? nodeId,
         long websiteId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -216,8 +202,7 @@ public sealed class WebsiteService
     public async Task<IReadOnlyList<WebsiteProxy>> GetProxiesAsync(
         Guid? nodeId,
         long websiteId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -257,8 +242,7 @@ public sealed class WebsiteService
     public async Task<WebsiteHttpsConfig> GetHttpsAsync(
         Guid? nodeId,
         long websiteId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -266,8 +250,7 @@ public sealed class WebsiteService
             .GetAsync<WebsiteHttpsDto>(WebsiteRoutes.Https(websiteId), cancellationToken)
             .ConfigureAwait(false);
         var data = EnsureSuccess(result);
-        if (data is null)
-        {
+        if (data is null) {
             return new WebsiteHttpsConfig(false, null, null, [], null, false, false, null, [], false);
         }
 
@@ -285,8 +268,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>节点 SSL 证书列表（仅安全元数据，不含私钥/PEM）。</summary>
-    public async Task<IReadOnlyList<WebsiteSsl>> GetSslCertificatesAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<WebsiteSsl>> GetSslCertificatesAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -304,8 +286,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>PHP 运行环境列表（用于网站 PHP 版本切换）。</summary>
-    public async Task<IReadOnlyList<WebsiteRuntime>> GetPhpRuntimesAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<WebsiteRuntime>> GetPhpRuntimesAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -329,8 +310,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>建站选项：可作为子网站父级的已有网站（只读）。</summary>
-    public async Task<IReadOnlyList<WebsiteOption>> GetCreateOptionsAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<WebsiteOption>> GetCreateOptionsAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -349,8 +329,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>建站预检查（只读）：返回非空表示存在阻断项，应在创建前处理。</summary>
-    public async Task<IReadOnlyList<WebsitePrecheckIssue>> PrecheckAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<WebsitePrecheckIssue>> PrecheckAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -373,8 +352,7 @@ public sealed class WebsiteService
     }
 
     /// <summary>ACME 账户列表（只读，申请证书时选择；不包含任何私钥）。</summary>
-    public async Task<IReadOnlyList<WebsiteAcmeAccount>> GetAcmeAccountsAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<WebsiteAcmeAccount>> GetAcmeAccountsAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var record = await ResolveNodeAsync(nodeId, cancellationToken).ConfigureAwait(false);
         using var client = _clientFactory.Create(BuildDescriptor(record));
 
@@ -398,8 +376,7 @@ public sealed class WebsiteService
         string? name,
         long? websiteGroupId,
         string groupName,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var request = new WebsiteSearchRequest(
             1,
             PerGroupLimit,
@@ -413,8 +390,7 @@ public sealed class WebsiteService
             .PostAsync<PagedItemsDto<WebsiteListItemDto>>(WebsiteRoutes.Search, request, cancellationToken)
             .ConfigureAwait(false);
         var data = EnsureSuccess(result);
-        if (data is null)
-        {
+        if (data is null) {
             return ([], 0, false);
         }
 
@@ -445,15 +421,14 @@ public sealed class WebsiteService
                 Text(item.ParentSite)))
             .ToArray();
 
-        var total = (int)Math.Clamp(data.Total, 0, int.MaxValue);
+        var total = (int) Math.Clamp(data.Total, 0, int.MaxValue);
         return (rows, total, total > rows.Length);
     }
 
     private async Task<IReadOnlyList<WebsiteGroupInfo>> LoadGroupsAsync(
         IPanelClient client,
         List<string> warnings,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var result = await client
             .PostAsync<List<WebsiteGroupDto>>(
                 WebsiteRoutes.GroupsSearch,
@@ -461,8 +436,7 @@ public sealed class WebsiteService
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             warnings.Add($"无法读取网站分组（{result.Error.Message}），已按「{UngroupedName}」展示。");
             return [];
         }
@@ -482,20 +456,16 @@ public sealed class WebsiteService
         return groups;
     }
 
-    private static string ResolveGroupName(IReadOnlyList<WebsiteGroupInfo> groups, long groupId)
-    {
-        if (groupId <= 0)
-        {
+    private static string ResolveGroupName(IReadOnlyList<WebsiteGroupInfo> groups, long groupId) {
+        if (groupId <= 0) {
             return UngroupedName;
         }
 
         return groups.FirstOrDefault(group => group.Id == groupId)?.Name ?? $"分组 #{groupId}";
     }
 
-    private static WebsiteSsl? MapSsl(WebsiteSslDto? dto)
-    {
-        if (dto is null || dto.Id <= 0)
-        {
+    private static WebsiteSsl? MapSsl(WebsiteSslDto? dto) {
+        if (dto is null || dto.Id <= 0) {
             return null;
         }
 
@@ -520,71 +490,52 @@ public sealed class WebsiteService
             Text(dto.Dir));
     }
 
-    private async Task<NodeRecord> ResolveNodeAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
-        if (nodeId is not { } id || id == Guid.Empty)
-        {
+    private async Task<NodeRecord> ResolveNodeAsync(Guid? nodeId, CancellationToken cancellationToken) {
+        if (nodeId is not { } id || id == Guid.Empty) {
             throw new WebsiteException("请选择一个节点。", PanelErrorKind.Validation);
         }
 
         var record = await _nodes.FindAsync(new NodeId(id), cancellationToken).ConfigureAwait(false)
             ?? throw new NodeNotFoundException(new NodeId(id));
 
-        if (!record.IsEnabled)
-        {
+        if (!record.IsEnabled) {
             throw new WebsiteException($"节点 {record.Name} 已禁用，请先在节点页启用。", PanelErrorKind.Unsupported);
         }
 
         return record;
     }
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 
-    private static T? EnsureSuccess<T>(PanelCallResult<T> result)
-    {
-        if (result.IsSuccess)
-        {
+    private static T? EnsureSuccess<T>(PanelCallResult<T> result) {
+        if (result.IsSuccess) {
             return result.Data;
         }
 
         var error = result.Error ?? new PanelError(PanelErrorKind.Protocol, "1Panel 未返回错误信息。");
         if (error.Kind == PanelErrorKind.PanelServerError
-            && error.Message.Contains("record not found", StringComparison.OrdinalIgnoreCase))
-        {
+            && error.Message.Contains("record not found", StringComparison.OrdinalIgnoreCase)) {
             throw new WebsiteException("网站不存在或已被删除。", PanelErrorKind.NotFound);
         }
 
         throw new WebsiteException(error);
     }
 
-    private static IReadOnlyList<string> ReadDomains(JsonElement? element)
-    {
-        if (element is not { } value)
-        {
+    private static IReadOnlyList<string> ReadDomains(JsonElement? element) {
+        if (element is not { } value) {
             return [];
         }
 
-        if (value.ValueKind == JsonValueKind.Array)
-        {
+        if (value.ValueKind == JsonValueKind.Array) {
             var domains = new List<string>();
-            foreach (var item in value.EnumerateArray())
-            {
-                if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } text)
-                {
+            foreach (var item in value.EnumerateArray()) {
+                if (item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 } text) {
                     domains.Add(text.Trim());
-                }
-                else if (item.ValueKind == JsonValueKind.Object
-                    && item.TryGetProperty("domain", out var domain)
-                    && domain.ValueKind == JsonValueKind.String
-                    && domain.GetString() is { Length: > 0 } objectDomain)
-                {
+                } else if (item.ValueKind == JsonValueKind.Object
+                      && item.TryGetProperty("domain", out var domain)
+                      && domain.ValueKind == JsonValueKind.String
+                      && domain.GetString() is { Length: > 0 } objectDomain) {
                     domains.Add(objectDomain.Trim());
                 }
             }
@@ -592,27 +543,22 @@ public sealed class WebsiteService
             return domains;
         }
 
-        if (value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } single)
-        {
+        if (value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } single) {
             return [single.Trim()];
         }
 
         return [];
     }
 
-    private static string? ParsePhpVersion(string? name, string? image)
-    {
-        if (!string.IsNullOrWhiteSpace(image))
-        {
+    private static string? ParsePhpVersion(string? name, string? image) {
+        if (!string.IsNullOrWhiteSpace(image)) {
             var separator = image.LastIndexOf(':');
-            if (separator >= 0 && separator + 1 < image.Length)
-            {
+            if (separator >= 0 && separator + 1 < image.Length) {
                 return image[(separator + 1)..].Trim();
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(name) && name.StartsWith("PHP-", StringComparison.OrdinalIgnoreCase))
-        {
+        if (!string.IsNullOrWhiteSpace(name) && name.StartsWith("PHP-", StringComparison.OrdinalIgnoreCase)) {
             return name["PHP-".Length..].Trim();
         }
 

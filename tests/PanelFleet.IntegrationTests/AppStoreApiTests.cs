@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.AppStore;
 using PanelFleet.Client;
@@ -17,8 +16,7 @@ namespace PanelFleet.IntegrationTests;
 /// P5 应用商店集成测试：真实 Web 主机 + 内核写操作端点 + 自建假 IPanelClientFactory，
 /// 验证 预览 → 强确认 → 执行 → 审计 全链路、批量失败停止与只读服务（不访问真实 1Panel）。
 /// </summary>
-public sealed class AppStoreApiTests
-{
+public sealed class AppStoreApiTests {
     private const string InstallParametersJson = """
         {"appDetailId":2064,"name":"mysql-test","appKey":"mysql","appName":"MySQL","version":"8.4.13","params":{"PANEL_APP_PORT_HTTP":3306,"PANEL_DB_ROOT_PASSWORD":"secret-value"},"pullImage":true}
         """;
@@ -30,8 +28,7 @@ public sealed class AppStoreApiTests
     private const string UninstallParametersJson = """{"installId":1,"name":"komga","deleteDB":false,"deleteBackup":false,"deleteImage":false}""";
 
     [Fact]
-    public async Task AppInstall_PreviewExecute_WritesAudit_AndCallsPanelWriteRoute()
-    {
+    public async Task AppInstall_PreviewExecute_WritesAudit_AndCallsPanelWriteRoute() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -41,8 +38,7 @@ public sealed class AppStoreApiTests
         using var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "app.install",
                 nodeIds = new[] { nodeId },
                 parameters = JsonNode.Parse(InstallParametersJson)
@@ -60,7 +56,7 @@ public sealed class AppStoreApiTests
         using var execution = await PostJsonAsync(
             client,
             $"/api/operations/{tokenId:D}/execute",
-            new { typedConfirmation = (string?)null },
+            new { typedConfirmation = (string?) null },
             token,
             cookie,
             HttpStatusCode.OK);
@@ -87,8 +83,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task AppUninstall_RequiresTypedNodeName_AndAuditsRejection()
-    {
+    public async Task AppUninstall_RequiresTypedNodeName_AndAuditsRejection() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -145,8 +140,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task BatchInstall_IsCritical_AndWritesBatchAudit()
-    {
+    public async Task BatchInstall_IsCritical_AndWritesBatchAudit() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -157,8 +151,7 @@ public sealed class AppStoreApiTests
         using var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "app.install",
                 nodeIds = new[] { nodeA, nodeB },
                 parameters = JsonNode.Parse(InstallParametersJson)
@@ -195,8 +188,83 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task BatchUpgrade_PartialFailure_StopsAndAuditsFailure()
-    {
+    public async Task BatchUpgrade_CustomCompose_BlocksBeforeAnyUpgradePost() {
+        var panel = new AppStoreFakePanelClientFactory();
+        panel.UseCustomCompose("node-a");
+        using var factory = CreateFactory(panel);
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+        var nodeA = await CreateNodeAsync(client, token, cookie, "node-a");
+        var parameters = BatchUpgradeParameters(
+            (nodeA, 1, "komga", "1.29.0", 9001),
+            (nodeA, 2, "uptime-kuma", "1.24.0", 9002));
+
+        using var preview = await PostJsonAsync(
+            client,
+            "/api/operations/preview",
+            new { kind = "app.batch_upgrade", nodeIds = new[] { nodeA }, parameters },
+            token,
+            cookie,
+            HttpStatusCode.OK);
+        var tokenId = preview.RootElement.GetProperty("tokenId").GetGuid();
+
+        using var execution = await PostJsonAsync(
+            client,
+            $"/api/operations/{tokenId:D}/execute",
+            new { typedConfirmation = "升级 1 个节点 2 个应用" },
+            token,
+            cookie,
+            HttpStatusCode.OK);
+
+        Assert.Equal("Failed", execution.RootElement.GetProperty("status").GetString());
+        var steps = execution.RootElement.GetProperty("steps");
+        Assert.Equal(1, steps.GetArrayLength());
+        Assert.False(steps[0].GetProperty("success").GetBoolean());
+        Assert.Contains("Docker Compose 已自定义", steps[0].GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal(0, panel.CallsForPath("apps/installed/op"));
+        Assert.Equal(1, panel.CallsForPath("apps/installed/params/1"));
+    }
+
+    [Fact]
+    public async Task BatchUpgrade_ExplicitComposeOverwrite_SkipsGuardAndSubmitsAll() {
+        var panel = new AppStoreFakePanelClientFactory();
+        panel.UseCustomCompose("node-a");
+        using var factory = CreateFactory(panel);
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+        var nodeA = await CreateNodeAsync(client, token, cookie, "node-a");
+        var parameters = BatchUpgradeParameters(
+            (nodeA, 1, "komga", "1.29.0", 9001),
+            (nodeA, 2, "uptime-kuma", "1.24.0", 9002));
+        parameters["allowComposeOverwrite"] = true;
+
+        using var preview = await PostJsonAsync(
+            client,
+            "/api/operations/preview",
+            new { kind = "app.batch_upgrade", nodeIds = new[] { nodeA }, parameters },
+            token,
+            cookie,
+            HttpStatusCode.OK);
+        var tokenId = preview.RootElement.GetProperty("tokenId").GetGuid();
+
+        using var execution = await PostJsonAsync(
+            client,
+            $"/api/operations/{tokenId:D}/execute",
+            new { typedConfirmation = "升级 1 个节点 2 个应用" },
+            token,
+            cookie,
+            HttpStatusCode.OK);
+
+        Assert.Equal("Succeeded", execution.RootElement.GetProperty("status").GetString());
+        var steps = execution.RootElement.GetProperty("steps");
+        Assert.Equal(1, steps.GetArrayLength());
+        Assert.True(steps[0].GetProperty("success").GetBoolean());
+        Assert.Equal(2, panel.CallsForPath("apps/installed/op"));
+        Assert.Equal(0, panel.CallsForPath("apps/installed/params/"));
+    }
+
+    [Fact]
+    public async Task BatchUpgrade_PartialFailure_StopsAndAuditsFailure() {
         var panel = new AppStoreFakePanelClientFactory();
         panel.FailNode("node-b");
         using var factory = CreateFactory(panel);
@@ -208,8 +276,7 @@ public sealed class AppStoreApiTests
         using var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "app.update",
                 nodeIds = new[] { nodeA, nodeB },
                 parameters = JsonNode.Parse(UpdateParametersJson)
@@ -242,8 +309,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task BatchUpgrade_AcrossNodes_ExecutesSerially_AndAuditsBatch()
-    {
+    public async Task BatchUpgrade_AcrossNodes_ExecutesSerially_AndAuditsBatch() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -298,8 +364,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task BatchUpgrade_FailureInsideNode_StopsRemainingAppsAndNodes()
-    {
+    public async Task BatchUpgrade_FailureInsideNode_StopsRemainingAppsAndNodes() {
         var panel = new AppStoreFakePanelClientFactory();
         panel.FailAfterCalls("node-a", "apps/installed/op", 1);
         using var factory = CreateFactory(panel);
@@ -347,8 +412,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task BatchUpgrade_Preview_MissingTargets_ReturnsValidationError()
-    {
+    public async Task BatchUpgrade_Preview_MissingTargets_ReturnsValidationError() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -368,8 +432,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task AppParamsUpdate_Execute_PostsParamsAndAudits()
-    {
+    public async Task AppParamsUpdate_Execute_PostsParamsAndAudits() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -389,7 +452,7 @@ public sealed class AppStoreApiTests
         using var execution = await PostJsonAsync(
             client,
             $"/api/operations/{tokenId:D}/execute",
-            new { typedConfirmation = (string?)null },
+            new { typedConfirmation = (string?) null },
             token,
             cookie,
             HttpStatusCode.OK);
@@ -400,8 +463,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task AppStoreReadService_ReturnsMappedData_FromFakePanel()
-    {
+    public async Task AppStoreReadService_ReturnsMappedData_FromFakePanel() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -432,8 +494,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task AppStorePage_RendersForAdmin()
-    {
+    public async Task AppStorePage_RendersForAdmin() {
         using var factory = CreateFactory(new AppStoreFakePanelClientFactory());
         using var client = factory.CreateAdminClient();
 
@@ -445,8 +506,7 @@ public sealed class AppStoreApiTests
     }
 
     [Fact]
-    public async Task AppStorePage_WithNode_LoadsStoreAndInstalledData()
-    {
+    public async Task AppStorePage_WithNode_LoadsStoreAndInstalledData() {
         var panel = new AppStoreFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -463,11 +523,9 @@ public sealed class AppStoreApiTests
         Assert.Contains("可升级", html, StringComparison.Ordinal); // 升级聚合 tab
     }
 
-    private static PanelFleetWebApplicationFactory CreateFactory(AppStoreFakePanelClientFactory panel)
-    {
+    private static PanelFleetWebApplicationFactory CreateFactory(AppStoreFakePanelClientFactory panel) {
         var factory = new PanelFleetWebApplicationFactory();
-        factory.AdditionalServices = services =>
-        {
+        factory.AdditionalServices = services => {
             services.AddAppStoreModule();
             services.RemoveAll<IPanelClientFactory>();
             services.AddSingleton<IPanelClientFactory>(panel);
@@ -477,13 +535,10 @@ public sealed class AppStoreApiTests
     }
 
     private static JsonObject BatchUpgradeParameters(
-        params (Guid NodeId, long InstallId, string Name, string Version, long DetailId)[] targets)
-    {
+        params (Guid NodeId, long InstallId, string Name, string Version, long DetailId)[] targets) {
         var array = new JsonArray();
-        foreach (var target in targets)
-        {
-            array.Add(new JsonObject
-            {
+        foreach (var target in targets) {
+            array.Add(new JsonObject {
                 ["nodeId"] = target.NodeId.ToString("D"),
                 ["installId"] = target.InstallId,
                 ["name"] = target.Name,
@@ -492,8 +547,7 @@ public sealed class AppStoreApiTests
             });
         }
 
-        return new JsonObject
-        {
+        return new JsonObject {
             ["backup"] = true,
             ["pullImage"] = true,
             ["deleteImage"] = false,
@@ -505,13 +559,11 @@ public sealed class AppStoreApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -535,8 +587,7 @@ public sealed class AppStoreApiTests
         object body,
         string token,
         string cookie,
-        HttpStatusCode expected)
-    {
+        HttpStatusCode expected) {
         var response = await PostAsync(client, url, body, token, cookie);
         Assert.Equal(expected, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -555,11 +606,9 @@ public sealed class AppStoreApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -568,8 +617,7 @@ public sealed class AppStoreApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -588,34 +636,36 @@ public sealed class AppStoreApiTests
     }
 
     /// <summary>应用商店集成测试用假面板客户端工厂：按路径返回假数据，按节点模拟网络失败，并记录请求体。</summary>
-    private sealed class AppStoreFakePanelClientFactory : IPanelClientFactory
-    {
+    private sealed class AppStoreFakePanelClientFactory : IPanelClientFactory {
         private readonly ConcurrentDictionary<string, string> _lastBodies = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, int> _calls = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, (int AllowedCalls, PanelErrorKind Kind)> _failAfterCalls = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, int> _matchedCalls = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _failingNodes = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _customComposeNodes = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _lock = new();
 
-        public void FailNode(string nodeName)
-        {
-            lock (_lock)
-            {
+        public void FailNode(string nodeName) {
+            lock (_lock) {
                 _failingNodes.Add(nodeName);
             }
         }
 
         /// <summary>指定节点的指定路径：前 allowedCalls 次成功，之后返回网络错误（用于验证批内失败停止）。</summary>
-        public void FailAfterCalls(string nodeName, string pathContains, int allowedCalls)
-        {
+        public void FailAfterCalls(string nodeName, string pathContains, int allowedCalls) {
             _failAfterCalls[$"{nodeName}|{pathContains}"] = (allowedCalls, PanelErrorKind.Network);
+        }
+
+        public void UseCustomCompose(string nodeName) {
+            lock (_lock) {
+                _customComposeNodes.Add(nodeName);
+            }
         }
 
         public int CallsForPath(string pathContains) =>
             _calls.Where(pair => pair.Key.Contains(pathContains, StringComparison.OrdinalIgnoreCase)).Sum(pair => pair.Value);
 
-        public string LastBody(string pathContains)
-        {
+        public string LastBody(string pathContains) {
             var match = _lastBodies
                 .Where(pair => pair.Key.Contains(pathContains, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(pair => pair.Key.Length)
@@ -625,48 +675,39 @@ public sealed class AppStoreApiTests
 
         public IPanelClient Create(NodeDescriptor node) => new FakeClient(this, node);
 
-        private bool IsFailing(NodeDescriptor node)
-        {
-            lock (_lock)
-            {
+        private bool IsFailing(NodeDescriptor node) {
+            lock (_lock) {
                 return _failingNodes.Contains(node.Name);
             }
         }
 
-        private void Record(NodeDescriptor node, string path, object? body)
-        {
+        private void Record(NodeDescriptor node, string path, object? body) {
             _calls.AddOrUpdate(path, 1, static (_, count) => count + 1);
-            if (body is not null)
-            {
+            if (body is not null) {
                 _lastBodies[path] = JsonSerializer.Serialize(body);
             }
         }
 
-        private PanelCallResult<T> Respond<T>(NodeDescriptor node, string path, object? body)
-        {
+        private PanelCallResult<T> Respond<T>(NodeDescriptor node, string path, object? body) {
             Record(node, path, body);
 
-            if (IsFailing(node))
-            {
+            if (IsFailing(node)) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.Network, $"[{node.Name}] 无法连接节点"),
                     TimeSpan.FromMilliseconds(2));
             }
 
-            foreach (var rule in _failAfterCalls)
-            {
+            foreach (var rule in _failAfterCalls) {
                 var separator = rule.Key.IndexOf('|');
                 if (separator <= 0
                     || !string.Equals(rule.Key[..separator], node.Name, StringComparison.OrdinalIgnoreCase)
-                    || !path.Contains(rule.Key[(separator + 1)..], StringComparison.OrdinalIgnoreCase))
-                {
+                    || !path.Contains(rule.Key[(separator + 1)..], StringComparison.OrdinalIgnoreCase)) {
                     continue;
                 }
 
                 var matched = _matchedCalls.AddOrUpdate(rule.Key, 1, static (_, count) => count + 1);
-                if (matched > rule.Value.AllowedCalls)
-                {
+                if (matched > rule.Value.AllowedCalls) {
                     return new PanelCallResult<T>(
                         default,
                         new PanelError(rule.Value.Kind, $"[{node.Name}] 假面板第 {matched} 次调用失败：{path}"),
@@ -674,27 +715,22 @@ public sealed class AppStoreApiTests
                 }
             }
 
-            var json = Payload(path);
-            if (json is null)
-            {
+            var json = Payload(node, path);
+            if (json is null) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.NotFound, $"[{node.Name}] 假客户端未实现路径：{path}"),
                     TimeSpan.FromMilliseconds(2));
             }
 
-            if (string.Equals(json, "null", StringComparison.OrdinalIgnoreCase))
-            {
+            if (string.Equals(json, "null", StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(default, null, TimeSpan.FromMilliseconds(2));
             }
 
-            try
-            {
+            try {
                 var data = JsonSerializer.Deserialize<T>(json, FakeJson.Options);
                 return new PanelCallResult<T>(data, null, TimeSpan.FromMilliseconds(2));
-            }
-            catch (JsonException exception)
-            {
+            } catch (JsonException exception) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.Protocol, $"[{node.Name}] 假数据解析失败：{exception.Message}", Cause: exception),
@@ -702,79 +738,79 @@ public sealed class AppStoreApiTests
             }
         }
 
-        private static string? Payload(string path)
-        {
+        private string? Payload(NodeDescriptor node, string path) {
+            if (path.Contains("apps/installed/params/", StringComparison.OrdinalIgnoreCase)
+                && !path.Contains("apps/installed/params/update", StringComparison.OrdinalIgnoreCase)) {
+                bool customize;
+                lock (_lock) {
+                    customize = _customComposeNodes.Contains(node.Name);
+                }
+                if (customize) {
+                    return JsonSerializer.Serialize(new {
+                        rawCompose = "services:\n  app:\n    image: template:1\n",
+                        dockerCompose = "services:\n  app:\n    image: local:1\n    environment:\n      CUSTOM_VALUE: custom\n"
+                    });
+                }
+            }
+
             if (path.Contains("apps/installed/op", StringComparison.OrdinalIgnoreCase)
-                || path.Contains("apps/installed/params/update", StringComparison.OrdinalIgnoreCase))
-            {
+                || path.Contains("apps/installed/params/update", StringComparison.OrdinalIgnoreCase)) {
                 return "{}";
             }
 
-            if (path.Contains("apps/installed/update/versions", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/installed/update/versions", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"version":"1.29.0","detailId":9001,"dockerCompose":"services: {}"}]""";
             }
 
-            if (path.Contains("apps/installed/delete/check/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/installed/delete/check/", StringComparison.OrdinalIgnoreCase)) {
                 return "null";
             }
 
-            if (path.Contains("apps/installed/params/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/installed/params/", StringComparison.OrdinalIgnoreCase)) {
                 return """
-                    {"params":[{"key":"PANEL_APP_PORT_HTTP","labelZh":"端口","labelEn":"Port","type":"number","value":"25600","edit":true,"required":true},{"key":"PANEL_DB_ROOT_PASSWORD","labelZh":"root密码","labelEn":"Root Password","type":"password","value":"secret","edit":true,"required":true}],"rawCompose":"","advanced":false,"cpuQuota":0,"memoryLimit":0,"memoryUnit":"M","containerName":"1Panel-komga-2pdN","allowPort":true,"editCompose":false,"hostMode":false,"pullImage":false,"gpuConfig":false,"dockerCompose":"services: {}","webUI":"","type":"website","specifyIP":"","restartPolicy":"always"}
+                    {"params":[{"key":"PANEL_APP_PORT_HTTP","labelZh":"端口","labelEn":"Port","type":"number","value":"25600","edit":true,"required":true},{"key":"PANEL_DB_ROOT_PASSWORD","labelZh":"root密码","labelEn":"Root Password","type":"password","value":"secret","edit":true,"required":true}],"rawCompose":"services: {}","advanced":false,"cpuQuota":0,"memoryLimit":0,"memoryUnit":"M","containerName":"1Panel-komga-2pdN","allowPort":true,"editCompose":false,"hostMode":false,"pullImage":false,"gpuConfig":false,"dockerCompose":"services: {}","webUI":"","type":"website","specifyIP":"","restartPolicy":"always"}
                     """;
             }
 
-            if (path.Contains("apps/installed/info/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/installed/info/", StringComparison.OrdinalIgnoreCase)) {
                 return """{"id":1,"name":"komga","version":"1.28.1","status":"Running","message":"","HttpPort":25600,"container":"1Panel-komga-2pdN","composePath":"/1panel/apps/komga/komga/docker-compose.yml","appKey":"komga","appPorts":[25600],"env":{"PANEL_APP_PORT_HTTP":"25600"}}""";
             }
 
-            if (path.Contains("apps/installed/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/installed/search", StringComparison.OrdinalIgnoreCase)) {
                 return """
                     {"total":2,"items":[{"id":1,"name":"komga","appKey":"komga","appType":"website","appName":"Komga","version":"1.28.1","status":"Running","message":"","httpPort":25600,"httpsPort":0,"path":"/1panel/apps/komga/komga","canUpdate":false,"isEdit":false,"linkDB":false,"favorite":false,"createdAt":"2026-09-10T18:20:38Z","env":{"PANEL_APP_PORT_HTTP":"25600"}},{"id":2,"name":"uptime-kuma","appKey":"uptime-kuma","appType":"website","appName":"Uptime Kuma","version":"1.23.17","status":"Running","message":"","httpPort":9010,"httpsPort":0,"path":"/1panel/apps/uptime-kuma/uptime-kuma","canUpdate":true,"isEdit":false,"linkDB":false,"favorite":false,"createdAt":"0001-01-01T00:00:00Z","env":{}}]}
                     """;
             }
 
-            if (path.Contains("logs/tasks/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("logs/tasks/search", StringComparison.OrdinalIgnoreCase)) {
                 return """{"total":1,"items":[{"id":"task-1","name":"安装应用 [mysql]","type":"App","operate":"TaskInstall","status":"Executing","errorMsg":"","resourceID":5,"currentStep":"","createdAt":"2026-11-16T02:51:00Z","endAt":""}]}""";
             }
 
-            if (path.Contains("apps/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/search", StringComparison.OrdinalIgnoreCase)) {
                 return """
                     {"total":1,"items":[{"id":221,"name":"MySQL","key":"mysql","description":"Open Source Relational Database","type":"runtime","status":"","installed":false,"limit":0,"recommend":5,"gpuSupport":false,"batchInstallSupport":true,"tags":["Database"]}]}
                     """;
             }
 
-            if (path.Contains("apps/tags", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/tags", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"id":3,"key":"Database","name":"Database"}]""";
             }
 
-            if (path.Contains("apps/checkupdate", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/checkupdate", StringComparison.OrdinalIgnoreCase)) {
                 return """{"canUpdate":false,"isSyncing":false,"appStoreLastModified":0}""";
             }
 
-            if (path.Contains("apps/install", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("apps/install", StringComparison.OrdinalIgnoreCase)) {
                 return """{"id":5,"name":"mysql-test"}""";
             }
 
             return null;
         }
 
-        private sealed class FakeClient : IPanelClient
-        {
+        private sealed class FakeClient : IPanelClient {
             private readonly AppStoreFakePanelClientFactory _factory;
 
-            public FakeClient(AppStoreFakePanelClientFactory factory, NodeDescriptor node)
-            {
+            public FakeClient(AppStoreFakePanelClientFactory factory, NodeDescriptor node) {
                 _factory = factory;
                 Node = node;
             }
@@ -805,15 +841,12 @@ public sealed class AppStoreApiTests
                 CancellationToken cancellationToken = default) =>
                 Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-            public void Dispose()
-            {
+            public void Dispose() {
             }
         }
 
-        private static class FakeJson
-        {
-            public static readonly JsonSerializerOptions Options = new()
-            {
+        private static class FakeJson {
+            public static readonly JsonSerializerOptions Options = new() {
                 PropertyNameCaseInsensitive = true,
                 NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
             };

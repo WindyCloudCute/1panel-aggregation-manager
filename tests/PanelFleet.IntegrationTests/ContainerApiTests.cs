@@ -1,11 +1,10 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Containers;
 using PanelFleet.Application.Models;
@@ -15,6 +14,7 @@ using PanelFleet.Client.Dto;
 using PanelFleet.Client.Dto.Containers;
 using PanelFleet.Client.Dto.Resources;
 using PanelFleet.Domain.Model;
+using PanelFleet.Infrastructure.Persistence;
 using ContainerItemDto = PanelFleet.Client.Dto.Containers.ContainerItemDto;
 
 namespace PanelFleet.IntegrationTests;
@@ -23,11 +23,9 @@ namespace PanelFleet.IntegrationTests;
 /// P6 容器管理集成测试：PanelFleetWebApplicationFactory + ConfigureTestServices 注册容器模块与
 /// 自建假 IPanelClientFactory，经内核验证 预览 → 确认 → 执行 → 审计、批量失败停止与批量上限。
 /// </summary>
-public sealed class ContainerApiTests
-{
+public sealed class ContainerApiTests {
     [Fact]
-    public async Task PreviewExecuteStop_ExecutesAndWritesAudit()
-    {
+    public async Task PreviewExecuteStop_ExecutesAndWritesAudit() {
         using var host = CreateHost(maxBatchNodes: 5);
         var node = await CreateNodeAsync(host, "node-a");
         using var scope = host.Services.CreateAsyncScope();
@@ -60,8 +58,7 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task Delete_RequiresTypedConfirmation_AndRejectsMismatch()
-    {
+    public async Task Delete_RequiresTypedConfirmation_AndRejectsMismatch() {
         using var host = CreateHost();
         var node = await CreateNodeAsync(host, "node-a");
         using var scope = host.Services.CreateAsyncScope();
@@ -94,8 +91,7 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task Batch_StopsOnFirstNodeFailure()
-    {
+    public async Task Batch_StopsOnFirstNodeFailure() {
         using var host = CreateHost();
         var nodeA = await CreateNodeAsync(host, "node-a");
         var nodeB = await CreateNodeAsync(host, "node-b");
@@ -137,8 +133,7 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task Preview_BatchExceedingNodeLimit_IsRejected()
-    {
+    public async Task Preview_BatchExceedingNodeLimit_IsRejected() {
         using var host = CreateHost(maxBatchNodes: 2);
         var nodeA = await CreateNodeAsync(host, "node-a");
         var nodeB = await CreateNodeAsync(host, "node-b");
@@ -159,8 +154,7 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task ListAndLogs_ServiceLevel_Work()
-    {
+    public async Task ListAndLogs_ServiceLevel_Work() {
         using var host = CreateHost();
         await CreateNodeAsync(host, "node-a");
         await CreateNodeAsync(host, "node-b");
@@ -186,8 +180,39 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task ComposeContentEndpoint_ReturnsPathAndYaml()
-    {
+    public async Task ListAndLogs_WithUndecryptableSecret_IsolateFailedNode() {
+        using var host = CreateHost();
+        await CreateNodeAsync(host, "node-a");
+        var broken = await CreateNodeAsync(host, "node-b");
+        using (var dbScope = host.Services.CreateScope()) {
+            var db = dbScope.ServiceProvider.GetRequiredService<PanelFleetDbContext>();
+            var entity = await db.Nodes.SingleAsync(node => node.Name == "node-b");
+            entity.ApiKeyProtected = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+            await db.SaveChangesAsync();
+        }
+
+        using var scope = host.Services.CreateAsyncScope();
+        var containers = scope.ServiceProvider.GetRequiredService<IContainerService>();
+        var list = await containers.ListAsync(
+            new ContainerQuery(null, null, "all", "name", "ascending", 1, 50),
+            CancellationToken.None);
+
+        Assert.Equal(1, list.NodesSucceeded);
+        Assert.Equal(1, list.NodesFailed);
+        Assert.Equal(2, list.Rows.Count);
+        var failed = Assert.Single(list.Nodes, node => node.NodeId == broken.Id.Value);
+        Assert.Contains("API Key 无法解密", failed.Error?.Message, StringComparison.Ordinal);
+
+        var exception = await Assert.ThrowsAsync<PanelFleet.Application.Overview.PanelCallException>(() =>
+            containers.GetLogsAsync(
+                broken.Id.Value,
+                new ContainerLogRequest("web", "all", 100),
+                CancellationToken.None));
+        Assert.Contains("API Key 无法解密", exception.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ComposeContentEndpoint_ReturnsPathAndYaml() {
         using var host = CreateHost();
         var node = await CreateNodeAsync(host, "node-a");
 
@@ -203,8 +228,7 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task ComposeCreate_PreviewAndExecute_SubmitsTaskId()
-    {
+    public async Task ComposeCreate_PreviewAndExecute_SubmitsTaskId() {
         using var host = CreateHost();
         var node = await CreateNodeAsync(host, "node-a");
         using var scope = host.Services.CreateAsyncScope();
@@ -213,8 +237,7 @@ public sealed class ContainerApiTests
         var invocation = new OperationInvocation(
             "compose.create",
             [node.Id],
-            new System.Text.Json.Nodes.JsonObject
-            {
+            new System.Text.Json.Nodes.JsonObject {
                 ["compose"] = "webstack",
                 ["content"] = "services: {}"
             });
@@ -234,8 +257,7 @@ public sealed class ContainerApiTests
     }
 
     [Fact]
-    public async Task ComposeDelete_RequiresProjectName_AndExecutesDelete()
-    {
+    public async Task ComposeDelete_RequiresProjectName_AndExecutesDelete() {
         using var host = CreateHost();
         var node = await CreateNodeAsync(host, "node-a");
         using var scope = host.Services.CreateAsyncScope();
@@ -245,8 +267,7 @@ public sealed class ContainerApiTests
         var invocation = new OperationInvocation(
             "compose.delete",
             [node.Id],
-            new System.Text.Json.Nodes.JsonObject
-            {
+            new System.Text.Json.Nodes.JsonObject {
                 ["compose"] = "webstack",
                 ["path"] = "/opt/webstack",
                 ["withFile"] = true
@@ -273,11 +294,9 @@ public sealed class ContainerApiTests
             && entry.DetailJson.Contains("compose.delete", StringComparison.Ordinal));
     }
 
-    private static ContainerHost CreateHost(int maxBatchNodes = 50)
-    {
+    private static ContainerHost CreateHost(int maxBatchNodes = 50) {
         var baseFactory = new PanelFleetWebApplicationFactory();
-        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
+        var factory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => {
             // 移除生产接线的容器服务/处理器，重新按测试需要注册（AddContainerModule 幂等）。
             services.RemoveAll<IOperationHandler>();
             services.RemoveAll<IContainerService>();
@@ -306,8 +325,7 @@ public sealed class ContainerApiTests
         return new ContainerHost(baseFactory, factory, client);
     }
 
-    private static async Task<NodeSummary> CreateNodeAsync(ContainerHost host, string name)
-    {
+    private static async Task<NodeSummary> CreateNodeAsync(ContainerHost host, string name) {
         using var scope = host.Services.CreateAsyncScope();
         var nodes = scope.ServiceProvider.GetRequiredService<INodeService>();
         return await nodes.CreateAsync(
@@ -322,15 +340,13 @@ public sealed class ContainerApiTests
             CancellationToken.None);
     }
 
-    private sealed class ContainerHost : IDisposable
-    {
+    private sealed class ContainerHost : IDisposable {
         private readonly PanelFleetWebApplicationFactory _baseFactory;
 
         public ContainerHost(
             PanelFleetWebApplicationFactory baseFactory,
             WebApplicationFactory<Program> factory,
-            HttpClient client)
-        {
+            HttpClient client) {
             _baseFactory = baseFactory;
             Factory = factory;
             Client = client;
@@ -344,8 +360,7 @@ public sealed class ContainerApiTests
 
         public ContainerFakePanelFactory Panels => Services.GetRequiredService<ContainerFakePanelFactory>();
 
-        public void Dispose()
-        {
+        public void Dispose() {
             Client.Dispose();
             Factory.Dispose();
             _baseFactory.Dispose();
@@ -354,10 +369,8 @@ public sealed class ContainerApiTests
 }
 
 /// <summary>集成测试假 1Panel 客户端工厂：脚本化容器状态、操作失败与调用计数。</summary>
-public sealed class ContainerFakePanelFactory : IPanelClientFactory
-{
-    internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
+public sealed class ContainerFakePanelFactory : IPanelClientFactory {
+    internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
         PropertyNameCaseInsensitive = true
     };
 
@@ -392,8 +405,7 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
     private ConcurrentDictionary<string, string> StatesFor(string nodeName) =>
         _states.GetOrAdd(
             nodeName,
-            _ => new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
+            _ => new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
                 ["web"] = "running",
                 ["worker"] = "exited"
             });
@@ -432,12 +444,10 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
         }
     ];
 
-    private sealed class FakeClient : IPanelClient
-    {
+    private sealed class FakeClient : IPanelClient {
         private readonly ContainerFakePanelFactory _factory;
 
-        public FakeClient(ContainerFakePanelFactory factory, NodeDescriptor node)
-        {
+        public FakeClient(ContainerFakePanelFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -468,37 +478,30 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
 
-        private PanelCallResult<T> Respond<T>(string relativePath, object? body, bool isPost)
-        {
+        private PanelCallResult<T> Respond<T>(string relativePath, object? body, bool isPost) {
             var elapsed = TimeSpan.FromMilliseconds(2);
 
-            if (relativePath.Contains("containers/operate", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/operate", StringComparison.OrdinalIgnoreCase)) {
                 return Operate<T>(body, elapsed);
             }
 
-            if (relativePath.Contains("containers/compose/operate", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/compose/operate", StringComparison.OrdinalIgnoreCase)) {
                 _factory._composeOperateCalls.AddOrUpdate(Node.Name, 1, static (_, count) => count + 1);
                 return new PanelCallResult<T>(JsonSerializer.Deserialize<T>("{}", JsonOptions), null, elapsed);
             }
 
-            if (relativePath.Contains("containers/compose/update", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/compose/update", StringComparison.OrdinalIgnoreCase)) {
                 _factory._composeUpdateCalls.AddOrUpdate(Node.Name, 1, static (_, count) => count + 1);
                 return Json<T>(new { }, elapsed);
             }
 
-            if (relativePath.Contains("files/content", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("files/content", StringComparison.OrdinalIgnoreCase)) {
                 var filePath = ReadPath(body) ?? "/opt/webstack/docker-compose.yml";
                 return Json<T>(
-                    new
-                    {
+                    new {
                         content = "services:\n  web:\n    image: nginx:1.27\n",
                         size = 39,
                         path = filePath,
@@ -510,21 +513,17 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                     elapsed);
             }
 
-            if (relativePath.EndsWith("containers/compose", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.EndsWith("containers/compose", StringComparison.OrdinalIgnoreCase)) {
                 _factory._composeCreateCalls.AddOrUpdate(Node.Name, 1, static (_, count) => count + 1);
                 return Json<T>(new { }, elapsed);
             }
 
-            if (relativePath.Contains("containers/search/log", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/search/log", StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(default, null, elapsed);
             }
 
-            if (relativePath.Contains("containers/compose/search", StringComparison.OrdinalIgnoreCase))
-            {
-                var project = new ComposeItemDto
-                {
+            if (relativePath.Contains("containers/compose/search", StringComparison.OrdinalIgnoreCase)) {
+                var project = new ComposeItemDto {
                     Name = "webstack",
                     CreatedAt = "2026-11-10 10:00:00",
                     CreatedBy = "1Panel",
@@ -543,11 +542,9 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                 return Json<T>(new PagedItemsDto<ComposeItemDto> { Total = 1, Items = [project] }, elapsed);
             }
 
-            if (relativePath.Contains("containers/list/stats", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/list/stats", StringComparison.OrdinalIgnoreCase)) {
                 var stats = _factory.ContainersFor(Node.Name)
-                    .Select(item => new ContainerListStatsDto
-                    {
+                    .Select(item => new ContainerListStatsDto {
                         ContainerID = item.ContainerID,
                         CpuPercent = item.State == "running" ? 1.5 : 0,
                         MemoryUsage = item.State == "running" ? 1048576 : 0,
@@ -558,16 +555,13 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                 return Json<T>(stats, elapsed);
             }
 
-            if (relativePath.Contains("containers/item/stats", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/item/stats", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(new ContainerItemStatsDto { SizeRw = 512, SizeRootFs = 4096 }, elapsed);
             }
 
-            if (relativePath.Contains("containers/stats/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/stats/", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(
-                    new ContainerRuntimeStatsDto
-                    {
+                    new ContainerRuntimeStatsDto {
                         CpuPercent = 1.5,
                         Memory = 12.5,
                         IoRead = 1024,
@@ -579,11 +573,9 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                     elapsed);
             }
 
-            if (relativePath.Contains("containers/inspect", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/inspect", StringComparison.OrdinalIgnoreCase)) {
                 var name = ReadName(body) ?? "web";
-                if (!_factory.StatesFor(Node.Name).TryGetValue(name, out var current))
-                {
+                if (!_factory.StatesFor(Node.Name).TryGetValue(name, out var current)) {
                     return new PanelCallResult<T>(
                         default,
                         new PanelError(PanelErrorKind.NotFound, "[" + Node.Name + "] 容器不存在：" + name),
@@ -594,12 +586,10 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                 return Json<T>(inspect, elapsed);
             }
 
-            if (relativePath.Contains("containers/info", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/info", StringComparison.OrdinalIgnoreCase)) {
                 var name = ReadName(body) ?? "web";
                 return Json<T>(
-                    new
-                    {
+                    new {
                         name,
                         image = "nginx:1.27",
                         hostname = name,
@@ -612,8 +602,7 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                     elapsed);
             }
 
-            if (relativePath.Contains("containers/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (relativePath.Contains("containers/search", StringComparison.OrdinalIgnoreCase)) {
                 var states = _factory.StatesFor(Node.Name);
                 var items = _factory.ContainersFor(Node.Name)
                     .Where(item => !string.IsNullOrWhiteSpace(item.Name) && states.ContainsKey(item.Name))
@@ -628,20 +617,17 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                 elapsed);
         }
 
-        private PanelCallResult<T> Operate<T>(object? body, TimeSpan elapsed)
-        {
+        private PanelCallResult<T> Operate<T>(object? body, TimeSpan elapsed) {
             _factory._operateCalls.AddOrUpdate(Node.Name, 1, static (_, count) => count + 1);
 
-            if (_factory._operateFailures.ContainsKey(Node.Name))
-            {
+            if (_factory._operateFailures.ContainsKey(Node.Name)) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.PanelServerError, "[" + Node.Name + "] 模拟操作失败"),
                     elapsed);
             }
 
-            if (body is not ContainerOperateRequest request)
-            {
+            if (body is not ContainerOperateRequest request) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.Validation, "[" + Node.Name + "] 缺少操作参数"),
@@ -649,10 +635,8 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
             }
 
             var states = _factory.StatesFor(Node.Name);
-            foreach (var name in request.Names)
-            {
-                switch (request.Operation)
-                {
+            foreach (var name in request.Names) {
+                switch (request.Operation) {
                     case "start":
                     case "restart":
                     case "unpause":
@@ -673,10 +657,8 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
             return Json<T>(new { }, elapsed);
         }
 
-        private static string? ReadPath(object? body)
-        {
-            if (body is null)
-            {
+        private static string? ReadPath(object? body) {
+            if (body is null) {
                 return null;
             }
 
@@ -687,10 +669,8 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                 : null;
         }
 
-        private static string? ReadName(object? body)
-        {
-            if (body is null)
-            {
+        private static string? ReadName(object? body) {
+            if (body is null) {
                 return null;
             }
 
@@ -701,8 +681,7 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
                 : null;
         }
 
-        private static ContainerItemDto CloneWithState(ContainerItemDto item, string state) => new()
-        {
+        private static ContainerItemDto CloneWithState(ContainerItemDto item, string state) => new() {
             ContainerID = item.ContainerID,
             Name = item.Name,
             ImageID = item.ImageID,
@@ -727,12 +706,10 @@ public sealed class ContainerFakePanelFactory : IPanelClientFactory
 }
 
 /// <summary>集成测试假容器日志客户端：固定返回两行日志。</summary>
-public sealed class ContainerFakeLogClientFactory : IContainerLogClientFactory
-{
+public sealed class ContainerFakeLogClientFactory : IContainerLogClientFactory {
     public IContainerLogClient Create(NodeDescriptor node) => new FakeLogClient();
 
-    private sealed class FakeLogClient : IContainerLogClient
-    {
+    private sealed class FakeLogClient : IContainerLogClient {
         public Task<ContainerLogReadResult> ReadAsync(
             ContainerLogQuery query,
             CancellationToken cancellationToken) =>
@@ -743,8 +720,7 @@ public sealed class ContainerFakeLogClientFactory : IContainerLogClientFactory
                 null,
                 TimeSpan.FromMilliseconds(2)));
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }

@@ -37,6 +37,48 @@ public sealed class UiRegressionTests {
     }
 
     [Fact]
+    public void WebsiteWorkspace_FirstInteractiveLoad_RequestsRerenderInFinally() {
+        var source = ReadWebFile("Components", "Websites", "WebsiteWorkspace.razor");
+        var methodStart = source.IndexOf(
+            "protected override async Task OnAfterRenderAsync",
+            StringComparison.Ordinal);
+        Assert.True(methodStart >= 0, "WebsiteWorkspace 缺少 OnAfterRenderAsync 首屏加载。");
+
+        var methodEnd = source.IndexOf(
+            "private async Task ReloadNodesAsync",
+            methodStart,
+            StringComparison.Ordinal);
+        Assert.True(methodEnd > methodStart, "无法定位 WebsiteWorkspace 首屏方法结尾。");
+        var method = source[methodStart..methodEnd];
+        var finallyIndex = method.LastIndexOf("finally", StringComparison.Ordinal);
+        var rerender = method.LastIndexOf("StateHasChanged();", StringComparison.Ordinal);
+        Assert.True(finallyIndex >= 0, "WebsiteWorkspace 首屏应使用 finally 保证刷新。");
+        Assert.True(rerender > finallyIndex, "WebsiteWorkspace 首屏异步加载后必须调用 StateHasChanged。");
+    }
+
+    [Fact]
+    public void NavTreeNode_DefaultExpanded_AutomaticallyLoadsChildrenOnce() {
+        var source = ReadWebFile("Components", "Navigation", "NavTreeNodeView.razor");
+
+        Assert.Contains("protected override async Task OnAfterRenderAsync", source, StringComparison.Ordinal);
+        Assert.Contains("_autoLoadAttempted || !_open || Node.ChildrenLoaded || Node.IsLoading", source, StringComparison.Ordinal);
+        Assert.Contains("_autoLoadAttempted = true;", source, StringComparison.Ordinal);
+        Assert.Contains("await OnToggle.InvokeAsync(Node);", source, StringComparison.Ordinal);
+        Assert.Contains("StateHasChanged();", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AppStore_ComposeGuard_RequiresExplicitOverwritePermission() {
+        var source = ReadWebFile("Components", "Pages", "AppStore.razor");
+
+        Assert.Contains("允许覆盖自定义 Compose", source, StringComparison.Ordinal);
+        Assert.Contains("_upgradeAllowComposeOverwrite", source, StringComparison.Ordinal);
+        Assert.Contains("AppComposeInspector.Compare(config.DockerCompose, config.RawCompose)", source, StringComparison.Ordinal);
+        Assert.Contains("AppUpgradeComposeGuard.DescribeBlocked", source, StringComparison.Ordinal);
+        Assert.Contains("[\"allowComposeOverwrite\"] = _upgradeAllowComposeOverwrite", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OperationConfirmDialog_RendersPerNodeProgress() {
         var dialog = ReadWebFile("Components", "Operations", "OperationConfirmDialog.razor");
 

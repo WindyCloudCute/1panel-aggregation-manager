@@ -18,6 +18,9 @@ secrets/
 *.db-shm
 *.db-wal
 appsettings.Local.json
+.env
+.env.*
+*.key
 
 # Tooling / caches
 tools/

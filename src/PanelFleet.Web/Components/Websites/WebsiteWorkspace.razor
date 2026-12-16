@@ -494,54 +494,62 @@ else
 
         _preferencesApplied = true;
 
-        if (_initialScopeApplied)
+        try
         {
-            if (WebsiteIdQuery is long deepWebsiteId && _scopeNodeId is Guid deepNodeId)
+            if (_initialScopeApplied)
             {
-                _highlightWebsiteId = deepWebsiteId;
-                await OpenDetailAsync(deepNodeId, deepWebsiteId);
+                if (WebsiteIdQuery is long deepWebsiteId && _scopeNodeId is Guid deepNodeId)
+                {
+                    _highlightWebsiteId = deepWebsiteId;
+                    await OpenDetailAsync(deepNodeId, deepWebsiteId);
+                }
+                await SavePreferenceAsync();
+                return;
             }
-            await SavePreferenceAsync();
-            return;
-        }
 
-        if (WebsiteIdQuery is long websiteId && NodeIdQuery is Guid nodeId && IsEnabledNode(nodeId))
-        {
-            _scopeNodeId = nodeId;
-            _scopeGroupId = null;
-            _ungroupedOnly = false;
-            _selectedTreeId = NodeTreeId(nodeId);
-            _highlightWebsiteId = websiteId;
-            await LoadAsync();
-            await OpenDetailAsync(nodeId, websiteId);
-            return;
-        }
-
-        if (NodeIdQuery is Guid queryNode && IsEnabledNode(queryNode))
-        {
-            _scopeNodeId = queryNode;
-            _scopeGroupId = null;
-            _ungroupedOnly = false;
-            _selectedTreeId = NodeTreeId(queryNode);
-            await LoadAsync();
-            await SavePreferenceAsync();
-            return;
-        }
-
-        var preference = await ReadPreferenceAsync();
-        if (preference is not null && preference != RootId && IsValidTreeId(preference))
-        {
-            _selectedTreeId = preference;
-            if (TryParseNodeId(preference, out var preferredNode) && IsEnabledNode(preferredNode))
+            if (WebsiteIdQuery is long websiteId && NodeIdQuery is Guid nodeId && IsEnabledNode(nodeId))
             {
-                _scopeNodeId = preferredNode;
+                _scopeNodeId = nodeId;
                 _scopeGroupId = null;
                 _ungroupedOnly = false;
+                _selectedTreeId = NodeTreeId(nodeId);
+                _highlightWebsiteId = websiteId;
                 await LoadAsync();
+                await OpenDetailAsync(nodeId, websiteId);
+                return;
             }
-        }
 
-        await SavePreferenceAsync();
+            if (NodeIdQuery is Guid queryNode && IsEnabledNode(queryNode))
+            {
+                _scopeNodeId = queryNode;
+                _scopeGroupId = null;
+                _ungroupedOnly = false;
+                _selectedTreeId = NodeTreeId(queryNode);
+                await LoadAsync();
+                await SavePreferenceAsync();
+                return;
+            }
+
+            var preference = await ReadPreferenceAsync();
+            if (preference is not null && preference != RootId && IsValidTreeId(preference))
+            {
+                _selectedTreeId = preference;
+                if (TryParseNodeId(preference, out var preferredNode) && IsEnabledNode(preferredNode))
+                {
+                    _scopeNodeId = preferredNode;
+                    _scopeGroupId = null;
+                    _ungroupedOnly = false;
+                    await LoadAsync();
+                }
+            }
+
+            await SavePreferenceAsync();
+        }
+        finally
+        {
+            // OnAfterRenderAsync 不会自动触发渲染：必须显式刷新首屏。
+            StateHasChanged();
+        }
     }
 
     private async Task ReloadNodesAsync(bool initial = false)

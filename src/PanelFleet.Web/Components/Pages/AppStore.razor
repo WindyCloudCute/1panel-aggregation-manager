@@ -259,6 +259,9 @@ else
                         <label class="checkbox-inline"><input type="checkbox" @bind="_upgradeBackup" /><span>升级前备份</span></label>
                         <label class="checkbox-inline"><input type="checkbox" @bind="_upgradePullImage" /><span>拉取新镜像</span></label>
                         <label class="checkbox-inline"><input type="checkbox" @bind="_upgradeDeleteImage" /><span>删除旧镜像</span></label>
+                        <label class="checkbox-inline" title="默认会阻止检测到自定义 Compose 的升级；仅在确认可丢弃自定义编排时勾选。">
+                            <input type="checkbox" @bind="_upgradeAllowComposeOverwrite" /><span>允许覆盖自定义 Compose</span>
+                        </label>
                         <button type="button" class="btn btn-primary" @onclick="StartBatchUpgradeAsync" disabled="@(_busy || UpgradeSelectedCount == 0)">
                             批量升级
                         </button>
@@ -274,6 +277,10 @@ else
                     @if (!string.IsNullOrWhiteSpace(_upgradeTabError))
                     {
                         <div class="alert alert-warn">@_upgradeTabError</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_upgradeComposeBlock))
+                    {
+                        <div class="alert alert-warn">@_upgradeComposeBlock</div>
                     }
 
                     <AppUpgradeTable Rows="_upgradeRows"
@@ -523,6 +530,15 @@ else
                 <div class="form-row checkbox-row">
                     <label class="checkbox-inline"><input type="checkbox" @bind="_upgradeDeleteImage" /><span>升级后删除旧镜像</span></label>
                 </div>
+                <div class="form-row checkbox-row">
+                    <label class="checkbox-inline" title="默认会阻止检测到自定义 Compose 的升级；仅在确认可丢弃自定义编排时勾选。">
+                        <input type="checkbox" @bind="_upgradeAllowComposeOverwrite" /><span>允许覆盖自定义 Compose</span>
+                    </label>
+                </div>
+                <p class="muted small">
+                    升级前会检查已安装应用的 Compose 是否偏离当前版本模板；检测到自定义或无法验证时会默认阻止升级，
+                    只有确认可丢弃自定义编排后才请勾选上面的选项。
+                </p>
                 <div class="alert alert-warn">升级会重建容器，可能短暂中断服务；不支持自动回滚。</div>
             }
             @if (!string.IsNullOrWhiteSpace(_upgradeError))
@@ -714,6 +730,8 @@ else
     private bool _upgradeBackup = true;
     private bool _upgradePullImage = true;
     private bool _upgradeDeleteImage;
+    private bool _upgradeAllowComposeOverwrite;
+    private string? _upgradeComposeBlock;
 
     private bool _upgradeTabLoading;
     private string? _upgradeTabError;
@@ -1514,6 +1532,8 @@ else
         _upgradeBackup = true;
         _upgradePullImage = true;
         _upgradeDeleteImage = false;
+        _upgradeAllowComposeOverwrite = false;
+        _upgradeComposeBlock = null;
 
         if (knownLatest is not null)
         {
@@ -1550,6 +1570,8 @@ else
     {
         _upgradeTabLoading = true;
         _upgradeTabError = null;
+        _upgradeComposeBlock = null;
+        _upgradeAllowComposeOverwrite = false;
         var rows = new List<AppUpgradeCandidate>();
         var nodeErrors = new List<string>();
         try
@@ -1630,6 +1652,36 @@ else
             return;
         }
 
+        _upgradeComposeBlock = null;
+        if (!_upgradeAllowComposeOverwrite) {
+            var blocked = new List<string>();
+            foreach (var row in rows) {
+                try {
+                    var config = await Store.GetInstalledParamsAsync(new NodeId(row.NodeId), row.App.Id, default);
+                    var status = AppComposeInspector.Compare(config.DockerCompose, config.RawCompose);
+                    if (status == AppComposeStatus.MatchesTemplate) {
+                        continue;
+                    }
+
+                    blocked.Add(
+                        $"{row.NodeName} · {row.App.Name}："
+                        + (status == AppComposeStatus.Customized ? "检测到自定义 Compose" : "无法验证 Compose 是否自定义"));
+                }
+                catch (OperationCanceledException) {
+                    return;
+                }
+                catch (Exception) {
+                    blocked.Add($"{row.NodeName} · {row.App.Name}：读取 Compose 配置失败，无法确认是否会被覆盖");
+                }
+            }
+
+            if (blocked.Count > 0) {
+                _upgradeComposeBlock = "已阻止批量升级：" + string.Join("；", blocked)
+                    + "。继续会覆盖自定义编排；请确认风险并勾选工具栏上的“允许覆盖自定义 Compose”后再试。";
+                return;
+            }
+        }
+
         var nodeIds = EnabledNodes
             .Where(node => rows.Any(row => row.NodeId == node.Id.Value))
             .Select(node => node.Id.Value)
@@ -1653,6 +1705,7 @@ else
             ["backup"] = _upgradeBackup,
             ["pullImage"] = _upgradePullImage,
             ["deleteImage"] = _upgradeDeleteImage,
+            ["allowComposeOverwrite"] = _upgradeAllowComposeOverwrite,
             ["targets"] = targets
         };
 
@@ -1670,13 +1723,35 @@ else
         _upgradeNodeId = null;
         _upgradeNodeName = null;
         _upgradeError = null;
+        _upgradeAllowComposeOverwrite = false;
+        _upgradeComposeBlock = null;
     }
 
     private async Task StartUpgradeAsync()
     {
-        if (_upgradeTarget is not { } target || SelectedUpgradeVersion is not { } version)
+        if (_upgradeTarget is not { } target || SelectedUpgradeVersion is not { } version || _upgradeNodeId is not { } upgradeNodeId)
         {
             return;
+        }
+
+        if (!_upgradeAllowComposeOverwrite) {
+            try {
+                var config = await Store.GetInstalledParamsAsync(new NodeId(upgradeNodeId), target.Id, default);
+                var status = AppComposeInspector.Compare(config.DockerCompose, config.RawCompose);
+                if (status != AppComposeStatus.MatchesTemplate) {
+                    _upgradeError = AppUpgradeComposeGuard.DescribeBlocked(target.Name, new AppComposeCheckResult(status, null));
+                    return;
+                }
+            }
+            catch (OperationCanceledException) {
+                return;
+            }
+            catch (Exception exception) {
+                _upgradeError = AppUpgradeComposeGuard.DescribeBlocked(
+                    target.Name,
+                    new AppComposeCheckResult(AppComposeStatus.Unavailable, exception.Message));
+                return;
+            }
         }
 
         var parameters = new JsonObject
@@ -1687,10 +1762,11 @@ else
             ["version"] = version.Version,
             ["backup"] = _upgradeBackup,
             ["pullImage"] = _upgradePullImage,
-            ["deleteImage"] = _upgradeDeleteImage
+            ["deleteImage"] = _upgradeDeleteImage,
+            ["allowComposeOverwrite"] = _upgradeAllowComposeOverwrite
         };
 
-        await PreviewAsync("app.update", parameters, _upgradeNodeId is { } upgradeNodeId ? new[] { upgradeNodeId } : null);
+        await PreviewAsync("app.update", parameters, new[] { upgradeNodeId });
         if (_preview is not null)
         {
             _upgradeTarget = null;

@@ -162,7 +162,9 @@
         ? "已禁用，不参与采集。"
         : Snapshot.CircuitOpen
             ? "熔断中，稍后自动重试，或点击「重试」立即采集。"
-            : "等待采集…";
+            : Snapshot.State == NodeDataState.Failed
+                ? "本次采集失败，请查看下方错误。"
+                : "等待采集…";
 
     private string RemainingText
     {

@@ -43,7 +43,8 @@ public sealed record AppUpdateArguments(
     bool Backup,
     bool PullImage,
     bool DeleteImage,
-    string? DockerCompose);
+    string? DockerCompose,
+    bool AllowComposeOverwrite = false);
 
 /// <summary>批量升级中的单个应用目标。</summary>
 public sealed record AppBatchUpgradeTarget(
@@ -59,7 +60,8 @@ public sealed record AppBatchUpgradeArguments(
     bool Backup,
     bool PullImage,
     bool DeleteImage,
-    IReadOnlyList<AppBatchUpgradeTarget> Targets);
+    IReadOnlyList<AppBatchUpgradeTarget> Targets,
+    bool AllowComposeOverwrite = false);
 
 /// <summary>应用配置修改参数。</summary>
 public sealed record AppParamsUpdateArguments(
@@ -78,8 +80,7 @@ public sealed record AppParamsUpdateArguments(
     string? DockerCompose);
 
 /// <summary>应用商店写操作参数解析与校验（供各 <c>IOperationHandler</c> 与单元测试复用）。</summary>
-public static class AppStoreOperationParameters
-{
+public static class AppStoreOperationParameters {
     private static readonly string[] RestartPolicies = ["always", "unless-stopped", "no", "on-failure"];
 
     private static readonly string[] AdvancedKeys =
@@ -89,13 +90,11 @@ public static class AppStoreOperationParameters
     ];
 
     /// <summary>解析并校验安装参数。</summary>
-    public static AppInstallArguments ReadInstall(OperationParameters parameters)
-    {
+    public static AppInstallArguments ReadInstall(OperationParameters parameters) {
         ArgumentNullException.ThrowIfNull(parameters);
 
         var appDetailId = ReadInt64(parameters, "appDetailId") ?? 0;
-        if (appDetailId <= 0)
-        {
+        if (appDetailId <= 0) {
             throw new OperationValidationException("缺少参数：应用版本 ID（appDetailId），请先在应用商店选择版本。");
         }
 
@@ -106,20 +105,17 @@ public static class AppStoreOperationParameters
         var parametersObject = parameters.GetObject("params") ?? new JsonObject();
 
         var memoryUnit = (Trimmed(parameters.GetString("memoryUnit")) ?? "M").ToUpperInvariant();
-        if (memoryUnit is not ("M" or "G"))
-        {
+        if (memoryUnit is not ("M" or "G")) {
             throw new OperationValidationException("内存单位只支持 M（MB）或 G（GB）。");
         }
 
         var cpuQuota = ReadDouble(parameters, "cpuQuota") ?? 0;
-        if (cpuQuota < 0)
-        {
+        if (cpuQuota < 0) {
             throw new OperationValidationException("CPU 限额不能为负数。");
         }
 
         var memoryLimit = ReadInt64(parameters, "memoryLimit") ?? 0;
-        if (memoryLimit < 0)
-        {
+        if (memoryLimit < 0) {
             throw new OperationValidationException("内存限额不能为负数。");
         }
 
@@ -148,8 +144,7 @@ public static class AppStoreOperationParameters
     }
 
     /// <summary>解析并校验卸载参数。</summary>
-    public static AppUninstallArguments ReadUninstall(OperationParameters parameters)
-    {
+    public static AppUninstallArguments ReadUninstall(OperationParameters parameters) {
         ArgumentNullException.ThrowIfNull(parameters);
         var installId = RequireInstallId(parameters);
 
@@ -163,14 +158,12 @@ public static class AppStoreOperationParameters
     }
 
     /// <summary>解析并校验升级参数。</summary>
-    public static AppUpdateArguments ReadUpdate(OperationParameters parameters)
-    {
+    public static AppUpdateArguments ReadUpdate(OperationParameters parameters) {
         ArgumentNullException.ThrowIfNull(parameters);
         var installId = RequireInstallId(parameters);
 
         var detailId = ReadInt64(parameters, "detailId") ?? 0;
-        if (detailId <= 0)
-        {
+        if (detailId <= 0) {
             throw new OperationValidationException("缺少参数：目标版本 ID（detailId），请先查询可用升级版本。");
         }
 
@@ -182,48 +175,42 @@ public static class AppStoreOperationParameters
             parameters.GetBoolean("backup", fallback: true),
             parameters.GetBoolean("pullImage", fallback: true),
             parameters.GetBoolean("deleteImage"),
-            Trimmed(parameters.GetString("dockerCompose")));
+            Trimmed(parameters.GetString("dockerCompose")),
+            parameters.GetBoolean("allowComposeOverwrite"));
     }
 
     /// <summary>解析并校验批量升级参数。</summary>
-    public static AppBatchUpgradeArguments ReadBatchUpgrade(OperationParameters parameters)
-    {
+    public static AppBatchUpgradeArguments ReadBatchUpgrade(OperationParameters parameters) {
         ArgumentNullException.ThrowIfNull(parameters);
         var targetsNode = parameters.GetArray("targets")
             ?? throw new OperationValidationException("缺少参数：targets（待升级应用列表）。");
 
         var targets = new List<AppBatchUpgradeTarget>(targetsNode.Count);
         var seen = new HashSet<(Guid NodeId, long InstallId)>();
-        foreach (var item in targetsNode)
-        {
-            if (item is not JsonObject target)
-            {
+        foreach (var item in targetsNode) {
+            if (item is not JsonObject target) {
                 throw new OperationValidationException("参数 targets 中的每一项都必须是对象。");
             }
 
             var nodeIdText = NodeString(target, "nodeId");
-            if (!Guid.TryParse(nodeIdText, out var nodeId))
-            {
+            if (!Guid.TryParse(nodeIdText, out var nodeId)) {
                 throw new OperationValidationException("升级目标缺少有效节点 ID（nodeId）。");
             }
 
             var installId = NodeInt64(target, "installId") ?? 0;
-            if (installId <= 0)
-            {
+            if (installId <= 0) {
                 throw new OperationValidationException("缺少参数：已安装应用 ID（installId）。");
             }
 
             var detailId = NodeInt64(target, "detailId") ?? 0;
-            if (detailId <= 0)
-            {
+            if (detailId <= 0) {
                 throw new OperationValidationException("缺少参数：目标版本 ID（detailId），请先查询可用升级版本。");
             }
 
             var version = NodeString(target, "version")
                 ?? throw new OperationValidationException("缺少参数：目标版本（version）。");
 
-            if (!seen.Add((nodeId, installId)))
-            {
+            if (!seen.Add((nodeId, installId))) {
                 throw new OperationValidationException(
                     $"升级目标重复：节点 {nodeId:D} 中的应用安装 ID {installId} 出现了多次。");
             }
@@ -237,8 +224,7 @@ public static class AppStoreOperationParameters
                 NodeString(target, "dockerCompose")));
         }
 
-        if (targets.Count == 0)
-        {
+        if (targets.Count == 0) {
             throw new OperationValidationException("缺少参数：targets（待升级应用列表）。");
         }
 
@@ -246,26 +232,24 @@ public static class AppStoreOperationParameters
             parameters.GetBoolean("backup", fallback: true),
             parameters.GetBoolean("pullImage", fallback: true),
             parameters.GetBoolean("deleteImage"),
-            targets);
+            targets,
+            parameters.GetBoolean("allowComposeOverwrite"));
     }
 
     /// <summary>解析并校验配置修改参数。</summary>
-    public static AppParamsUpdateArguments ReadParamsUpdate(OperationParameters parameters)
-    {
+    public static AppParamsUpdateArguments ReadParamsUpdate(OperationParameters parameters) {
         ArgumentNullException.ThrowIfNull(parameters);
         var installId = RequireInstallId(parameters);
         var parametersObject = parameters.GetObject("params")
             ?? throw new OperationValidationException("缺少参数：params（应用参数对象）。");
 
         var advanced = parameters.GetBoolean("advanced") || AdvancedKeys.Any(parameters.Contains);
-        if (parametersObject.Count == 0 && !advanced)
-        {
+        if (parametersObject.Count == 0 && !advanced) {
             throw new OperationValidationException("没有需要修改的参数。");
         }
 
         var memoryUnit = Trimmed(parameters.GetString("memoryUnit"))?.ToUpperInvariant();
-        if (memoryUnit is not null && memoryUnit is not ("M" or "G"))
-        {
+        if (memoryUnit is not null && memoryUnit is not ("M" or "G")) {
             throw new OperationValidationException("内存单位只支持 M（MB）或 G（GB）。");
         }
 
@@ -289,23 +273,18 @@ public static class AppStoreOperationParameters
     }
 
     /// <summary>安装名称规则：1~64 位，首字符为字母或数字，其余允许字母、数字、<c>-</c><c>_</c><c>.</c>。</summary>
-    public static string ValidateInstallName(string? name)
-    {
+    public static string ValidateInstallName(string? name) {
         var value = Trimmed(name) ?? throw new OperationValidationException("缺少参数：安装名称。");
-        if (value.Length > 64)
-        {
+        if (value.Length > 64) {
             throw new OperationValidationException("安装名称不能超过 64 个字符。");
         }
 
-        if (!char.IsAsciiLetterOrDigit(value[0]))
-        {
+        if (!char.IsAsciiLetterOrDigit(value[0])) {
             throw new OperationValidationException("安装名称必须以字母或数字开头。");
         }
 
-        foreach (var character in value)
-        {
-            if (!char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_' or '.'))
-            {
+        foreach (var character in value) {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_' or '.')) {
                 throw new OperationValidationException("安装名称只能包含字母、数字、-、_、.。");
             }
         }
@@ -313,82 +292,66 @@ public static class AppStoreOperationParameters
         return value;
     }
 
-    private static string? NodeString(JsonObject node, string name)
-    {
-        if (node[name] is not JsonValue value)
-        {
+    private static string? NodeString(JsonObject node, string name) {
+        if (node[name] is not JsonValue value) {
             return null;
         }
 
-        if (value.TryGetValue<string>(out var text))
-        {
+        if (value.TryGetValue<string>(out var text)) {
             return Trimmed(text);
         }
 
-        if (value.TryGetValue<Guid>(out var guid))
-        {
+        if (value.TryGetValue<Guid>(out var guid)) {
             return guid.ToString("D");
         }
 
         return null;
     }
 
-    private static long? NodeInt64(JsonObject node, string name)
-    {
-        if (node[name] is not JsonValue value)
-        {
+    private static long? NodeInt64(JsonObject node, string name) {
+        if (node[name] is not JsonValue value) {
             return null;
         }
 
-        if (value.TryGetValue<long>(out var longValue))
-        {
+        if (value.TryGetValue<long>(out var longValue)) {
             return longValue;
         }
 
-        if (value.TryGetValue<int>(out var intValue))
-        {
+        if (value.TryGetValue<int>(out var intValue)) {
             return intValue;
         }
 
         if (value.TryGetValue<string>(out var text)
-            && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
-        {
+            && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) {
             return parsed;
         }
 
         return null;
     }
 
-    private static long RequireInstallId(OperationParameters parameters)
-    {
+    private static long RequireInstallId(OperationParameters parameters) {
         var installId = ReadInt64(parameters, "installId") ?? 0;
-        if (installId <= 0)
-        {
+        if (installId <= 0) {
             throw new OperationValidationException("缺少参数：已安装应用 ID（installId）。");
         }
 
         return installId;
     }
 
-    private static void ValidateRestartPolicy(string? restartPolicy)
-    {
-        if (restartPolicy is null)
-        {
+    private static void ValidateRestartPolicy(string? restartPolicy) {
+        if (restartPolicy is null) {
             return;
         }
 
-        if (!RestartPolicies.Contains(restartPolicy, StringComparer.Ordinal))
-        {
+        if (!RestartPolicies.Contains(restartPolicy, StringComparer.Ordinal)) {
             throw new OperationValidationException("重启策略只支持 always、unless-stopped、no、on-failure。");
         }
     }
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static long? ReadInt64(OperationParameters parameters, string name)
-    {
-        if (parameters.GetInt64(name) is { } value)
-        {
+    private static long? ReadInt64(OperationParameters parameters, string name) {
+        if (parameters.GetInt64(name) is { } value) {
             return value;
         }
 
@@ -399,11 +362,9 @@ public static class AppStoreOperationParameters
             : null;
     }
 
-    private static double? ReadDouble(OperationParameters parameters, string name)
-    {
+    private static double? ReadDouble(OperationParameters parameters, string name) {
         var text = parameters.GetString(name);
-        if (string.IsNullOrWhiteSpace(text))
-        {
+        if (string.IsNullOrWhiteSpace(text)) {
             return null;
         }
 
@@ -412,10 +373,8 @@ public static class AppStoreOperationParameters
             : throw new OperationValidationException($"参数 {name} 不是合法数字。");
     }
 
-    private static bool? ReadNullableBool(OperationParameters parameters, string name)
-    {
-        if (!parameters.Contains(name))
-        {
+    private static bool? ReadNullableBool(OperationParameters parameters, string name) {
+        if (!parameters.Contains(name)) {
             return null;
         }
 

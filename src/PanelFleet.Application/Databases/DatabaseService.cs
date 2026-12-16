@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
@@ -11,8 +11,7 @@ using DatabaseInstanceDto = PanelFleet.Client.Dto.Databases.DatabaseInstanceDto;
 namespace PanelFleet.Application.Databases;
 
 /// <summary>P8 数据库只读查询：实例/库/用户/授权/字符集/状态/关联资源/Redis 信息。</summary>
-public interface IDatabaseService
-{
+public interface IDatabaseService {
     /// <summary>跨节点采集「节点 → 实例 → 库」树。</summary>
     Task<DatabaseOverview> GetOverviewAsync(Guid? nodeId, CancellationToken cancellationToken);
 
@@ -56,8 +55,7 @@ public interface IDatabaseService
 /// 数据库只读服务：逐节点拉取引擎实例与实例下库列表；失败按引擎/实例/节点隔离。
 /// <para>本地/应用实例专有能力（状态/变量/远程访问/基础信息）对远程实例返回 500，服务层优雅降级。</para>
 /// </summary>
-public sealed class DatabaseService : IDatabaseService
-{
+public sealed class DatabaseService : IDatabaseService {
     private readonly INodeStore _nodeStore;
     private readonly INodeSecretProtector _protector;
     private readonly IPanelClientFactory _clientFactory;
@@ -71,8 +69,7 @@ public sealed class DatabaseService : IDatabaseService
         IPanelClientFactory clientFactory,
         DatabaseOptions options,
         TimeProvider timeProvider,
-        ILogger<DatabaseService> logger)
-    {
+        ILogger<DatabaseService> logger) {
         _nodeStore = nodeStore;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -81,8 +78,7 @@ public sealed class DatabaseService : IDatabaseService
         _logger = logger;
     }
 
-    public async Task<DatabaseOverview> GetOverviewAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<DatabaseOverview> GetOverviewAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var nodes = await ResolveNodesAsync(nodeId is { } id ? new NodeId(id) : null, cancellationToken)
             .ConfigureAwait(false);
 
@@ -104,8 +100,7 @@ public sealed class DatabaseService : IDatabaseService
     public async Task<DatabaseReadResult<DatabaseUserView>> GetUsersAsync(
         Guid nodeId,
         string instance,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(instance);
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
 
@@ -132,8 +127,7 @@ public sealed class DatabaseService : IDatabaseService
     public async Task<DatabaseReadResult<DatabaseGrantView>> GetGrantsAsync(
         Guid nodeId,
         string instance,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(instance);
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
 
@@ -160,8 +154,7 @@ public sealed class DatabaseService : IDatabaseService
     public async Task<DatabaseReadResult<DatabaseFormatView>> GetFormatsAsync(
         Guid nodeId,
         string instance,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(instance);
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
 
@@ -189,11 +182,9 @@ public sealed class DatabaseService : IDatabaseService
         DatabaseEngine engine,
         long databaseId,
         string instance,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(instance);
-        if (!DatabaseEngines.IsDatabaseEngine(engine))
-        {
+        if (!DatabaseEngines.IsDatabaseEngine(engine)) {
             throw new DatabaseOperationRejectedException("该引擎不支持库删除检查。");
         }
 
@@ -222,16 +213,13 @@ public sealed class DatabaseService : IDatabaseService
         DatabaseEngine engine,
         string instance,
         string from,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(instance);
-        if (!DatabaseEngines.IsDatabaseEngine(engine))
-        {
+        if (!DatabaseEngines.IsDatabaseEngine(engine)) {
             return UnsupportedStatus("Redis 引擎不支持关系型数据库状态监控。");
         }
 
-        if (!string.Equals(from, "local", StringComparison.OrdinalIgnoreCase))
-        {
+        if (!string.Equals(from, "local", StringComparison.OrdinalIgnoreCase)) {
             return UnsupportedStatus("远程实例不支持状态/变量监控（1Panel 仅对本地或应用安装实例提供）。");
         }
 
@@ -245,10 +233,8 @@ public sealed class DatabaseService : IDatabaseService
                 timeoutCts.Token)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
-            return UnsupportedStatus("1Panel 未返回实例状态（可能为远程实例或版本不支持）。") with
-            {
+        if (result.Error is not null) {
+            return UnsupportedStatus("1Panel 未返回实例状态（可能为远程实例或版本不支持）。") with {
                 Error = result.Error
             };
         }
@@ -272,8 +258,7 @@ public sealed class DatabaseService : IDatabaseService
         Guid nodeId,
         string instance,
         string from,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentException.ThrowIfNullOrWhiteSpace(instance);
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
         var unsupportedReason = string.Equals(from, "local", StringComparison.OrdinalIgnoreCase)
@@ -283,8 +268,7 @@ public sealed class DatabaseService : IDatabaseService
         using var timeoutCts = CreateNodeTimeout(cancellationToken);
         using var client = _clientFactory.Create(BuildDescriptor(node));
 
-        if (unsupportedReason is not null)
-        {
+        if (unsupportedReason is not null) {
             return new DatabaseRedisView(
                 node.Id.Value,
                 node.Name,
@@ -300,8 +284,7 @@ public sealed class DatabaseService : IDatabaseService
 
         var cli = await client.GetAsync<bool>(DatabaseRoutes.RedisCliCheck, timeoutCts.Token).ConfigureAwait(false);
         var cliAvailable = cli.Error is null && cli.Data;
-        if (!cliAvailable)
-        {
+        if (!cliAvailable) {
             return new DatabaseRedisView(
                 node.Id.Value,
                 node.Name,
@@ -367,26 +350,22 @@ public sealed class DatabaseService : IDatabaseService
     private async Task<DatabaseNodeGroup> LoadNodeAsync(
         NodeRecord node,
         IPanelClient client,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var instances = new List<DatabaseInstanceView>();
         var warnings = new List<string>();
         var failedEngines = 0;
         var successfulEngines = 0;
 
-        foreach (var engine in DatabaseEngines.All)
-        {
+        foreach (var engine in DatabaseEngines.All) {
             var engineKey = DatabaseEngines.Key(engine);
             var display = DatabaseEngines.DisplayName(engine);
             var list = await client
                 .GetAsync<List<DatabaseInstanceDto>>(DatabaseRoutes.Instances(engineKey), cancellationToken)
                 .ConfigureAwait(false);
 
-            if (list.Error is not null)
-            {
-                if (list.Error.Kind is PanelErrorKind.NotFound or PanelErrorKind.Unsupported)
-                {
+            if (list.Error is not null) {
+                if (list.Error.Kind is PanelErrorKind.NotFound or PanelErrorKind.Unsupported) {
                     continue;
                 }
 
@@ -400,11 +379,9 @@ public sealed class DatabaseService : IDatabaseService
                 .Where(item => !string.IsNullOrWhiteSpace(item.Database))
                 .ToArray();
 
-            foreach (var item in engineInstances)
-            {
+            foreach (var item in engineInstances) {
                 var instanceName = item.Database!.Trim();
-                if (!DatabaseEngines.IsDatabaseEngine(engine))
-                {
+                if (!DatabaseEngines.IsDatabaseEngine(engine)) {
                     instances.Add(new DatabaseInstanceView(
                         node.Id.Value,
                         node.Name,
@@ -434,8 +411,7 @@ public sealed class DatabaseService : IDatabaseService
                         cancellationToken)
                     .ConfigureAwait(false);
 
-                if (search.Error is not null)
-                {
+                if (search.Error is not null) {
                     warnings.Add($"{display}/{instanceName} 库列表失败：{search.Error.Message}");
                     instances.Add(new DatabaseInstanceView(
                         node.Id.Value,
@@ -508,10 +484,8 @@ public sealed class DatabaseService : IDatabaseService
                 item.CreatedAt))
             .ToArray();
 
-    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(NodeId? nodeId, CancellationToken cancellationToken)
-    {
-        if (nodeId is { } single)
-        {
+    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(NodeId? nodeId, CancellationToken cancellationToken) {
+        if (nodeId is { } single) {
             return [await ResolveNodeAsync(single, cancellationToken).ConfigureAwait(false)];
         }
 
@@ -519,19 +493,16 @@ public sealed class DatabaseService : IDatabaseService
         return nodes.Where(node => node.IsEnabled).ToArray();
     }
 
-    private async Task<NodeRecord> ResolveNodeAsync(NodeId nodeId, CancellationToken cancellationToken)
-    {
+    private async Task<NodeRecord> ResolveNodeAsync(NodeId nodeId, CancellationToken cancellationToken) {
         var node = await _nodeStore.FindAsync(nodeId, cancellationToken).ConfigureAwait(false);
-        if (node is null || !node.IsEnabled)
-        {
+        if (node is null || !node.IsEnabled) {
             throw new DatabaseNodeNotFoundException(nodeId.Value);
         }
 
         return node;
     }
 
-    private CancellationTokenSource CreateNodeTimeout(CancellationToken cancellationToken)
-    {
+    private CancellationTokenSource CreateNodeTimeout(CancellationToken cancellationToken) {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(_options.NodeTimeout);
         return cts;
@@ -540,52 +511,41 @@ public sealed class DatabaseService : IDatabaseService
     private async Task<IReadOnlyList<NodeCallResult<T>>> CallEachNodeAsync<T>(
         IReadOnlyList<NodeRecord> nodes,
         Func<NodeRecord, IPanelClient, CancellationToken, Task<T>> callback,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var results = new NodeCallResult<T>[nodes.Count];
-        if (nodes.Count == 0)
-        {
+        if (nodes.Count == 0) {
             return results;
         }
 
         using var semaphore = new SemaphoreSlim(_options.MaxConcurrency, _options.MaxConcurrency);
         var tasks = new Task[nodes.Count];
 
-        async Task RunAsync(int index)
-        {
+        async Task RunAsync(int index) {
             var node = nodes[index];
             var stopwatch = Stopwatch.StartNew();
-            try
-            {
+            try {
                 await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 results[index] = new NodeCallResult<T>(node, default, Canceled(node), stopwatch.Elapsed);
                 return;
             }
 
-            try
-            {
+            try {
                 using var timeoutCts = CreateNodeTimeout(cancellationToken);
                 using var client = _clientFactory.Create(BuildDescriptor(node));
                 var value = await callback(node, client, timeoutCts.Token).ConfigureAwait(false);
                 results[index] = new NodeCallResult<T>(node, value, null, stopwatch.Elapsed);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 results[index] = new NodeCallResult<T>(node, default, Canceled(node), stopwatch.Elapsed);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 results[index] = new NodeCallResult<T>(
                     node,
                     default,
                     Error(node, PanelErrorKind.Timeout, $"超过 {_options.NodeTimeoutSeconds} 秒未响应"),
                     stopwatch.Elapsed);
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
+            } catch (PanelFleet.Application.Overview.PanelCallException exception) {
+                results[index] = new NodeCallResult<T>(node, default, exception.Error, stopwatch.Elapsed);
+            } catch (Exception exception) when (exception is not OutOfMemoryException) {
                 _logger.LogWarning(
                     exception,
                     "数据库只读请求异常 节点 {NodeId} 类型 {Type}",
@@ -596,15 +556,12 @@ public sealed class DatabaseService : IDatabaseService
                     default,
                     Error(node, PanelErrorKind.Protocol, Truncate(exception.Message, 200)),
                     stopwatch.Elapsed);
-            }
-            finally
-            {
+            } finally {
                 semaphore.Release();
             }
         }
 
-        for (var index = 0; index < nodes.Count; index++)
-        {
+        for (var index = 0; index < nodes.Count; index++) {
             var captured = index;
             tasks[captured] = RunAsync(captured);
         }
@@ -621,18 +578,12 @@ public sealed class DatabaseService : IDatabaseService
     private static PanelError Error(NodeRecord node, PanelErrorKind kind, string detail) =>
         new(kind, $"[{node.Name}] {detail}");
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static int ToInt(long value) => value > int.MaxValue ? int.MaxValue : (int)Math.Max(0, value);
+    private static int ToInt(long value) => value > int.MaxValue ? int.MaxValue : (int) Math.Max(0, value);
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max] + "…";
 
@@ -642,4 +593,3 @@ public sealed class DatabaseService : IDatabaseService
         PanelError? Error,
         TimeSpan Elapsed);
 }
-

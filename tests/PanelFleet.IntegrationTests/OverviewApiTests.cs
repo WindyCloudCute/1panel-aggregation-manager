@@ -1,17 +1,18 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PanelFleet.Application.Abstractions;
+using PanelFleet.Infrastructure.Persistence;
 
 namespace PanelFleet.IntegrationTests;
 
-public sealed class OverviewApiTests
-{
+public sealed class OverviewApiTests {
     [Fact]
-    public async Task Overview_WithoutAuthentication_Returns401()
-    {
+    public async Task Overview_WithoutAuthentication_Returns401() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -21,8 +22,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task Overview_EmptyDatabase_ReturnsEmptyCluster()
-    {
+    public async Task Overview_EmptyDatabase_ReturnsEmptyCluster() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -33,8 +33,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task HomePage_RendersForAdmin()
-    {
+    public async Task HomePage_RendersForAdmin() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -47,8 +46,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task Refresh_CollectsMetrics_AndReportsPartialFailure()
-    {
+    public async Task Refresh_CollectsMetrics_AndReportsPartialFailure() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -84,14 +82,12 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task TenNodes_PerformanceAndPartialFailure_WithinBudget()
-    {
+    public async Task TenNodes_PerformanceAndPartialFailure_WithinBudget() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
 
-        for (var index = 0; index < 10; index++)
-        {
+        for (var index = 0; index < 10; index++) {
             await CreateNodeAsync(client, token, cookie, $"node-{index}");
         }
 
@@ -120,8 +116,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task DisabledNode_IsNotCalled()
-    {
+    public async Task DisabledNode_IsNotCalled() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -139,8 +134,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task Circuit_OpensAfterThreshold_AndSkipsNextRound()
-    {
+    public async Task Circuit_OpensAfterThreshold_AndSkipsNextRound() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -148,8 +142,7 @@ public sealed class OverviewApiTests
         await CreateNodeAsync(client, token, cookie, "broken-node");
         factory.Panels.SetBehavior("broken-node", FakePanelBehavior.Network);
 
-        for (var round = 0; round < 3; round++)
-        {
+        for (var round = 0; round < 3; round++) {
             await RefreshAsync(factory);
         }
 
@@ -163,8 +156,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task RefreshEndpoint_RequiresCsrf_AndAccepts()
-    {
+    public async Task RefreshEndpoint_RequiresCsrf_AndAccepts() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -178,8 +170,7 @@ public sealed class OverviewApiTests
     }
 
     [Fact]
-    public async Task SingleNodeRefresh_ReturnsSnapshot_And404ForUnknownNode()
-    {
+    public async Task SingleNodeRefresh_ReturnsSnapshot_And404ForUnknownNode() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -209,15 +200,78 @@ public sealed class OverviewApiTests
         Assert.Equal(HttpStatusCode.NotFound, missingResponse.StatusCode);
     }
 
-    private static async Task RefreshAsync(PanelFleetWebApplicationFactory factory)
-    {
+    [Fact]
+    public async Task Refresh_WithUndecryptableNodeSecret_IsolatesFailureAndContinues() {
+        using var factory = new PanelFleetWebApplicationFactory();
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+
+        await CreateNodeAsync(client, token, cookie, "ok-node");
+        await CreateNodeAsync(client, token, cookie, "broken-secret-node");
+        await CorruptNodeSecretAsync(factory, "broken-secret-node");
+
+        await RefreshAsync(factory);
+
+        using var document = await GetOverviewAsync(client);
+        var totals = document.RootElement.GetProperty("totals");
+        Assert.Equal(2, totals.GetProperty("enabledCount").GetInt32());
+        Assert.Equal(1, totals.GetProperty("nodesWithData").GetInt32());
+        Assert.Equal(1, totals.GetProperty("onlineCount").GetInt32());
+        Assert.Equal(1, totals.GetProperty("degradedCount").GetInt32());
+        Assert.Equal(3, totals.GetProperty("websiteCount").GetInt32());
+
+        var ok = FindNode(document, "ok-node");
+        Assert.Equal("Fresh", ok.GetProperty("state").GetString());
+        Assert.Equal("Online", ok.GetProperty("liveHealth").GetString());
+        Assert.Equal(3, ok.GetProperty("metrics").GetProperty("websiteCount").GetInt32());
+
+        var broken = FindNode(document, "broken-secret-node");
+        Assert.Equal("Failed", broken.GetProperty("state").GetString());
+        Assert.Equal("Degraded", broken.GetProperty("liveHealth").GetString());
+        Assert.Equal("Protocol", broken.GetProperty("error").GetProperty("kind").GetString());
+        Assert.Contains("API Key 无法解密", broken.GetProperty("error").GetProperty("message").GetString() ?? string.Empty, StringComparison.Ordinal);
+        Assert.Equal(0, factory.Panels.Calls("broken-secret-node"));
+    }
+
+    [Fact]
+    public async Task SingleNodeRefresh_WithUndecryptableSecret_ReturnsActionableError() {
+        using var factory = new PanelFleetWebApplicationFactory();
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+
+        var nodeId = await CreateNodeAsync(client, token, cookie, "broken-secret-node");
+        await CorruptNodeSecretAsync(factory, "broken-secret-node");
+
+        var request = CreateJsonRequest(
+            HttpMethod.Post,
+            $"/api/overview/nodes/{nodeId}/refresh",
+            new { },
+            token,
+            cookie);
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("Failed", document.RootElement.GetProperty("state").GetString());
+        Assert.Equal("Protocol", document.RootElement.GetProperty("error").GetProperty("kind").GetString());
+        Assert.Contains("API Key 无法解密", document.RootElement.GetProperty("error").GetProperty("message").GetString() ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    private static async Task CorruptNodeSecretAsync(PanelFleetWebApplicationFactory factory, string name) {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PanelFleetDbContext>();
+        var entity = await db.Nodes.SingleAsync(node => node.Name == name);
+        entity.ApiKeyProtected = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task RefreshAsync(PanelFleetWebApplicationFactory factory) {
         using var scope = factory.Services.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IOverviewService>();
         await service.RefreshAllAsync(CancellationToken.None);
     }
 
-    private static async Task<JsonDocument> GetOverviewAsync(HttpClient client)
-    {
+    private static async Task<JsonDocument> GetOverviewAsync(HttpClient client) {
         var response = await client.GetAsync("/api/overview");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -234,13 +288,11 @@ public sealed class OverviewApiTests
         string token,
         string cookie,
         string name,
-        bool enabled = true)
-    {
+        bool enabled = true) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -264,11 +316,9 @@ public sealed class OverviewApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -277,8 +327,7 @@ public sealed class OverviewApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 

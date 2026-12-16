@@ -104,6 +104,7 @@
 
     private bool _open;
     private bool _defaultExpandedApplied;
+    private bool _autoLoadAttempted;
 
     private bool IsSelected => string.Equals(SelectedId, Node.Id, StringComparison.Ordinal);
 
@@ -133,12 +134,28 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // 默认展开的分支不会经过 ToggleAsync；首屏渲染后主动请求一次懒加载，
+        // 避免已经展开的节点仍显示「展开以加载…」而必须再手动点一次。
+        if (_autoLoadAttempted || !_open || Node.ChildrenLoaded || Node.IsLoading || Node.IsDisabled
+            || !string.IsNullOrWhiteSpace(Node.Error))
+        {
+            return;
+        }
+
+        _autoLoadAttempted = true;
+        await OnToggle.InvokeAsync(Node);
+        StateHasChanged();
+    }
+
     private async Task ToggleAsync()
     {
         _open = !IsOpen;
 
         if (_open && !Node.ChildrenLoaded && !Node.IsLoading)
         {
+            _autoLoadAttempted = true;
             await OnToggle.InvokeAsync(Node);
         }
     }
