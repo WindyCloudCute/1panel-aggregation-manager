@@ -507,10 +507,10 @@ else
             {
                 <div class="form-row">
                     <label class="form-label">目标版本</label>
-                    <select @bind="_upgradeVersion">
+                    <select @bind="_upgradeVersionKey">
                         @foreach (var version in _upgradeVersions)
                         {
-                            <option value="@version">@version.Version（detailId @version.DetailId）</option>
+                            <option value="@VersionKey(version)">@version.Version（detailId @version.DetailId）</option>
                         }
                     </select>
                 </div>
@@ -622,7 +622,11 @@ else
     </div>
 }
 
-<OperationConfirmDialog Preview="_preview" Busy="_busy" OnConfirm="ExecuteAsync" OnCancel="CancelPreviewAsync" />
+<OperationConfirmDialog Preview="_preview"
+                       Busy="_busy"
+                       Progress="_operationProgress"
+                       OnConfirm="ExecuteAsync"
+                       OnCancel="CancelPreviewAsync" />
 
 @code {
     private const int StorePageSize = 12;
@@ -695,6 +699,7 @@ else
 
     private OperationPreview? _preview;
     private OperationExecution? _execution;
+    private OperationProgress? _operationProgress;
     private string? _activeTaskId;
     private NodeId? _activeTaskNodeId;
     private string? _taskHint;
@@ -703,7 +708,7 @@ else
     private Guid? _upgradeNodeId;
     private string? _upgradeNodeName;
     private IReadOnlyList<AppUpdateVersion> _upgradeVersions = [];
-    private AppUpdateVersion? _upgradeVersion;
+    private string? _upgradeVersionKey;
     private bool _upgradeLoading;
     private string? _upgradeError;
     private bool _upgradeBackup = true;
@@ -1504,7 +1509,7 @@ else
         _upgradeNodeName = nodeName ?? NodeNameOf(nodeId.Value);
         _upgradeTarget = app;
         _upgradeVersions = [];
-        _upgradeVersion = null;
+        _upgradeVersionKey = null;
         _upgradeError = null;
         _upgradeBackup = true;
         _upgradePullImage = true;
@@ -1513,7 +1518,7 @@ else
         if (knownLatest is not null)
         {
             _upgradeVersions = [knownLatest];
-            _upgradeVersion = knownLatest;
+            _upgradeVersionKey = VersionKey(knownLatest);
             return;
         }
 
@@ -1521,7 +1526,7 @@ else
         try
         {
             _upgradeVersions = await Store.GetUpdateVersionsAsync(new NodeId(nodeId.Value), app.Id, default);
-            _upgradeVersion = _upgradeVersions.LastOrDefault();
+            _upgradeVersionKey = _upgradeVersions.LastOrDefault() is { } latest ? VersionKey(latest) : null;
             if (_upgradeVersions.Count == 0)
             {
                 _upgradeError = "当前没有可用的升级版本。";
@@ -1669,7 +1674,7 @@ else
 
     private async Task StartUpgradeAsync()
     {
-        if (_upgradeTarget is not { } target || _upgradeVersion is not { } version)
+        if (_upgradeTarget is not { } target || SelectedUpgradeVersion is not { } version)
         {
             return;
         }
@@ -1848,6 +1853,7 @@ else
         _operationError = null;
         _execution = null;
         _preview = null;
+        _operationProgress = null;
         _taskHint = null;
         try
         {
@@ -1886,13 +1892,16 @@ else
 
         _busy = true;
         _operationError = null;
+        _operationProgress = null;
         try
         {
+            var progress = new Progress<OperationProgress>(OnOperationProgress);
             _execution = await Operations.ExecuteAsync(
                 preview.TokenId,
                 typedConfirmation,
                 _actor ?? ActorInfo.System,
-                default);
+                default,
+                progress);
             _preview = null;
 
             var successStep = _execution.Steps.FirstOrDefault(step => step.Success);
@@ -1936,14 +1945,26 @@ else
         finally
         {
             _busy = false;
+            _operationProgress = null;
         }
     }
 
-    private void CancelPreviewAsync() => _preview = null;
+    private void OnOperationProgress(OperationProgress progress)
+    {
+        _operationProgress = progress;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void CancelPreviewAsync()
+    {
+        _preview = null;
+        _operationProgress = null;
+    }
 
     private void CloseResult()
     {
         _execution = null;
+        _operationProgress = null;
         _activeTaskId = null;
         _activeTaskNodeId = null;
         _taskHint = null;
@@ -1971,6 +1992,13 @@ else
         key.Contains("PASSWORD", StringComparison.OrdinalIgnoreCase)
         || key.Contains("SECRET", StringComparison.OrdinalIgnoreCase)
         || key.Contains("TOKEN", StringComparison.OrdinalIgnoreCase);
+
+    private static string VersionKey(AppUpdateVersion version) =>
+        version.DetailId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private AppUpdateVersion? SelectedUpgradeVersion =>
+        _upgradeVersions.FirstOrDefault(version =>
+            string.Equals(VersionKey(version), _upgradeVersionKey, StringComparison.Ordinal));
 
     private NodeSummary? FindNode(Guid nodeId) => _nodes.FirstOrDefault(node => node.Id.Value == nodeId);
 

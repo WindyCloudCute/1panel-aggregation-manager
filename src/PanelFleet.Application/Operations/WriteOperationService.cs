@@ -10,13 +10,18 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.Operations;
 
-public interface IWriteOperationService
-{
+public interface IWriteOperationService {
     /// <summary>生成预览与一次性确认 Token（无副作用）。</summary>
     Task<OperationPreview> PreviewAsync(OperationInvocation invocation, ActorInfo actor, CancellationToken cancellationToken);
 
     /// <summary>凭确认 Token 执行写操作：逐节点顺序执行、失败停止、逐节点审计。</summary>
-    Task<OperationExecution> ExecuteAsync(Guid tokenId, string? typedConfirmation, ActorInfo actor, CancellationToken cancellationToken);
+    /// <param name="progress">可选的实时进度接收方；回调异常不会影响写操作本身。</param>
+    Task<OperationExecution> ExecuteAsync(
+        Guid tokenId,
+        string? typedConfirmation,
+        ActorInfo actor,
+        CancellationToken cancellationToken,
+        IProgress<OperationProgress>? progress = null);
 
     OperationExecution? GetExecution(Guid operationId);
 
@@ -27,8 +32,7 @@ public interface IWriteOperationService
 /// 写操作内核：预览 → 强确认 → 逐节点执行 → 审计。
 /// <para>安全约束：不做自动重试、不回滚、确认 Token 一次性、批量失败即停止。</para>
 /// </summary>
-public sealed class WriteOperationService : IWriteOperationService
-{
+public sealed class WriteOperationService : IWriteOperationService {
     private readonly INodeStore _nodeStore;
     private readonly INodeSecretProtector _protector;
     private readonly IPanelClientFactory _clientFactory;
@@ -52,8 +56,7 @@ public sealed class WriteOperationService : IWriteOperationService
         IAuditStore audit,
         OperationOptions options,
         TimeProvider timeProvider,
-        ILogger<WriteOperationService> logger)
-    {
+        ILogger<WriteOperationService> logger) {
         _nodeStore = nodeStore;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -70,13 +73,11 @@ public sealed class WriteOperationService : IWriteOperationService
     public async Task<OperationPreview> PreviewAsync(
         OperationInvocation invocation,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(invocation);
         ArgumentNullException.ThrowIfNull(actor);
 
-        if (string.IsNullOrWhiteSpace(invocation.Kind))
-        {
+        if (string.IsNullOrWhiteSpace(invocation.Kind)) {
             throw new OperationValidationException("操作类型不能为空。");
         }
 
@@ -121,15 +122,14 @@ public sealed class WriteOperationService : IWriteOperationService
         Guid tokenId,
         string? typedConfirmation,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken,
+        IProgress<OperationProgress>? progress = null) {
         ArgumentNullException.ThrowIfNull(actor);
 
         var actorKey = ActorKey(actor);
         var now = _timeProvider.GetUtcNow();
         var confirmation = _confirmations.TryConsume(tokenId, actorKey, now);
-        if (confirmation is null)
-        {
+        if (confirmation is null) {
             await WriteAuditAsync(CreateRejectionAudit(actor, "unknown", "expired", "确认已过期、已使用或不属于当前用户。", null))
                 .ConfigureAwait(false);
             throw new OperationConfirmationException("确认已过期或已被使用，请重新预览后再确认。", "expired");
@@ -139,8 +139,7 @@ public sealed class WriteOperationService : IWriteOperationService
         var handler = _handlers.Resolve(preview.Kind);
 
         if (preview.RequiresTypedConfirmation
-            && !string.Equals((typedConfirmation ?? string.Empty).Trim(), preview.ConfirmText, StringComparison.Ordinal))
-        {
+            && !string.Equals((typedConfirmation ?? string.Empty).Trim(), preview.ConfirmText, StringComparison.Ordinal)) {
             await WriteAuditAsync(
                     CreateRejectionAudit(
                         actor,
@@ -153,20 +152,16 @@ public sealed class WriteOperationService : IWriteOperationService
         }
 
         var fingerprint = BuildFingerprint(confirmation.Invocation);
-        if (_guards.IsDuplicate(fingerprint, now, TimeSpan.FromSeconds(_options.DedupeWindowSeconds)))
-        {
+        if (_guards.IsDuplicate(fingerprint, now, TimeSpan.FromSeconds(_options.DedupeWindowSeconds))) {
             await WriteAuditAsync(CreateRejectionAudit(actor, handler.Kind, "duplicate", "相同操作在去重窗口内重复提交。", preview))
                 .ConfigureAwait(false);
             throw new OperationConfirmationException("相同操作刚刚已提交，请勿重复执行。", "duplicate");
         }
 
         IReadOnlyList<NodeRecord> nodes;
-        try
-        {
+        try {
             nodes = await ResolveNodesAsync(confirmation.Invocation.NodeIds, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationValidationException exception)
-        {
+        } catch (OperationValidationException exception) {
             await WriteAuditAsync(CreateRejectionAudit(actor, handler.Kind, "invalid_nodes", exception.Message, preview))
                 .ConfigureAwait(false);
             throw;
@@ -178,21 +173,69 @@ public sealed class WriteOperationService : IWriteOperationService
         var executeTimeout = TimeSpan.FromSeconds(_options.ExecuteTimeoutSeconds);
         var lockTimeout = TimeSpan.FromSeconds(_options.NodeLockTimeoutSeconds);
         var steps = new List<OperationStepResult>(nodes.Count);
+        var progressSteps = nodes
+            .Select(node => new OperationProgressStep(
+                node.Id,
+                node.Name,
+                OperationProgressState.Pending,
+                "等待执行",
+                TimeSpan.Zero))
+            .ToArray();
 
-        foreach (var node in nodes)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                steps.Add(Cancelled(node, "操作已取消，未执行。"));
+        void PublishProgress() => ReportProgress(
+            progress,
+            new OperationProgress(
+                operationId,
+                handler.Kind,
+                confirmation.Plan.Title,
+                confirmation.Plan.Risk,
+                startedAt,
+                progressSteps.ToArray()));
+
+        void MarkStep(int index, OperationProgressState state, string message, TimeSpan duration) {
+            progressSteps[index] = progressSteps[index] with {
+                State = state,
+                Message = message,
+                Duration = duration
+            };
+        }
+
+        void SkipRemaining(int fromIndex, string reason) {
+            for (var index = fromIndex; index < progressSteps.Length; index++) {
+                if (progressSteps[index].State == OperationProgressState.Pending) {
+                    progressSteps[index] = progressSteps[index] with {
+                        State = OperationProgressState.Skipped,
+                        Message = reason
+                    };
+                }
+            }
+        }
+
+        PublishProgress();
+
+        for (var index = 0; index < nodes.Count; index++) {
+            var node = nodes[index];
+            if (cancellationToken.IsCancellationRequested) {
+                var cancelled = Cancelled(node, "操作已取消，未执行。");
+                steps.Add(cancelled);
+                MarkStep(index, OperationProgressState.Failed, cancelled.Message, TimeSpan.Zero);
+                SkipRemaining(index + 1, $"前序节点 {node.Name} 未执行，批次已停止。");
+                PublishProgress();
                 break;
             }
 
             using var lease = await _guards.TryAcquireNodeAsync(node.Id, lockTimeout, cancellationToken).ConfigureAwait(false);
-            if (lease is null)
-            {
-                steps.Add(Cancelled(node, $"节点 {node.Name} 正在执行其他写操作，已停止批次。"));
+            if (lease is null) {
+                var locked = Cancelled(node, $"节点 {node.Name} 正在执行其他写操作，已停止批次。");
+                steps.Add(locked);
+                MarkStep(index, OperationProgressState.Failed, locked.Message, TimeSpan.Zero);
+                SkipRemaining(index + 1, $"前序节点 {node.Name} 未执行，批次已停止。");
+                PublishProgress();
                 break;
             }
+
+            MarkStep(index, OperationProgressState.Running, "正在等待节点返回结果…", TimeSpan.Zero);
+            PublishProgress();
 
             var nodeStopwatch = Stopwatch.StartNew();
             var step = await ExecuteOnNodeAsync(
@@ -204,13 +247,20 @@ public sealed class WriteOperationService : IWriteOperationService
                     cancellationToken)
                 .ConfigureAwait(false);
             steps.Add(step);
+            MarkStep(
+                index,
+                step.Success ? OperationProgressState.Succeeded : OperationProgressState.Failed,
+                step.Message,
+                step.Duration);
+            PublishProgress();
 
             await WriteAuditAsync(
                     CreateStepAudit(actor, handler.Kind, confirmation.Plan, node, step, operationId, step.Success, parameters))
                 .ConfigureAwait(false);
 
-            if (!step.Success)
-            {
+            if (!step.Success) {
+                SkipRemaining(index + 1, $"前序节点 {node.Name} 执行失败，批次已停止。");
+                PublishProgress();
                 break;
             }
         }
@@ -236,8 +286,7 @@ public sealed class WriteOperationService : IWriteOperationService
         _history.Add(execution);
         _guards.MarkExecuted(fingerprint, finishedAt);
 
-        if (nodes.Count > 1)
-        {
+        if (nodes.Count > 1) {
             await WriteAuditAsync(CreateBatchAudit(actor, handler.Kind, confirmation.Plan, execution, nodes.Count))
                 .ConfigureAwait(false);
         }
@@ -252,6 +301,21 @@ public sealed class WriteOperationService : IWriteOperationService
         return execution;
     }
 
+    /// <summary>
+    /// 进度是观察者的附加信息，不能因为 UI 回调失败而中断已经开始的写操作。
+    /// </summary>
+    private static void ReportProgress(IProgress<OperationProgress>? progress, OperationProgress snapshot) {
+        if (progress is null) {
+            return;
+        }
+
+        try {
+            progress.Report(snapshot);
+        } catch (Exception) {
+            // 观察者（页面/测试/外部桥）自身的问题不改变写操作结果。
+        }
+    }
+
     public OperationExecution? GetExecution(Guid operationId) => _history.TryGet(operationId);
 
     public IReadOnlyList<OperationExecution> ListRecent(int take) => _history.ListRecent(take);
@@ -262,12 +326,10 @@ public sealed class WriteOperationService : IWriteOperationService
         NodeRecord node,
         OperationParameters parameters,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
 
-        try
-        {
+        try {
             using var client = _clientFactory.Create(BuildDescriptor(node));
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutCts.CancelAfter(timeout);
@@ -275,13 +337,9 @@ public sealed class WriteOperationService : IWriteOperationService
             var context = new OperationNodeContext(operationId, node, client, parameters);
             var step = await handler.ExecuteAsync(context, timeoutCts.Token).ConfigureAwait(false);
             return step with { Duration = stopwatch.Elapsed };
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             return Cancelled(node, "操作已取消。") with { Duration = stopwatch.Elapsed };
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             return new OperationStepResult(
                 node.Id,
                 node.Name,
@@ -291,13 +349,19 @@ public sealed class WriteOperationService : IWriteOperationService
                 null,
                 null,
                 stopwatch.Elapsed);
-        }
-        catch (OperationValidationException exception)
-        {
+        } catch (OperationValidationException exception) {
             return new OperationStepResult(node.Id, node.Name, false, exception.Message, null, null, null, stopwatch.Elapsed);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
+        } catch (PanelFleet.Application.Overview.PanelCallException exception) {
+            return new OperationStepResult(
+                node.Id,
+                node.Name,
+                false,
+                exception.Error.Message,
+                null,
+                null,
+                null,
+                stopwatch.Elapsed);
+        } catch (Exception exception) when (exception is not OutOfMemoryException) {
             _logger.LogWarning(exception, "写操作执行异常 {Kind} 节点 {NodeId}", handler.Kind, node.Id);
             return new OperationStepResult(
                 node.Id,
@@ -313,27 +377,22 @@ public sealed class WriteOperationService : IWriteOperationService
 
     private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(
         IReadOnlyList<NodeId> nodeIds,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var distinct = nodeIds.Distinct().ToArray();
-        if (distinct.Length == 0)
-        {
+        if (distinct.Length == 0) {
             throw new OperationValidationException("至少选择一个节点。");
         }
 
-        if (distinct.Length > _options.MaxBatchNodes)
-        {
+        if (distinct.Length > _options.MaxBatchNodes) {
             throw new OperationValidationException($"单次操作最多 {_options.MaxBatchNodes} 个节点。");
         }
 
         var nodes = new List<NodeRecord>(distinct.Length);
-        foreach (var id in distinct)
-        {
+        foreach (var id in distinct) {
             var node = await _nodeStore.FindAsync(id, cancellationToken).ConfigureAwait(false)
                 ?? throw new OperationValidationException($"节点不存在或已被删除（{id.Value}）。");
 
-            if (!node.IsEnabled)
-            {
+            if (!node.IsEnabled) {
                 throw new OperationValidationException($"节点 {node.Name} 已禁用，不允许执行写操作。");
             }
 
@@ -343,23 +402,13 @@ public sealed class WriteOperationService : IWriteOperationService
         return nodes;
     }
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 
-    private async Task WriteAuditAsync(AuditEntry entry)
-    {
-        try
-        {
+    private async Task WriteAuditAsync(AuditEntry entry) {
+        try {
             await _audit.AddAsync(entry, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             _logger.LogWarning(exception, "写操作审计落库失败 {Action}", entry.Action);
         }
     }
@@ -372,17 +421,16 @@ public sealed class WriteOperationService : IWriteOperationService
         OperationStepResult step,
         Guid operationId,
         bool success,
-        OperationParameters parameters)
-    {
+        OperationParameters parameters) {
         var detail = CreateDetail(operationId, kind, plan);
         detail["nodeName"] = node.Name;
         detail["targetId"] = step.TargetId;
         detail["success"] = success;
         detail["message"] = Truncate(step.Message, 500);
         detail["taskId"] = step.TaskId;
-        detail["durationMs"] = (long)step.Duration.TotalMilliseconds;
+        detail["durationMs"] = (long) step.Duration.TotalMilliseconds;
         detail["parameterKeys"] = new JsonArray(
-            parameters.Keys.Select(key => (JsonNode?)JsonValue.Create(key)).ToArray());
+            parameters.Keys.Select(key => (JsonNode?) JsonValue.Create(key)).ToArray());
         detail["handlerDetail"] = Truncate(step.DetailJson, 500);
 
         return new AuditEntry(
@@ -401,8 +449,7 @@ public sealed class WriteOperationService : IWriteOperationService
         string kind,
         OperationPlan plan,
         OperationExecution execution,
-        int nodeCount)
-    {
+        int nodeCount) {
         var detail = CreateDetail(execution.Id, kind, plan);
         detail["nodeCount"] = nodeCount;
         detail["succeeded"] = execution.Steps.Count(step => step.Success);
@@ -425,10 +472,8 @@ public sealed class WriteOperationService : IWriteOperationService
         string kind,
         string reason,
         string message,
-        OperationPreview? preview)
-    {
-        var detail = new JsonObject
-        {
+        OperationPreview? preview) {
+        var detail = new JsonObject {
             ["reason"] = reason,
             ["kind"] = kind,
             ["message"] = Truncate(message, 300),
@@ -446,8 +491,7 @@ public sealed class WriteOperationService : IWriteOperationService
             detail.ToJsonString());
     }
 
-    private static JsonObject CreateDetail(Guid operationId, string kind, OperationPlan plan) => new()
-    {
+    private static JsonObject CreateDetail(Guid operationId, string kind, OperationPlan plan) => new() {
         ["operationId"] = operationId.ToString(),
         ["kind"] = kind,
         ["title"] = plan.Title,
@@ -459,8 +503,7 @@ public sealed class WriteOperationService : IWriteOperationService
 
     private static string ActorKey(ActorInfo actor) => actor.Subject ?? actor.Name ?? "anonymous";
 
-    private static string BuildFingerprint(OperationInvocation invocation)
-    {
+    private static string BuildFingerprint(OperationInvocation invocation) {
         var nodes = string.Join(
             ",",
             invocation.NodeIds
@@ -471,10 +514,8 @@ public sealed class WriteOperationService : IWriteOperationService
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 
-    private static string Truncate(string? value, int max)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
+    private static string Truncate(string? value, int max) {
+        if (string.IsNullOrEmpty(value)) {
             return string.Empty;
         }
 
