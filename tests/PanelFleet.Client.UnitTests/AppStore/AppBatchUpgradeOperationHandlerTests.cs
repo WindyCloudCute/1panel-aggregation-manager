@@ -2,19 +2,16 @@ using System.Text.Json.Nodes;
 using PanelFleet.Application.AppStore;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
-using PanelFleet.Client;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.AppStore;
 
 /// <summary>跨节点批量升级处理器单元测试：风险/确认文本/目标校验，以及串行调用与失败停止。</summary>
-public sealed class AppBatchUpgradeOperationHandlerTests
-{
+public sealed class AppBatchUpgradeOperationHandlerTests {
     private readonly AppBatchUpgradeOperationHandler _handler = new();
 
     [Fact]
-    public async Task Plan_SingleApp_IsHigh_WithTypedConfirmation()
-    {
+    public async Task Plan_SingleApp_IsHigh_WithTypedConfirmation() {
         var node = AppStoreTestData.Node();
         var parameters = BatchParameters(Target(node, 3, "uptime-kuma", "1.24.0", 9001));
 
@@ -30,8 +27,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_MultipleNodesAndApps_IsCritical_AndSummarizesEachNode()
-    {
+    public async Task Plan_MultipleNodesAndApps_IsCritical_AndSummarizesEachNode() {
         var nodeA = AppStoreTestData.Node("node-a");
         var nodeB = AppStoreTestData.Node("node-b");
         var parameters = BatchParameters(
@@ -54,8 +50,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_UnknownNode_Throws()
-    {
+    public async Task Plan_UnknownNode_Throws() {
         var node = AppStoreTestData.Node();
         var unknown = Guid.NewGuid();
         var parameters = BatchParameters(
@@ -70,8 +65,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_MissingTargets_Throws()
-    {
+    public async Task Plan_MissingTargets_Throws() {
         var parameters = new JsonObject { ["backup"] = true };
 
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
@@ -83,8 +77,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_MissingDetailId_Throws()
-    {
+    public async Task Plan_MissingDetailId_Throws() {
         var node = AppStoreTestData.Node();
         var parameters = BatchParameters(Target(node, 3, "uptime-kuma", "1.24.0", 0));
 
@@ -97,8 +90,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
     }
 
     [Fact]
-    public async Task Execute_SequentiallyPostsEveryUpgrade_ForCurrentNode()
-    {
+    public async Task Execute_SequentiallyPostsEveryUpgrade_ForCurrentNode() {
         var nodeA = AppStoreTestData.Node("node-a");
         var nodeB = AppStoreTestData.Node("node-b");
         var parameters = BatchParameters(
@@ -106,7 +98,9 @@ public sealed class AppBatchUpgradeOperationHandlerTests
             Target(nodeA, 4, "komga", "1.29.0", 9002),
             Target(nodeB, 5, "mysql", "8.4.13", 9003));
 
-        var factory = new RecordingPanelClientFactory().Respond("apps/installed/op", "{}");
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/op", "{}")
+            .Respond("apps/installed/params/", MatchingComposeJson);
         var client = factory.Create(AppStoreTestData.Descriptor(nodeA));
 
         var step = await _handler.ExecuteAsync(
@@ -120,18 +114,22 @@ public sealed class AppBatchUpgradeOperationHandlerTests
         Assert.Contains("\"taskIds\"", step.DetailJson, StringComparison.Ordinal);
 
         var calls = factory.Calls;
-        Assert.Equal(2, calls.Count);
-        Assert.All(calls, call => Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path));
-        Assert.Contains("\"installId\":3", calls[0].Body, StringComparison.Ordinal);
-        Assert.Contains("\"installId\":4", calls[1].Body, StringComparison.Ordinal);
-        Assert.Contains("\"operate\":\"upgrade\"", calls[0].Body, StringComparison.Ordinal);
-        Assert.Contains("\"detailId\":9001", calls[0].Body, StringComparison.Ordinal);
-        Assert.Contains("\"backup\":true", calls[0].Body, StringComparison.Ordinal);
+        Assert.Equal(4, calls.Count);
+        var preflight = calls.Where(call => call.Method == "GET").ToArray();
+        Assert.Equal(2, preflight.Length);
+        Assert.All(preflight, call => Assert.Contains("apps/installed/params/", call.Path, StringComparison.Ordinal));
+        var posts = calls.Where(call => call.Path == AppStoreRoutes.InstalledOperate).ToArray();
+        Assert.Equal(2, posts.Length);
+        Assert.All(posts, call => Assert.Equal("POST", call.Method));
+        Assert.Contains("\"installId\":3", posts[0].Body, StringComparison.Ordinal);
+        Assert.Contains("\"installId\":4", posts[1].Body, StringComparison.Ordinal);
+        Assert.Contains("\"operate\":\"upgrade\"", posts[0].Body, StringComparison.Ordinal);
+        Assert.Contains("\"detailId\":9001", posts[0].Body, StringComparison.Ordinal);
+        Assert.Contains("\"backup\":true", posts[0].Body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Execute_StopsAtFirstFailure_AndReturnsFailedStep()
-    {
+    public async Task Execute_StopsAtFirstFailure_AndReturnsFailedStep() {
         var nodeA = AppStoreTestData.Node("node-a");
         var nodeB = AppStoreTestData.Node("node-b");
         var parameters = BatchParameters(
@@ -141,6 +139,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
 
         var factory = new RecordingPanelClientFactory()
             .Respond("apps/installed/op", "{}")
+            .Respond("apps/installed/params/", MatchingComposeJson)
             .FailAfterCalls("apps/installed/op", 1, PanelErrorKind.Network);
         var client = factory.Create(AppStoreTestData.Descriptor(nodeA));
 
@@ -151,13 +150,84 @@ public sealed class AppBatchUpgradeOperationHandlerTests
         Assert.False(step.Success);
         Assert.Contains("失败", step.Message, StringComparison.Ordinal);
         Assert.NotNull(step.Error);
-        Assert.Equal(2, factory.Calls.Count);
+        Assert.Equal(4, factory.Calls.Count);
+        Assert.Equal(2, factory.Calls.Count(call => call.Path == AppStoreRoutes.InstalledOperate));
         Assert.DoesNotContain(factory.Calls, call => call.Body?.Contains("installId\":5", StringComparison.Ordinal) == true);
     }
 
     [Fact]
-    public async Task Execute_NodeWithoutTargets_ReturnsFailedStep()
-    {
+    public async Task Execute_CustomComposeOnSecondTarget_BlocksAllPosts() {
+        var node = AppStoreTestData.Node("node-a");
+        var parameters = BatchParameters(
+            Target(node, 3, "uptime-kuma", "1.24.0", 9001),
+            Target(node, 4, "komga", "1.29.0", 9002));
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/params/3", MatchingComposeJson)
+            .Respond("apps/installed/params/4", CustomizedComposeJson)
+            .Respond("apps/installed/op", "{}");
+        var client = factory.Create(AppStoreTestData.Descriptor(node));
+
+        var step = await _handler.ExecuteAsync(
+            AppStoreTestData.NodeContext(node, parameters, client),
+            CancellationToken.None);
+
+        Assert.False(step.Success);
+        Assert.Contains("Compose 已自定义", step.Message, StringComparison.Ordinal);
+        Assert.Equal(PanelErrorKind.Protocol, step.Error?.Kind);
+        Assert.Equal(2, factory.Calls.Count);
+        Assert.DoesNotContain(factory.Calls, call => call.Path == AppStoreRoutes.InstalledOperate);
+    }
+
+    [Fact]
+    public async Task Execute_LegacyAllowComposeOverwriteFlag_DoesNotBypassComposePreflight() {
+        var node = AppStoreTestData.Node("node-a");
+        var parameters = BatchParameters(
+            Target(node, 3, "uptime-kuma", "1.24.0", 9001),
+            Target(node, 4, "komga", "1.29.0", 9002));
+        parameters["allowComposeOverwrite"] = true;
+        var plan = await _handler.PlanAsync(
+            AppStoreTestData.PlanContext([node], parameters, "app.batch_upgrade"),
+            CancellationToken.None);
+        Assert.DoesNotContain(plan.Warnings, warning => warning.Contains("允许覆盖", StringComparison.Ordinal));
+
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/params/3", MatchingComposeJson)
+            .Respond("apps/installed/params/4", CustomizedComposeJson)
+            .Respond("apps/installed/op", "{}");
+        var client = factory.Create(AppStoreTestData.Descriptor(node));
+        var step = await _handler.ExecuteAsync(
+            AppStoreTestData.NodeContext(node, parameters, client),
+            CancellationToken.None);
+
+        Assert.False(step.Success);
+        Assert.Contains("Compose 已自定义", step.Message, StringComparison.Ordinal);
+        Assert.Equal(2, factory.Calls.Count);
+        Assert.DoesNotContain(factory.Calls, call => call.Path == AppStoreRoutes.InstalledOperate);
+    }
+
+    [Fact]
+    public async Task Execute_ExplicitDockerCompose_SkipsPreflightAndPostsVerbatim() {
+        var node = AppStoreTestData.Node("node-a");
+        const string customCompose = "services:\n  app:\n    image: edited-image:1\n";
+        var parameters = BatchParameters(Target(node, 3, "uptime-kuma", "1.24.0", 9001));
+        var target = ((JsonArray) parameters["targets"]!)[0]!.AsObject();
+        target["dockerCompose"] = customCompose;
+
+        var factory = new RecordingPanelClientFactory().Respond("apps/installed/op", "{}");
+        var client = factory.Create(AppStoreTestData.Descriptor(node));
+        var step = await _handler.ExecuteAsync(
+            AppStoreTestData.NodeContext(node, parameters, client),
+            CancellationToken.None);
+
+        Assert.True(step.Success);
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
+        var body = JsonNode.Parse(call.Body ?? "null")!;
+        Assert.Equal(customCompose, body["dockerCompose"]?.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Execute_NodeWithoutTargets_ReturnsFailedStep() {
         var nodeA = AppStoreTestData.Node("node-a");
         var nodeB = AppStoreTestData.Node("node-b");
         var parameters = BatchParameters(Target(nodeA, 3, "uptime-kuma", "1.24.0", 9001));
@@ -174,13 +244,10 @@ public sealed class AppBatchUpgradeOperationHandlerTests
         Assert.Empty(factory.Calls);
     }
 
-    private static JsonObject BatchParameters(params (Guid NodeId, long InstallId, string? Name, string Version, long DetailId)[] targets)
-    {
+    private static JsonObject BatchParameters(params (Guid NodeId, long InstallId, string? Name, string Version, long DetailId)[] targets) {
         var array = new JsonArray();
-        foreach (var target in targets)
-        {
-            array.Add(new JsonObject
-            {
+        foreach (var target in targets) {
+            array.Add(new JsonObject {
                 ["nodeId"] = target.NodeId.ToString("D"),
                 ["installId"] = target.InstallId,
                 ["name"] = target.Name,
@@ -189,8 +256,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
             });
         }
 
-        return new JsonObject
-        {
+        return new JsonObject {
             ["backup"] = true,
             ["pullImage"] = true,
             ["deleteImage"] = false,
@@ -204,4 +270,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests
         string name,
         string version,
         long detailId) => (node.Id.Value, installId, name, version, detailId);
+
+    private const string MatchingComposeJson = """{"rawCompose":"services:\n  app:\n    image: new-image","dockerCompose":"services:\n  app:\n    image: old-image"}""";
+    private const string CustomizedComposeJson = """{"rawCompose":"services:\n  app:\n    image: new-image","dockerCompose":"services:\n  app:\n    image: old-image\n    environment:\n      APP_MODE: custom"}""";
 }

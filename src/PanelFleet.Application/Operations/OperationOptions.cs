@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Operations;
 
 /// <summary>写操作内核配置。</summary>
-public sealed class OperationOptions
-{
+public sealed class OperationOptions {
     /// <summary>确认 Token 有效期（秒）。</summary>
     public int ConfirmationTtlSeconds { get; set; } = 120;
 
@@ -21,8 +20,7 @@ public sealed class OperationOptions
     /// <summary>内存中保留的执行历史条数。</summary>
     public int HistoryCapacity { get; set; } = 200;
 
-    public void Validate()
-    {
+    public void Validate() {
         RequirePositive(ConfirmationTtlSeconds, nameof(ConfirmationTtlSeconds));
         RequirePositive(MaxBatchNodes, nameof(MaxBatchNodes));
         RequirePositive(NodeLockTimeoutSeconds, nameof(NodeLockTimeoutSeconds));
@@ -31,10 +29,8 @@ public sealed class OperationOptions
         RequirePositive(HistoryCapacity, nameof(HistoryCapacity));
     }
 
-    private static void RequirePositive(int value, string name)
-    {
-        if (value <= 0)
-        {
+    private static void RequirePositive(int value, string name) {
+        if (value <= 0) {
             throw new ArgumentOutOfRangeException(name, $"Operations:{name} 必须大于 0。");
         }
     }

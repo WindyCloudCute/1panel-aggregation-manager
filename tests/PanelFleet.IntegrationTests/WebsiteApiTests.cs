@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Websites;
 using PanelFleet.Client;
@@ -17,8 +16,7 @@ namespace PanelFleet.IntegrationTests;
 /// P7 网站管理集成测试：真实 Web 主机 + 内核写操作端点 + 自建假 IPanelClientFactory，
 /// 验证 预览 → 强确认 → 执行 → 审计 全链路与只读服务（不访问真实 1Panel）。
 /// </summary>
-public sealed class WebsiteApiTests
-{
+public sealed class WebsiteApiTests {
     private const string StartParametersJson = """{"websiteId":11,"name":"example.com"}""";
 
     private const string UpdateParametersJson = """{"websiteId":11,"name":"example.com","primaryDomain":"new.example.com","remark":"主站","webSiteGroupId":1,"favorite":true}""";
@@ -30,8 +28,7 @@ public sealed class WebsiteApiTests
     private const string SslDeployParametersJson = """{"websiteId":11,"name":"example.com","sslId":2,"httpConfig":"HTTPToHTTPS"}""";
 
     [Fact]
-    public async Task WebsiteStart_PreviewExecute_Medium_AndAudits()
-    {
+    public async Task WebsiteStart_PreviewExecute_Medium_AndAudits() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -54,7 +51,7 @@ public sealed class WebsiteApiTests
         using var execution = await PostJsonAsync(
             client,
             $"/api/operations/{tokenId:D}/execute",
-            new { typedConfirmation = (string?)null },
+            new { typedConfirmation = (string?) null },
             token,
             cookie,
             HttpStatusCode.OK);
@@ -75,8 +72,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task DomainDelete_RequiresTypedConfirmation_AndAuditsRejection()
-    {
+    public async Task DomainDelete_RequiresTypedConfirmation_AndAuditsRejection() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -132,8 +128,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task ProxyDelete_And_SslDeploy_ExecuteWithExpectedBodies()
-    {
+    public async Task ProxyDelete_And_SslDeploy_ExecuteWithExpectedBodies() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -164,8 +159,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task WebsiteUpdate_ExecutesAndAudits()
-    {
+    public async Task WebsiteUpdate_ExecutesAndAudits() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -188,8 +182,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task BatchWebsiteStart_IsCritical_AndWritesBatchAudit()
-    {
+    public async Task BatchWebsiteStart_IsCritical_AndWritesBatchAudit() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -200,8 +193,7 @@ public sealed class WebsiteApiTests
         using var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "website.start",
                 nodeIds = new[] { nodeA, nodeB },
                 parameters = JsonNode.Parse(StartParametersJson)
@@ -233,8 +225,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task WebsiteReadService_ReturnsMappedData_FromFakePanel()
-    {
+    public async Task WebsiteReadService_ReturnsMappedData_FromFakePanel() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -272,8 +263,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task WebsitesPage_RendersForAdmin()
-    {
+    public async Task WebsitesPage_RendersForAdmin() {
         using var factory = CreateFactory(new WebsiteFakePanelClientFactory());
         using var client = factory.CreateAdminClient();
 
@@ -285,8 +275,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task WebsitesPage_WithNode_RendersWorkbenchTreeAndDeepLinkedList()
-    {
+    public async Task WebsitesPage_WithNode_RendersWorkbenchTreeAndDeepLinkedList() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -310,8 +299,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task CreateHelpers_Endpoints_ReturnMappedData()
-    {
+    public async Task CreateHelpers_Endpoints_ReturnMappedData() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -337,8 +325,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task CreatePreviewExecute_RequiresDomainNodeConfirmation_AndAudits()
-    {
+    public async Task CreatePreviewExecute_RequiresDomainNodeConfirmation_AndAudits() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -399,8 +386,7 @@ public sealed class WebsiteApiTests
     }
 
     [Fact]
-    public async Task SslRequestAndDisable_ExecuteWithExpectedBodies()
-    {
+    public async Task SslRequestAndDisable_ExecuteWithExpectedBodies() {
         var panel = new WebsiteFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -458,8 +444,7 @@ public sealed class WebsiteApiTests
         Guid nodeId,
         string kind,
         string parametersJson,
-        string? confirmText)
-    {
+        string? confirmText) {
         using var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
@@ -479,11 +464,9 @@ public sealed class WebsiteApiTests
         return execution.RootElement.Clone();
     }
 
-    private static PanelFleetWebApplicationFactory CreateFactory(WebsiteFakePanelClientFactory panel)
-    {
+    private static PanelFleetWebApplicationFactory CreateFactory(WebsiteFakePanelClientFactory panel) {
         var factory = new PanelFleetWebApplicationFactory();
-        factory.AdditionalServices = services =>
-        {
+        factory.AdditionalServices = services => {
             services.AddWebsiteModule();
             services.RemoveAll<IPanelClientFactory>();
             services.AddSingleton<IPanelClientFactory>(panel);
@@ -496,13 +479,11 @@ public sealed class WebsiteApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -526,8 +507,7 @@ public sealed class WebsiteApiTests
         object body,
         string token,
         string cookie,
-        HttpStatusCode expected)
-    {
+        HttpStatusCode expected) {
         var response = await PostAsync(client, url, body, token, cookie);
         Assert.Equal(expected, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -546,11 +526,9 @@ public sealed class WebsiteApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -559,8 +537,7 @@ public sealed class WebsiteApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -579,17 +556,14 @@ public sealed class WebsiteApiTests
     }
 
     /// <summary>网站管理集成测试用假面板客户端工厂：按方法 + 路径返回假数据，按节点模拟网络失败，并记录请求体。</summary>
-    private sealed class WebsiteFakePanelClientFactory : IPanelClientFactory
-    {
+    private sealed class WebsiteFakePanelClientFactory : IPanelClientFactory {
         private readonly ConcurrentDictionary<string, string> _lastBodies = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, int> _calls = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _failingNodes = new(StringComparer.OrdinalIgnoreCase);
         private readonly object _lock = new();
 
-        public void FailNode(string nodeName)
-        {
-            lock (_lock)
-            {
+        public void FailNode(string nodeName) {
+            lock (_lock) {
                 _failingNodes.Add(nodeName);
             }
         }
@@ -597,8 +571,7 @@ public sealed class WebsiteApiTests
         public int CallsForPath(string pathContains) =>
             _calls.Where(pair => pair.Key.Contains(pathContains, StringComparison.OrdinalIgnoreCase)).Sum(pair => pair.Value);
 
-        public string LastBody(string pathContains)
-        {
+        public string LastBody(string pathContains) {
             var match = _lastBodies
                 .Where(pair => pair.Key.Contains(pathContains, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(pair => pair.Key.Length)
@@ -608,29 +581,23 @@ public sealed class WebsiteApiTests
 
         public IPanelClient Create(NodeDescriptor node) => new FakeClient(this, node);
 
-        private bool IsFailing(NodeDescriptor node)
-        {
-            lock (_lock)
-            {
+        private bool IsFailing(NodeDescriptor node) {
+            lock (_lock) {
                 return _failingNodes.Contains(node.Name);
             }
         }
 
-        private void Record(string path, object? body)
-        {
+        private void Record(string path, object? body) {
             _calls.AddOrUpdate(path, 1, static (_, count) => count + 1);
-            if (body is not null)
-            {
+            if (body is not null) {
                 _lastBodies[path] = JsonSerializer.Serialize(body);
             }
         }
 
-        private PanelCallResult<T> Respond<T>(NodeDescriptor node, string method, string path, object? body)
-        {
+        private PanelCallResult<T> Respond<T>(NodeDescriptor node, string method, string path, object? body) {
             Record(path, body);
 
-            if (IsFailing(node))
-            {
+            if (IsFailing(node)) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.Network, $"[{node.Name}] 无法连接节点"),
@@ -638,16 +605,14 @@ public sealed class WebsiteApiTests
             }
 
             var json = Payload(method, path);
-            if (json is null)
-            {
+            if (json is null) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.NotFound, $"[{node.Name}] 假客户端未实现路径：{path}"),
                     TimeSpan.FromMilliseconds(2));
             }
 
-            if (string.Equals(json, "null", StringComparison.OrdinalIgnoreCase))
-            {
+            if (string.Equals(json, "null", StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(default, null, TimeSpan.FromMilliseconds(2));
             }
 
@@ -655,52 +620,42 @@ public sealed class WebsiteApiTests
             return new PanelCallResult<T>(data, null, TimeSpan.FromMilliseconds(2));
         }
 
-        private static string? Payload(string method, string path)
-        {
+        private static string? Payload(string method, string path) {
             var isGet = string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase);
 
-            if (path.Contains("groups/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("groups/search", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"id":1,"name":"Default","type":"website","isDefault":true}]""";
             }
 
-            if (path.Contains("runtimes/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("runtimes/search", StringComparison.OrdinalIgnoreCase)) {
                 return """{"total":1,"items":[{"id":2,"name":"PHP-8030","status":"Running","type":"php","image":"1panel-php-fpm:8.0.30"}]}""";
             }
 
-            if (path.Contains("websites/options", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/options", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"id":1,"primaryDomain":"a.example.com","alias":"A"},{"id":2,"primaryDomain":"b.example.com"}]""";
             }
 
-            if (path.Contains("websites/check", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/check", StringComparison.OrdinalIgnoreCase)) {
                 return "[]";
             }
 
-            if (path.Contains("acme/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("acme/search", StringComparison.OrdinalIgnoreCase)) {
                 return """{"total":1,"items":[{"id":5,"email":"ops@example.com","type":"letsencrypt","status":"valid","isDefault":true}]}""";
             }
 
-            if (path.EndsWith("websites/ssl", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.EndsWith("websites/ssl", StringComparison.OrdinalIgnoreCase)) {
                 return """{"id":7}""";
             }
 
-            if (path.Contains("websites/ssl/list", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/ssl/list", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"id":2,"primaryDomain":"*.example.com","status":"ready","expireDate":"2026-12-26T23:59:59Z","isIP":false,"certPath":"","pushDir":false,"privateKey":"-----BEGIN PRIVATE KEY-----secret","pem":"-----BEGIN CERTIFICATE-----secret"}]""";
             }
 
-            if (path.Contains("websites/ssl/obtain", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/ssl/obtain", StringComparison.OrdinalIgnoreCase)) {
                 return "{}";
             }
 
-            if (path.Contains("websites/php/version", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/php/version", StringComparison.OrdinalIgnoreCase)) {
                 return "{}";
             }
 
@@ -712,40 +667,33 @@ public sealed class WebsiteApiTests
                 || path.Contains("websites/proxies/status", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("websites/operate", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("websites/update", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith("websites", StringComparison.OrdinalIgnoreCase))
-            {
+                || path.EndsWith("websites", StringComparison.OrdinalIgnoreCase)) {
                 return "{}";
             }
 
-            if (path.Contains("websites/domains/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/domains/", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"id":21,"websiteId":11,"domain":"example.com","port":80,"ssl":true},{"id":22,"websiteId":11,"domain":"www.example.com","port":81,"ssl":false}]""";
             }
 
-            if (path.Contains("websites/proxies", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/proxies", StringComparison.OrdinalIgnoreCase)) {
                 return """[{"id":11,"enable":true,"cache":false,"cacheTime":0,"cacheUnit":"","serverCacheTime":10,"serverCacheUnit":"m","name":"api","match":"/api","proxyPass":"http://127.0.0.1:8080","proxyHost":"$host","sni":false,"proxySSLName":"","sslVerify":false,"cors":false,"allowOrigins":"","allowMethods":"","allowHeaders":"","allowCredentials":false,"preflight":false}]""";
             }
 
-            if (path.Contains("/https", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!isGet)
-                {
+            if (path.Contains("/https", StringComparison.OrdinalIgnoreCase)) {
+                if (!isGet) {
                     return "{}";
                 }
 
                 return """{"enable":true,"httpConfig":"HTTPToHTTPS","SSL":{"id":2,"primaryDomain":"*.example.com","status":"ready","expireDate":"2026-12-26T23:59:59Z","isIP":false,"privateKey":"-----BEGIN PRIVATE KEY-----secret","pem":"-----BEGIN CERTIFICATE-----secret"},"SSLProtocol":["TLSv1.2","TLSv1.3"],"algorithm":"","hsts":false,"hstsIncludeSubDomains":false,"httpsPort":"443","httpsPorts":[443],"http3":false}""";
             }
 
-            if (path.Contains("websites/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("websites/search", StringComparison.OrdinalIgnoreCase)) {
                 return """
                     {"total":2,"items":[{"id":11,"primaryDomain":"example.com","alias":"example","type":"static","status":"Running","protocol":"HTTPS","expireDate":"2027-01-01T00:00:00Z","sitePath":"/1panel/www/sites/example.com","favorite":true,"sslStatus":"ready"},{"id":12,"primaryDomain":"blog.example.com","alias":"blog","type":"proxy","status":"Stopped","protocol":"HTTP","expireDate":"9999-12-31T00:00:00Z","sitePath":"/1panel/www/sites/blog.example.com","favorite":false}]}
                     """;
             }
 
-            if (isGet && path.Contains("websites/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (isGet && path.Contains("websites/", StringComparison.OrdinalIgnoreCase)) {
                 return """
                     {"id":11,"createdAt":"2026-01-01T00:00:00Z","protocol":"HTTPS","primaryDomain":"example.com","type":"static","alias":"example","remark":"主站","status":"Running","expireDate":"2027-01-01T00:00:00Z","sitePath":"/1panel/www/sites/example.com","siteDir":"/1panel/www/sites/example.com","runtimeID":2,"runtimeName":"PHP-8030","runtimeType":"php","webSiteGroupId":1,"favorite":true,"IPV6":true,"accessLog":true,"errorLog":false,"accessLogPath":"/1panel/www/sites/example.com/log/access.log","errorLogPath":"/1panel/www/sites/example.com/log/error.log","domains":["example.com","www.example.com"],"childSites":[]}
                     """;
@@ -754,12 +702,10 @@ public sealed class WebsiteApiTests
             return null;
         }
 
-        private sealed class FakeClient : IPanelClient
-        {
+        private sealed class FakeClient : IPanelClient {
             private readonly WebsiteFakePanelClientFactory _factory;
 
-            public FakeClient(WebsiteFakePanelClientFactory factory, NodeDescriptor node)
-            {
+            public FakeClient(WebsiteFakePanelClientFactory factory, NodeDescriptor node) {
                 _factory = factory;
                 Node = node;
             }
@@ -790,15 +736,12 @@ public sealed class WebsiteApiTests
                 CancellationToken cancellationToken = default) =>
                 Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-            public void Dispose()
-            {
+            public void Dispose() {
             }
         }
 
-        private static class FakeJson
-        {
-            public static readonly JsonSerializerOptions Options = new()
-            {
+        private static class FakeJson {
+            public static readonly JsonSerializerOptions Options = new() {
                 PropertyNameCaseInsensitive = true,
                 NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
             };

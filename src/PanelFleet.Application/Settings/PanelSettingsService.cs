@@ -5,7 +5,6 @@ using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Client;
 using PanelFleet.Client.Dto.Settings;
-using PanelFleet.Domain;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.Settings;
@@ -14,8 +13,7 @@ namespace PanelFleet.Application.Settings;
 /// 按节点读取 1Panel 面板设置（只读聚合）。所有下游调用相互独立、逐项容错：
 /// 单个接口失败只产生一条 warning，不影响其它字段展示。
 /// </summary>
-public sealed class PanelSettingsService
-{
+public sealed class PanelSettingsService {
     private readonly INodeStore _nodes;
     private readonly INodeSecretProtector _protector;
     private readonly IPanelClientFactory _clientFactory;
@@ -29,8 +27,7 @@ public sealed class PanelSettingsService
         IPanelClientFactory clientFactory,
         SettingsModuleOptions options,
         TimeProvider time,
-        ILogger<PanelSettingsService> logger)
-    {
+        ILogger<PanelSettingsService> logger) {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(protector);
         ArgumentNullException.ThrowIfNull(clientFactory);
@@ -47,11 +44,9 @@ public sealed class PanelSettingsService
     }
 
     /// <summary>读取指定节点的面板设置。</summary>
-    public async Task<PanelSettingsResult> GetAsync(Guid nodeId, CancellationToken cancellationToken = default)
-    {
+    public async Task<PanelSettingsResult> GetAsync(Guid nodeId, CancellationToken cancellationToken = default) {
         var record = await _nodes.FindAsync(new NodeId(nodeId), cancellationToken);
-        if (record is null)
-        {
+        if (record is null) {
             return new PanelSettingsResult(false, null);
         }
 
@@ -61,8 +56,7 @@ public sealed class PanelSettingsService
             "备用节点与灾备状态：1Panel 社区版 v2.3.2 未发现对应只读接口。"
         };
 
-        if (!record.IsEnabled)
-        {
+        if (!record.IsEnabled) {
             return new PanelSettingsResult(
                 true,
                 new PanelSettingsView(
@@ -91,26 +85,19 @@ public sealed class PanelSettingsService
         var token = timeoutCts.Token;
 
         async Task<T?> TryAsync<T>(string label, Func<Task<PanelCallResult<T>>> call)
-            where T : class
-        {
-            try
-            {
+            where T : class {
+            try {
                 var result = await call();
-                if (result.Error is not null)
-                {
+                if (result.Error is not null) {
                     warnings.Add($"{label}读取失败：{result.Error.Message}");
                     return null;
                 }
 
                 return result.Data;
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
                 warnings.Add($"{label}读取超时（超过 {_options.PanelRequestTimeoutSeconds} 秒）。");
                 return null;
-            }
-            catch (Exception exception)
-            {
+            } catch (Exception exception) {
                 _logger.LogWarning(exception, "读取节点 {NodeName} 的{Label}失败", record.Name, label);
                 warnings.Add($"{label}读取异常：{exception.Message}");
                 return null;
@@ -153,8 +140,7 @@ public sealed class PanelSettingsService
     private static PanelSettingSection BuildPanelSection(
         PanelSettingInfoDto? setting,
         PanelSslInfoDto? ssl,
-        PanelWebsiteDirDto? websiteDir)
-    {
+        PanelWebsiteDirDto? websiteDir) {
         const string readonlyHint = "需在 1Panel 面板操作；修改端口/监听地址/安全入口/SSL 会重启面板并断开 PanelFleet 连接。";
 
         return new PanelSettingSection(
@@ -223,14 +209,8 @@ public sealed class PanelSettingsService
                 new PanelSettingItem("cursorStyle", "光标样式", EmptyText(terminal?.CursorStyle))
             ]);
 
-    private static NodeDescriptor BuildDescriptor(NodeRecord record, INodeSecretProtector protector) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private static NodeDescriptor BuildDescriptor(NodeRecord record, INodeSecretProtector protector) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, protector);
 
     private NodeDescriptor BuildDescriptor(NodeRecord record) => BuildDescriptor(record, _protector);
 
@@ -240,8 +220,7 @@ public sealed class PanelSettingsService
     private static string EmptyText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? "未设置" : value;
 
-    private static string EnableText(string? value) => value switch
-    {
+    private static string EnableText(string? value) => value switch {
         null => "—",
         "Enable" or "enable" or "true" => "已开启",
         "Disable" or "disable" or "false" => "已关闭",
@@ -249,8 +228,7 @@ public sealed class PanelSettingsService
         _ => value
     };
 
-    private static string EditionText(string? value) => value switch
-    {
+    private static string EditionText(string? value) => value switch {
         null or "" => "—",
         "cn" => "中国版（cn）",
         "intl" => "国际版（intl）",

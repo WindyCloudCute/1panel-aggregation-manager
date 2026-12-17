@@ -5,8 +5,7 @@ namespace PanelFleet.Client;
 /// <see cref="ContainerRoutes.ContainerLog"/> 的 SSE 流）。
 /// <para>探测与契约见 docs/17-系统日志详细设计.md。</para>
 /// </summary>
-public static class LogRoutes
-{
+public static class LogRoutes {
     /// <summary>面板操作日志（core）：POST 分页查询，body <c>{page,pageSize,...}</c>。</summary>
     public const string PanelOperation = "api/v2/core/logs/operation";
 

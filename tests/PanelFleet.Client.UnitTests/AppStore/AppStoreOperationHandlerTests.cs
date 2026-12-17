@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using PanelFleet.Application.AppStore;
 using PanelFleet.Application.Operations;
 using PanelFleet.Domain.Model;
@@ -6,16 +6,14 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.UnitTests.AppStore;
 
 /// <summary>应用商店写操作处理器单元测试：Plan 标题/摘要/风险/目标/警告，Execute 请求体与结果映射。</summary>
-public sealed class AppStoreOperationHandlerTests
-{
+public sealed class AppStoreOperationHandlerTests {
     private readonly AppInstallOperationHandler _install = new();
     private readonly AppUninstallOperationHandler _uninstall = new();
     private readonly AppUpdateOperationHandler _update = new();
     private readonly AppParamsUpdateOperationHandler _paramsUpdate = new();
 
     [Fact]
-    public async Task Install_Plan_SingleNode_IsMedium_WithTargetsAndWarnings()
-    {
+    public async Task Install_Plan_SingleNode_IsMedium_WithTargetsAndWarnings() {
         var node = AppStoreTestData.Node();
         var plan = await _install.PlanAsync(
             AppStoreTestData.PlanContext([node], AppStoreTestData.InstallParameters()),
@@ -32,8 +30,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Install_Plan_Batch_IsCritical()
-    {
+    public async Task Install_Plan_Batch_IsCritical() {
         var nodes = new[] { AppStoreTestData.Node("node-a"), AppStoreTestData.Node("node-b") };
         var plan = await _install.PlanAsync(
             AppStoreTestData.PlanContext(nodes, AppStoreTestData.InstallParameters()),
@@ -48,15 +45,11 @@ public sealed class AppStoreOperationHandlerTests
     [InlineData(null)]
     [InlineData(0L)]
     [InlineData(-1L)]
-    public async Task Install_Plan_MissingAppDetailId_Throws(long? appDetailId)
-    {
+    public async Task Install_Plan_MissingAppDetailId_Throws(long? appDetailId) {
         var parameters = AppStoreTestData.InstallParameters();
-        if (appDetailId is null)
-        {
+        if (appDetailId is null) {
             parameters.Remove("appDetailId");
-        }
-        else
-        {
+        } else {
             parameters["appDetailId"] = appDetailId.Value;
         }
 
@@ -73,8 +66,7 @@ public sealed class AppStoreOperationHandlerTests
     [InlineData("-bad")]
     [InlineData("has space")]
     [InlineData("中文名称")]
-    public async Task Install_Plan_InvalidName_Throws(string name)
-    {
+    public async Task Install_Plan_InvalidName_Throws(string name) {
         var parameters = AppStoreTestData.InstallParameters(name: name);
 
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
@@ -86,8 +78,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Install_Execute_PostsExpectedBody_AndHidesParameterValuesInDetail()
-    {
+    public async Task Install_Execute_PostsExpectedBody_AndHidesParameterValuesInDetail() {
         var factory = new RecordingPanelClientFactory().Respond("apps/install", """{"id":5,"name":"mysql"}""");
         var node = AppStoreTestData.Node();
         var client = factory.Create(AppStoreTestData.Descriptor(node));
@@ -115,8 +106,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Install_Execute_PanelError_ReturnsFailedStep()
-    {
+    public async Task Install_Execute_PanelError_ReturnsFailedStep() {
         var factory = new RecordingPanelClientFactory().Fail("apps/install", PanelErrorKind.Validation);
         var node = AppStoreTestData.Node();
         var client = factory.Create(AppStoreTestData.Descriptor(node));
@@ -130,8 +120,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Uninstall_Plan_SingleNodeIsHigh_BatchIsCritical()
-    {
+    public async Task Uninstall_Plan_SingleNodeIsHigh_BatchIsCritical() {
         var single = await _uninstall.PlanAsync(
             AppStoreTestData.PlanContext([AppStoreTestData.Node()], UninstallParameters()),
             CancellationToken.None);
@@ -146,8 +135,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Uninstall_Plan_DangerousOptions_AddWarnings()
-    {
+    public async Task Uninstall_Plan_DangerousOptions_AddWarnings() {
         var parameters = UninstallParameters();
         parameters["deleteDB"] = true;
         parameters["deleteBackup"] = true;
@@ -162,8 +150,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Uninstall_Execute_PostsDeleteOperation()
-    {
+    public async Task Uninstall_Execute_PostsDeleteOperation() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/op", "{}");
         var node = AppStoreTestData.Node();
         var client = factory.Create(AppStoreTestData.Descriptor(node));
@@ -184,11 +171,9 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task Update_Plan_And_Execute_PostsUpgradeOperation()
-    {
+    public async Task Update_Plan_And_Execute_PostsUpgradeOperation() {
         var node = AppStoreTestData.Node();
-        var updateParameters = new System.Text.Json.Nodes.JsonObject
-        {
+        var updateParameters = new System.Text.Json.Nodes.JsonObject {
             ["installId"] = 3,
             ["name"] = "uptime-kuma",
             ["detailId"] = 9001,
@@ -204,23 +189,62 @@ public sealed class AppStoreOperationHandlerTests
         Assert.Contains("升级应用 uptime-kuma", plan.Title, StringComparison.Ordinal);
         Assert.Contains("1.24.0", plan.Summary, StringComparison.Ordinal);
 
-        var factory = new RecordingPanelClientFactory().Respond("apps/installed/op", "{}");
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/op", "{}");
         var client = factory.Create(AppStoreTestData.Descriptor(node));
         var step = await _update.ExecuteAsync(
             AppStoreTestData.NodeContext(node, updateParameters, client),
             CancellationToken.None);
 
         Assert.True(step.Success);
-        var body = Assert.Single(factory.Calls).Body;
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
+        Assert.Equal("POST", call.Method);
+        var body = call.Body;
         Assert.NotNull(body);
         Assert.Contains("\"operate\":\"upgrade\"", body, StringComparison.Ordinal);
         Assert.Contains("\"detailId\":9001", body, StringComparison.Ordinal);
         Assert.Contains("\"pullImage\":false", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("dockerCompose", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("allowComposeOverwrite", body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Update_Plan_MissingDetailId_Throws()
-    {
+    public async Task Update_CustomCompose_IsPostedVerbatim_WithoutPreflightOrOverrideFlag() {
+        var node = AppStoreTestData.Node();
+        const string customCompose = "services:\n  app:\n    image: custom-image:1\n    environment:\n      APP_MODE: custom\n";
+        var parameters = new System.Text.Json.Nodes.JsonObject {
+            ["installId"] = 3,
+            ["name"] = "uptime-kuma",
+            ["detailId"] = 9001,
+            ["version"] = "1.24.0",
+            ["dockerCompose"] = customCompose
+        };
+        var plan = await _update.PlanAsync(
+            AppStoreTestData.PlanContext([node], parameters),
+            CancellationToken.None);
+        Assert.Contains(plan.Warnings, warning => warning.Contains("自定义 docker-compose", StringComparison.Ordinal));
+
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/op", "{}");
+        var client = factory.Create(AppStoreTestData.Descriptor(node));
+
+        var step = await _update.ExecuteAsync(
+            AppStoreTestData.NodeContext(node, parameters, client),
+            CancellationToken.None);
+
+        Assert.True(step.Success);
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
+        Assert.Equal("POST", call.Method);
+        var body = JsonNode.Parse(call.Body ?? "null")!;
+        Assert.Equal("upgrade", body["operate"]?.GetValue<string>());
+        Assert.Equal(customCompose, body["dockerCompose"]?.GetValue<string>());
+        Assert.Null(body["allowComposeOverwrite"]);
+    }
+
+    [Fact]
+    public async Task Update_Plan_MissingDetailId_Throws() {
         var parameters = new System.Text.Json.Nodes.JsonObject { ["installId"] = 3 };
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
             () => _update.PlanAsync(
@@ -230,8 +254,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task ParamsUpdate_Plan_IsMedium_AndSummaryListsKeys()
-    {
+    public async Task ParamsUpdate_Plan_IsMedium_AndSummaryListsKeys() {
         var plan = await _paramsUpdate.PlanAsync(
             AppStoreTestData.PlanContext([AppStoreTestData.Node()], ParamsUpdateParameters()),
             CancellationToken.None);
@@ -243,8 +266,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task ParamsUpdate_Plan_RequiresParameters()
-    {
+    public async Task ParamsUpdate_Plan_RequiresParameters() {
         var parameters = new System.Text.Json.Nodes.JsonObject { ["installId"] = 3, ["params"] = new System.Text.Json.Nodes.JsonObject() };
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
             () => _paramsUpdate.PlanAsync(
@@ -254,8 +276,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task ParamsUpdate_Execute_PostsParams_AndAdvancedConfig()
-    {
+    public async Task ParamsUpdate_Execute_PostsParams_AndAdvancedConfig() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/params/update", "{}");
         var node = AppStoreTestData.Node();
         var client = factory.Create(AppStoreTestData.Descriptor(node));
@@ -279,8 +300,7 @@ public sealed class AppStoreOperationHandlerTests
     }
 
     [Fact]
-    public async Task ParamsUpdate_Execute_Batch_IsCritical()
-    {
+    public async Task ParamsUpdate_Execute_Batch_IsCritical() {
         var plan = await _paramsUpdate.PlanAsync(
             AppStoreTestData.PlanContext(
                 [AppStoreTestData.Node("a"), AppStoreTestData.Node("b")],
@@ -290,8 +310,7 @@ public sealed class AppStoreOperationHandlerTests
         Assert.Equal(OperationRisk.Critical, plan.Risk);
     }
 
-    private static System.Text.Json.Nodes.JsonObject UninstallParameters() => new()
-    {
+    private static System.Text.Json.Nodes.JsonObject UninstallParameters() => new() {
         ["installId"] = 7,
         ["name"] = "komga",
         ["forceDelete"] = false,
@@ -300,12 +319,10 @@ public sealed class AppStoreOperationHandlerTests
         ["deleteDB"] = false
     };
 
-    private static System.Text.Json.Nodes.JsonObject ParamsUpdateParameters() => new()
-    {
+    private static System.Text.Json.Nodes.JsonObject ParamsUpdateParameters() => new() {
         ["installId"] = 3,
         ["name"] = "komga",
-        ["params"] = new System.Text.Json.Nodes.JsonObject
-        {
+        ["params"] = new System.Text.Json.Nodes.JsonObject {
             ["PANEL_APP_PORT_HTTP"] = "25601"
         },
         ["advanced"] = true,
@@ -314,4 +331,5 @@ public sealed class AppStoreOperationHandlerTests
         ["memoryUnit"] = "M",
         ["restartPolicy"] = "always"
     };
+
 }

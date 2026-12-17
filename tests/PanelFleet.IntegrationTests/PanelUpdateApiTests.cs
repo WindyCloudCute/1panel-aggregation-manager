@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
@@ -20,11 +19,9 @@ namespace PanelFleet.IntegrationTests;
 /// 覆盖 版本检查 → 预览（Critical/强确认文本）→ 单节点/批量执行 → 失败停止 → 审计。
 /// 全程只打内存假面板，<b>不会访问真实节点、不会真实升级</b>。
 /// </summary>
-public sealed class PanelUpdateApiTests
-{
+public sealed class PanelUpdateApiTests {
     [Fact]
-    public async Task CheckVersions_ReadsCurrentAndAvailableVersion()
-    {
+    public async Task CheckVersions_ReadsCurrentAndAvailableVersion() {
         var panels = new ScriptedPanelClientFactory();
         using var factory = CreateFactory(panels);
         using var client = factory.CreateAdminClient();
@@ -47,8 +44,7 @@ public sealed class PanelUpdateApiTests
     }
 
     [Fact]
-    public async Task VersionCheck_RejectsAlreadyLatestAndOfflineNodes()
-    {
+    public async Task VersionCheck_RejectsAlreadyLatestAndOfflineNodes() {
         var panels = new ScriptedPanelClientFactory();
         using var factory = CreateFactory(panels);
         using var client = factory.CreateAdminClient();
@@ -75,8 +71,7 @@ public sealed class PanelUpdateApiTests
     }
 
     [Fact]
-    public async Task Preview_AlreadyLatestNode_ThrowsValidation()
-    {
+    public async Task Preview_AlreadyLatestNode_ThrowsValidation() {
         var panels = new ScriptedPanelClientFactory();
         using var factory = CreateFactory(panels);
         using var client = factory.CreateAdminClient();
@@ -98,8 +93,7 @@ public sealed class PanelUpdateApiTests
     }
 
     [Fact]
-    public async Task SingleNode_PreviewTypedConfirmation_Execute_AndAudit()
-    {
+    public async Task SingleNode_PreviewTypedConfirmation_Execute_AndAudit() {
         var panels = new ScriptedPanelClientFactory();
         using var factory = CreateFactory(panels);
         using var client = factory.CreateAdminClient();
@@ -145,8 +139,7 @@ public sealed class PanelUpdateApiTests
     }
 
     [Fact]
-    public async Task Batch_ExecutesSequentially_StopsOnFailure_AndWritesBatchAudit()
-    {
+    public async Task Batch_ExecutesSequentially_StopsOnFailure_AndWritesBatchAudit() {
         var panels = new ScriptedPanelClientFactory();
         using var factory = CreateFactory(panels);
         using var client = factory.CreateAdminClient();
@@ -192,16 +185,12 @@ public sealed class PanelUpdateApiTests
         Assert.Contains(failedEntries, entry => entry.NodeId == new NodeId(nodeB));
     }
 
-    private static PanelFleetWebApplicationFactory CreateFactory(ScriptedPanelClientFactory panels)
-    {
-        var factory = new PanelFleetWebApplicationFactory
-        {
-            AdditionalServices = services =>
-            {
+    private static PanelFleetWebApplicationFactory CreateFactory(ScriptedPanelClientFactory panels) {
+        var factory = new PanelFleetWebApplicationFactory {
+            AdditionalServices = services => {
                 services.RemoveAll<IPanelClientFactory>();
                 services.AddSingleton<IPanelClientFactory>(panels);
-                services.AddPanelUpdateModule(options =>
-                {
+                services.AddPanelUpdateModule(options => {
                     options.CheckTimeoutSeconds = 5;
                     options.HealthCheckTimeoutSeconds = 10;
                     options.HealthCheckIntervalSeconds = 1;
@@ -219,13 +208,11 @@ public sealed class PanelUpdateApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -248,11 +235,9 @@ public sealed class PanelUpdateApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -261,8 +246,7 @@ public sealed class PanelUpdateApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -281,8 +265,7 @@ public sealed class PanelUpdateApiTests
     }
 
     /// <summary>按节点名脚本化的假 1Panel 客户端工厂（只用于集成测试，不访问真实节点）。</summary>
-    private sealed class ScriptedPanelClientFactory : IPanelClientFactory
-    {
+    private sealed class ScriptedPanelClientFactory : IPanelClientFactory {
         private readonly ConcurrentDictionary<string, FakePanelScript> _scripts =
             new(StringComparer.OrdinalIgnoreCase);
 
@@ -291,13 +274,11 @@ public sealed class PanelUpdateApiTests
 
         public IPanelClient Create(NodeDescriptor node) => new FakePanelClient(Script(node.Name));
 
-        private sealed class FakePanelClient : IPanelClient
-        {
+        private sealed class FakePanelClient : IPanelClient {
             private readonly FakePanelScript _script;
             private int _submitted;
 
-            public FakePanelClient(FakePanelScript script)
-            {
+            public FakePanelClient(FakePanelScript script) {
                 _script = script;
                 Node = new NodeDescriptor(
                     NodeId.New(),
@@ -312,17 +293,14 @@ public sealed class PanelUpdateApiTests
 
             public PanelAuthState AuthState => new(AuthMode.HmacSha256, TimeSpan.Zero, true);
 
-            public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default)
-            {
-                if (relativePath == UpdateRoutes.UpgradeInfo && typeof(T) == typeof(PanelUpgradeInfoDto))
-                {
-                    var dto = new PanelUpgradeInfoDto
-                    {
+            public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default) {
+                if (relativePath == UpdateRoutes.UpgradeInfo && typeof(T) == typeof(PanelUpgradeInfoDto)) {
+                    var dto = new PanelUpgradeInfoDto {
                         LatestVersion = _script.LatestVersion,
                         NewVersion = string.Empty,
                         ReleaseNote = "## 集成测试更新说明"
                     };
-                    return Task.FromResult(new PanelCallResult<T>((T)(object)dto, null, TimeSpan.Zero));
+                    return Task.FromResult(new PanelCallResult<T>((T) (object) dto, null, TimeSpan.Zero));
                 }
 
                 return Task.FromResult(Failure<T>(PanelErrorKind.NotFound, "假客户端未实现路径：" + relativePath));
@@ -331,23 +309,19 @@ public sealed class PanelUpdateApiTests
             public Task<PanelCallResult<T>> PostAsync<T>(
                 string relativePath,
                 object? body,
-                CancellationToken cancellationToken = default)
-            {
-                if (relativePath == UpdateRoutes.PanelSettingBase && typeof(T) == typeof(PanelSettingBaseDto))
-                {
+                CancellationToken cancellationToken = default) {
+                if (relativePath == UpdateRoutes.PanelSettingBase && typeof(T) == typeof(PanelSettingBaseDto)) {
                     var version = Volatile.Read(ref _submitted) == 0
                         ? _script.CurrentVersion
                         : _script.VersionAfterUpgrade ?? _script.CurrentVersion;
                     var dto = new PanelSettingBaseDto { SystemVersion = version };
-                    return Task.FromResult(new PanelCallResult<T>((T)(object)dto, null, TimeSpan.Zero));
+                    return Task.FromResult(new PanelCallResult<T>((T) (object) dto, null, TimeSpan.Zero));
                 }
 
-                if (relativePath == UpdateRoutes.UpgradeExecute)
-                {
+                if (relativePath == UpdateRoutes.UpgradeExecute) {
                     var version = ExtractVersion(body);
                     _script.SubmittedVersions.Add(version);
-                    if (!_script.SubmitSucceeds)
-                    {
+                    if (!_script.SubmitSucceeds) {
                         return Task.FromResult(Failure<T>(PanelErrorKind.PanelServerError, "下载升级包失败"));
                     }
 
@@ -368,25 +342,21 @@ public sealed class PanelUpdateApiTests
             public Task<PanelCallResult<DashboardBaseDto>> GetDashboardBaseAsync(
                 string ioOption = "all",
                 string netOption = "all",
-                CancellationToken cancellationToken = default)
-            {
+                CancellationToken cancellationToken = default) {
                 _script.HealthCalls++;
                 var reachable = Volatile.Read(ref _submitted) == 0
                     ? _script.DashboardReachable
                     : _script.DashboardReachableAfterUpgrade;
-                if (!reachable)
-                {
+                if (!reachable) {
                     return Task.FromResult(new PanelCallResult<DashboardBaseDto>(
                         null,
                         new PanelError(PanelErrorKind.Network, $"[{_script.Name}] 节点不可达"),
                         TimeSpan.Zero));
                 }
 
-                var dto = new DashboardBaseDto
-                {
+                var dto = new DashboardBaseDto {
                     Hostname = _script.Name,
-                    CurrentInfo = new DashboardCurrentDto
-                    {
+                    CurrentInfo = new DashboardCurrentDto {
                         DiskData =
                         [
                             new DiskInfoDto
@@ -401,17 +371,14 @@ public sealed class PanelUpdateApiTests
                 return Task.FromResult(new PanelCallResult<DashboardBaseDto>(dto, null, TimeSpan.Zero));
             }
 
-            public void Dispose()
-            {
+            public void Dispose() {
             }
 
             private static PanelCallResult<T> Failure<T>(PanelErrorKind kind, string message) =>
                 new(default, new PanelError(kind, message), TimeSpan.Zero);
 
-            private static string ExtractVersion(object? body)
-            {
-                if (body is null)
-                {
+            private static string ExtractVersion(object? body) {
+                if (body is null) {
                     return string.Empty;
                 }
 
@@ -422,8 +389,7 @@ public sealed class PanelUpdateApiTests
     }
 
     /// <summary>单个节点的假面板脚本。</summary>
-    private sealed class FakePanelScript
-    {
+    private sealed class FakePanelScript {
         public FakePanelScript(string name) => Name = name;
 
         public string Name { get; }

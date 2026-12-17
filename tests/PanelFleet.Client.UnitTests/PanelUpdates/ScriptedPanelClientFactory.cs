@@ -1,6 +1,4 @@
 using PanelFleet.Application.Models;
-using PanelFleet.Application.PanelUpdates;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Client.Dto.Updates;
 using PanelFleet.Domain.Model;
@@ -8,14 +6,11 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.UnitTests.PanelUpdates;
 
 /// <summary>按节点名脚本化的假 1Panel 客户端工厂：覆盖版本检查、升级提交与升级后健康检查。</summary>
-internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
-{
+internal sealed class ScriptedPanelClientFactory : IPanelClientFactory {
     private readonly Dictionary<string, PanelUpdateNodeScript> _scripts = new(StringComparer.OrdinalIgnoreCase);
 
-    public PanelUpdateNodeScript Script(string nodeName)
-    {
-        if (!_scripts.TryGetValue(nodeName, out var script))
-        {
+    public PanelUpdateNodeScript Script(string nodeName) {
+        if (!_scripts.TryGetValue(nodeName, out var script)) {
             script = new PanelUpdateNodeScript(nodeName);
             _scripts[nodeName] = script;
         }
@@ -25,13 +20,11 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
 
     public IPanelClient Create(NodeDescriptor node) => new ScriptedPanelClient(Script(node.Name));
 
-    private sealed class ScriptedPanelClient : IPanelClient
-    {
+    private sealed class ScriptedPanelClient : IPanelClient {
         private readonly PanelUpdateNodeScript _script;
         private readonly List<string> _upgraded = [];
 
-        public ScriptedPanelClient(PanelUpdateNodeScript script)
-        {
+        public ScriptedPanelClient(PanelUpdateNodeScript script) {
             _script = script;
             Node = new NodeDescriptor(NodeId.New(), script.Name, new Uri("http://127.0.0.1:1000"), "fake-key");
         }
@@ -40,23 +33,19 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
 
         public PanelAuthState AuthState => new(AuthMode.HmacSha256, TimeSpan.Zero, true);
 
-        public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default)
-        {
-            if (relativePath == UpdateRoutes.UpgradeInfo && typeof(T) == typeof(PanelUpgradeInfoDto))
-            {
-                if (!_script.UpgradeInfoReadable)
-                {
+        public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default) {
+            if (relativePath == UpdateRoutes.UpgradeInfo && typeof(T) == typeof(PanelUpgradeInfoDto)) {
+                if (!_script.UpgradeInfoReadable) {
                     return Task.FromResult(Failure<T>(PanelErrorKind.PanelServerError, "读取可用版本失败"));
                 }
 
-                var dto = new PanelUpgradeInfoDto
-                {
+                var dto = new PanelUpgradeInfoDto {
                     TestVersion = _script.TestVersion,
                     NewVersion = _script.NewVersion,
                     LatestVersion = _script.LatestVersion,
                     ReleaseNote = _script.ReleaseNote
                 };
-                return Task.FromResult(new PanelCallResult<T>((T)(object)dto, null, TimeSpan.Zero));
+                return Task.FromResult(new PanelCallResult<T>((T) (object) dto, null, TimeSpan.Zero));
             }
 
             return Task.FromResult(Failure<T>(PanelErrorKind.NotFound, "假客户端未实现路径：" + relativePath));
@@ -65,12 +54,9 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
         public Task<PanelCallResult<T>> PostAsync<T>(
             string relativePath,
             object? body,
-            CancellationToken cancellationToken = default)
-        {
-            if (relativePath == UpdateRoutes.PanelSettingBase && typeof(T) == typeof(PanelSettingBaseDto))
-            {
-                if (!_script.CurrentVersionReadable)
-                {
+            CancellationToken cancellationToken = default) {
+            if (relativePath == UpdateRoutes.PanelSettingBase && typeof(T) == typeof(PanelSettingBaseDto)) {
+                if (!_script.CurrentVersionReadable) {
                     return Task.FromResult(Failure<T>(PanelErrorKind.PanelServerError, "读取当前版本失败"));
                 }
 
@@ -78,15 +64,13 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
                     ? _script.VersionAfterUpgrade ?? _script.CurrentVersion
                     : _script.CurrentVersion;
                 var dto = new PanelSettingBaseDto { SystemVersion = version };
-                return Task.FromResult(new PanelCallResult<T>((T)(object)dto, null, TimeSpan.Zero));
+                return Task.FromResult(new PanelCallResult<T>((T) (object) dto, null, TimeSpan.Zero));
             }
 
-            if (relativePath == UpdateRoutes.UpgradeExecute)
-            {
+            if (relativePath == UpdateRoutes.UpgradeExecute) {
                 var version = ExtractVersion(body);
                 _script.SubmittedVersions.Add(version);
-                if (!_script.UpgradeSubmitSucceeds)
-                {
+                if (!_script.UpgradeSubmitSucceeds) {
                     return Task.FromResult(Failure<T>(PanelErrorKind.PanelServerError, "下载升级包失败"));
                 }
 
@@ -107,25 +91,21 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
         public Task<PanelCallResult<DashboardBaseDto>> GetDashboardBaseAsync(
             string ioOption = "all",
             string netOption = "all",
-            CancellationToken cancellationToken = default)
-        {
+            CancellationToken cancellationToken = default) {
             _script.HealthCalls++;
             var reachable = _upgraded.Count == 0
                 ? _script.DashboardReachable
                 : _script.DashboardReachableAfterUpgrade;
-            if (!reachable)
-            {
+            if (!reachable) {
                 return Task.FromResult(new PanelCallResult<DashboardBaseDto>(
                     null,
                     new PanelError(PanelErrorKind.Network, $"[{_script.Name}] 节点不可达"),
                     TimeSpan.Zero));
             }
 
-            var dto = new DashboardBaseDto
-            {
+            var dto = new DashboardBaseDto {
                 Hostname = _script.Name,
-                CurrentInfo = new DashboardCurrentDto
-                {
+                CurrentInfo = new DashboardCurrentDto {
                     DiskData =
                     [
                         new DiskInfoDto
@@ -140,17 +120,14 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
             return Task.FromResult(new PanelCallResult<DashboardBaseDto>(dto, null, TimeSpan.Zero));
         }
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
 
         private static PanelCallResult<T> Failure<T>(PanelErrorKind kind, string message) =>
             new(default, new PanelError(kind, message), TimeSpan.Zero);
 
-        private static string ExtractVersion(object? body)
-        {
-            if (body is null)
-            {
+        private static string ExtractVersion(object? body) {
+            if (body is null) {
                 return string.Empty;
             }
 
@@ -161,8 +138,7 @@ internal sealed class ScriptedPanelClientFactory : IPanelClientFactory
 }
 
 /// <summary>单个节点的假面板脚本（版本、可用更新、磁盘、升级结果）。</summary>
-internal sealed class PanelUpdateNodeScript
-{
+internal sealed class PanelUpdateNodeScript {
     public PanelUpdateNodeScript(string name = "node") => Name = name;
 
     public string Name { get; set; }
@@ -197,10 +173,8 @@ internal sealed class PanelUpdateNodeScript
     public int HealthCalls { get; set; }
 }
 
-internal static class PanelUpdateTestData
-{
-    public static NodeRecord Node(string name, ScriptedPanelClientFactory factory, bool enabled = true)
-    {
+internal static class PanelUpdateTestData {
+    public static NodeRecord Node(string name, ScriptedPanelClientFactory factory, bool enabled = true) {
         factory.Script(name);
         return new NodeRecord(
             NodeId.New(),

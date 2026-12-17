@@ -4,12 +4,9 @@ using PanelFleet.Client.Dto;
 namespace PanelFleet.Application.Overview;
 
 /// <summary>把 1Panel 的 dashboard/base/all/all 报文映射为聚合指标（纯函数，可单测）。</summary>
-public static class OverviewMapper
-{
-    public static NodeMetrics? Map(DashboardBaseDto? dto, DateTimeOffset sampledAtFallback)
-    {
-        if (dto is null)
-        {
+public static class OverviewMapper {
+    public static NodeMetrics? Map(DashboardBaseDto? dto, DateTimeOffset sampledAtFallback) {
+        if (dto is null) {
             return null;
         }
 
@@ -22,10 +19,10 @@ public static class OverviewMapper
 
         var diskUsed = disks.Any(disk => disk.UsedBytes is not null)
             ? disks.Sum(disk => disk.UsedBytes ?? 0)
-            : (long?)null;
+            : (long?) null;
         var diskTotal = disks.Any(disk => disk.TotalBytes is not null)
             ? disks.Sum(disk => disk.TotalBytes ?? 0)
-            : (long?)null;
+            : (long?) null;
 
         return new NodeMetrics(
             Hostname: NullIfBlank(dto.Hostname),
@@ -55,10 +52,8 @@ public static class OverviewMapper
             SampledAt: current?.ShotTime ?? sampledAtFallback);
     }
 
-    private static IReadOnlyList<DiskUsage> MapDisks(DashboardCurrentDto? current)
-    {
-        if (current?.DiskData is not { Count: > 0 } source)
-        {
+    private static IReadOnlyList<DiskUsage> MapDisks(DashboardCurrentDto? current) {
+        if (current?.DiskData is not { Count: > 0 } source) {
             return [];
         }
 
@@ -71,18 +66,15 @@ public static class OverviewMapper
             .ToArray();
     }
 
-    private static string? BuildOsDescription(DashboardBaseDto dto)
-    {
+    private static string? BuildOsDescription(DashboardBaseDto dto) {
         var pretty = NullIfBlank(dto.PrettyDistro);
-        if (pretty is not null)
-        {
+        if (pretty is not null) {
             return pretty;
         }
 
         var platform = NullIfBlank(dto.Platform);
         var version = NullIfBlank(dto.PlatformVersion);
-        if (platform is not null && version is not null)
-        {
+        if (platform is not null && version is not null) {
             return platform + " " + version;
         }
 
@@ -92,10 +84,8 @@ public static class OverviewMapper
     private static string? NullIfBlank(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static double? ClampPercent(double? value)
-    {
-        if (value is null || !double.IsFinite(value.Value))
-        {
+    private static double? ClampPercent(double? value) {
+        if (value is null || !double.IsFinite(value.Value)) {
             return null;
         }
 

@@ -4,8 +4,7 @@ namespace PanelFleet.Client;
 /// P8 数据库相关 1Panel v2 路由（MySQL / PostgreSQL / MongoDB / Redis）。
 /// <para>按引擎切换的写路由通过方法收敛，禁止在 Application/Web 层拼接 URL。</para>
 /// </summary>
-public static class DatabaseRoutes
-{
+public static class DatabaseRoutes {
     public const string MySql = "mysql";
 
     public const string PostgreSql = "postgresql";
@@ -23,8 +22,7 @@ public static class DatabaseRoutes
     public static string DbItems(string engine) => $"api/v2/databases/db/item/{NormalizeEngine(engine)}";
 
     /// <summary>库列表（POST）：MySQL 为 /databases/search，PG 为 /databases/pg/search，Mongo 为 /databases/mongodb/search。</summary>
-    public static string Search(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string Search(string engine) => NormalizeEngine(engine) switch {
         MySql => "api/v2/databases/search",
         PostgreSql => "api/v2/databases/pg/search",
         MongoDb => "api/v2/databases/mongodb/search",
@@ -34,8 +32,7 @@ public static class DatabaseRoutes
     // ---- 库写操作 ----
 
     /// <summary>创建库：POST /databases（mysql）、/databases/pg、/databases/mongodb。</summary>
-    public static string Create(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string Create(string engine) => NormalizeEngine(engine) switch {
         MySql => "api/v2/databases",
         PostgreSql => "api/v2/databases/pg",
         MongoDb => "api/v2/databases/mongodb",
@@ -43,8 +40,7 @@ public static class DatabaseRoutes
     };
 
     /// <summary>删除库：POST /databases/del、/databases/pg/del、/databases/mongodb/del。</summary>
-    public static string Delete(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string Delete(string engine) => NormalizeEngine(engine) switch {
         MySql => "api/v2/databases/del",
         PostgreSql => "api/v2/databases/pg/del",
         MongoDb => "api/v2/databases/mongodb/del",
@@ -52,8 +48,7 @@ public static class DatabaseRoutes
     };
 
     /// <summary>删除前检查关联资源：POST /databases/del/check、/databases/pg/del/check、/databases/mongodb/del/check。</summary>
-    public static string DeleteCheck(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string DeleteCheck(string engine) => NormalizeEngine(engine) switch {
         MySql => "api/v2/databases/del/check",
         PostgreSql => "api/v2/databases/pg/del/check",
         MongoDb => "api/v2/databases/mongodb/del/check",
@@ -61,8 +56,7 @@ public static class DatabaseRoutes
     };
 
     /// <summary>修改库描述：POST /databases/description/update、/databases/pg/description、/databases/mongodb/description。</summary>
-    public static string Description(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string Description(string engine) => NormalizeEngine(engine) switch {
         MySql => "api/v2/databases/description/update",
         PostgreSql => "api/v2/databases/pg/description",
         MongoDb => "api/v2/databases/mongodb/description",
@@ -70,8 +64,7 @@ public static class DatabaseRoutes
     };
 
     /// <summary>修改数据库密码（本地实例）：POST /databases/change/password 或 /databases/pg/password。</summary>
-    public static string RootPassword(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string RootPassword(string engine) => NormalizeEngine(engine) switch {
         MySql => "api/v2/databases/change/password",
         PostgreSql => "api/v2/databases/pg/password",
         _ => throw UnsupportedEngine(engine)
@@ -118,12 +111,10 @@ public static class DatabaseRoutes
     public const string RedisConfUpdate = "api/v2/databases/redis/conf/update";
 
     /// <summary>规整引擎名；未知引擎直接抛异常（调用方应先用 <see cref="IsSupportedEngine"/> 判断）。</summary>
-    public static string NormalizeEngine(string engine)
-    {
+    public static string NormalizeEngine(string engine) {
         ArgumentException.ThrowIfNullOrWhiteSpace(engine);
         var value = engine.Trim().ToLowerInvariant();
-        return value switch
-        {
+        return value switch {
             MySql or "mariadb" => MySql,
             PostgreSql => PostgreSql,
             MongoDb => MongoDb,
@@ -137,8 +128,7 @@ public static class DatabaseRoutes
         && engine.Trim().ToLowerInvariant() is MySql or "mariadb" or PostgreSql or MongoDb or Redis;
 
     /// <summary>数据库引擎的显示名。</summary>
-    public static string DisplayName(string engine) => NormalizeEngine(engine) switch
-    {
+    public static string DisplayName(string engine) => NormalizeEngine(engine) switch {
         MySql => "MySQL",
         PostgreSql => "PostgreSQL",
         MongoDb => "MongoDB",

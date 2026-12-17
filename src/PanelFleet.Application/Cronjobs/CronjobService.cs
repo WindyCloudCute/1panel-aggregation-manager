@@ -14,8 +14,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Cronjobs;
 
 /// <summary>P9 计划任务只读查询：列表/详情/分组/执行记录/记录日志/周期预览。</summary>
-public interface ICronjobService
-{
+public interface ICronjobService {
     Task<CronjobListResult> ListAsync(CronjobQuery query, CancellationToken cancellationToken);
 
     Task<CronjobDetail> GetDetailAsync(Guid nodeId, long id, CancellationToken cancellationToken);
@@ -41,8 +40,7 @@ public interface ICronjobService
 /// 计划任务只读服务：逐节点调用 1Panel 接口并聚合；只读不进入写操作内核。
 /// 节点失败隔离、单节点超时独立，与 P4/P6 只读模块一致。
 /// </summary>
-public sealed class CronjobService : ICronjobService
-{
+public sealed class CronjobService : ICronjobService {
     private static readonly string[] OrderByFields = ["name", "status", "createdAt"];
     private static readonly string[] OrderValues = ["null", "ascending", "descending"];
 
@@ -59,8 +57,7 @@ public sealed class CronjobService : ICronjobService
         IPanelClientFactory clientFactory,
         CronjobOptions options,
         TimeProvider timeProvider,
-        ILogger<CronjobService> logger)
-    {
+        ILogger<CronjobService> logger) {
         _nodeStore = nodeStore;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -69,8 +66,7 @@ public sealed class CronjobService : ICronjobService
         _logger = logger;
     }
 
-    public async Task<CronjobListResult> ListAsync(CronjobQuery query, CancellationToken cancellationToken)
-    {
+    public async Task<CronjobListResult> ListAsync(CronjobQuery query, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(query);
 
         var orderBy = OrderByFields.Contains(query.OrderBy) ? query.OrderBy : "name";
@@ -84,8 +80,7 @@ public sealed class CronjobService : ICronjobService
 
         var calls = await CallEachNodeAsync(
                 nodes,
-                async (node, client, nodeToken) =>
-                {
+                async (node, client, nodeToken) => {
                     var stopwatch = Stopwatch.StartNew();
                     var groups = await LoadCronjobGroupsAsync(client, nodeToken).ConfigureAwait(false);
                     var search = await client
@@ -101,8 +96,7 @@ public sealed class CronjobService : ICronjobService
                             nodeToken)
                         .ConfigureAwait(false);
 
-                    if (search.Error is not null)
-                    {
+                    if (search.Error is not null) {
                         return new CronjobNodeResult(
                             node.Id.Value,
                             node.Name,
@@ -149,8 +143,7 @@ public sealed class CronjobService : ICronjobService
         var succeeded = nodeResults.Where(result => result.State == CronjobNodeState.Success).ToArray();
         var matched = succeeded.SelectMany(result => result.Rows).ToList();
 
-        if (!string.IsNullOrWhiteSpace(query.Status))
-        {
+        if (!string.IsNullOrWhiteSpace(query.Status)) {
             matched = matched
                 .Where(row => string.Equals(row.Status, query.Status.Trim(), StringComparison.OrdinalIgnoreCase))
                 .ToList();
@@ -158,7 +151,7 @@ public sealed class CronjobService : ICronjobService
 
         var sorted = SortRows(matched, orderBy, order);
         var totalMatched = sorted.Length;
-        var totalPages = totalMatched == 0 ? 0 : (int)Math.Ceiling(totalMatched / (double)pageSize);
+        var totalPages = totalMatched == 0 ? 0 : (int) Math.Ceiling(totalMatched / (double) pageSize);
         var pagedRows = sorted.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
 
         return new CronjobListResult(
@@ -174,8 +167,7 @@ public sealed class CronjobService : ICronjobService
             _timeProvider.GetUtcNow());
     }
 
-    public async Task<CronjobDetail> GetDetailAsync(Guid nodeId, long id, CancellationToken cancellationToken)
-    {
+    public async Task<CronjobDetail> GetDetailAsync(Guid nodeId, long id, CancellationToken cancellationToken) {
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
         using var timeoutCts = CreateNodeTimeout(cancellationToken);
         using var client = _clientFactory.Create(BuildDescriptor(node));
@@ -185,10 +177,8 @@ public sealed class CronjobService : ICronjobService
             .ConfigureAwait(false);
 
         var fetchedAt = _timeProvider.GetUtcNow();
-        if (result.Error is not null)
-        {
-            if (IsRecordNotFound(result.Error))
-            {
+        if (result.Error is not null) {
+            if (IsRecordNotFound(result.Error)) {
                 throw new CronjobNotFoundException(nodeId, id);
             }
 
@@ -206,8 +196,7 @@ public sealed class CronjobService : ICronjobService
         }
 
         var data = result.Data;
-        if (data.ValueKind != JsonValueKind.Object)
-        {
+        if (data.ValueKind != JsonValueKind.Object) {
             throw new CronjobNotFoundException(nodeId, id);
         }
 
@@ -219,8 +208,7 @@ public sealed class CronjobService : ICronjobService
             ResourceFieldMapper.Flatten(data),
             StringComparer.OrdinalIgnoreCase);
         fields.Remove("secret");
-        if (fields.TryGetValue("script", out var script))
-        {
+        if (fields.TryGetValue("script", out var script)) {
             fields["script"] = ResourceFieldMapper.Truncate(script, 2000);
         }
 
@@ -246,8 +234,8 @@ public sealed class CronjobService : ICronjobService
             GetString(data, "url"),
             GetBool(data, "isDir"),
             GetString(data, "sourceDir"),
-            (int)GetLong(data, "retainCopies"),
-            (int)GetLong(data, "retryTimes"),
+            (int) GetLong(data, "retainCopies"),
+            (int) GetLong(data, "retryTimes"),
             GetLong(data, "timeout"),
             GetBool(data, "ignoreErr"),
             GetString(data, "args"));
@@ -273,15 +261,13 @@ public sealed class CronjobService : ICronjobService
         string? status,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
         var normalizedPage = Math.Max(1, page);
         var normalizedPageSize = Math.Clamp(pageSize, 1, 200);
         var endTime = end ?? _timeProvider.GetUtcNow();
         var startTime = start ?? endTime.AddDays(-_options.RecordDefaultDays);
-        if (startTime > endTime)
-        {
+        if (startTime > endTime) {
             (startTime, endTime) = (endTime, startTime);
         }
 
@@ -302,8 +288,7 @@ public sealed class CronjobService : ICronjobService
             .ConfigureAwait(false);
 
         var fetchedAt = _timeProvider.GetUtcNow();
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return new CronjobRecordsResult(
                 nodeId,
                 node.Name,
@@ -331,7 +316,7 @@ public sealed class CronjobService : ICronjobService
                 item.TargetPath))
             .ToArray();
 
-        var totalPages = total == 0 ? 0 : (int)Math.Ceiling(total / (double)normalizedPageSize);
+        var totalPages = total == 0 ? 0 : (int) Math.Ceiling(total / (double) normalizedPageSize);
         return new CronjobRecordsResult(
             nodeId,
             node.Name,
@@ -345,8 +330,7 @@ public sealed class CronjobService : ICronjobService
             null);
     }
 
-    public async Task<CronjobRecordLog> GetRecordLogAsync(Guid nodeId, long recordId, CancellationToken cancellationToken)
-    {
+    public async Task<CronjobRecordLog> GetRecordLogAsync(Guid nodeId, long recordId, CancellationToken cancellationToken) {
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
         using var timeoutCts = CreateNodeTimeout(cancellationToken);
         using var client = _clientFactory.Create(BuildDescriptor(node));
@@ -356,15 +340,13 @@ public sealed class CronjobService : ICronjobService
             .ConfigureAwait(false);
 
         var fetchedAt = _timeProvider.GetUtcNow();
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return new CronjobRecordLog(nodeId, recordId, string.Empty, false, fetchedAt, result.Error);
         }
 
         var content = result.Data ?? string.Empty;
         var truncated = false;
-        if (Encoding.UTF8.GetByteCount(content) > _options.MaxRecordLogBytes)
-        {
+        if (Encoding.UTF8.GetByteCount(content) > _options.MaxRecordLogBytes) {
             var maxChars = Math.Max(1, _options.MaxRecordLogBytes);
             content = content.Length > maxChars ? content[..maxChars] : content;
             truncated = true;
@@ -373,23 +355,19 @@ public sealed class CronjobService : ICronjobService
         return new CronjobRecordLog(nodeId, recordId, content, truncated, fetchedAt, null);
     }
 
-    public async Task<IReadOnlyList<CronjobGroupView>> ListGroupsAsync(Guid? nodeId, CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<CronjobGroupView>> ListGroupsAsync(Guid? nodeId, CancellationToken cancellationToken) {
         var nodes = await ResolveNodesAsync(nodeId is { } single ? new NodeId(single) : null, cancellationToken)
             .ConfigureAwait(false);
 
         var merged = new Dictionary<(long Id, string? Name, bool IsDefault), HashSet<Guid>>();
-        foreach (var node in nodes)
-        {
+        foreach (var node in nodes) {
             cancellationToken.ThrowIfCancellationRequested();
             using var timeoutCts = CreateNodeTimeout(cancellationToken);
             using var client = _clientFactory.Create(BuildDescriptor(node));
             var groups = await LoadCronjobGroupsAsync(client, timeoutCts.Token).ConfigureAwait(false);
-            foreach (var group in groups)
-            {
+            foreach (var group in groups) {
                 var key = (group.Id, group.Name, group.IsDefault);
-                if (!merged.TryGetValue(key, out var nodeIds))
-                {
+                if (!merged.TryGetValue(key, out var nodeIds)) {
                     nodeIds = [];
                     merged[key] = nodeIds;
                 }
@@ -409,11 +387,9 @@ public sealed class CronjobService : ICronjobService
             .ToArray();
     }
 
-    public async Task<CronjobSpecPreview> PreviewSpecAsync(Guid? nodeId, string spec, CancellationToken cancellationToken)
-    {
+    public async Task<CronjobSpecPreview> PreviewSpecAsync(Guid? nodeId, string spec, CancellationToken cancellationToken) {
         var fetchedAt = _timeProvider.GetUtcNow();
-        if (!CronjobSpec.IsValid(spec))
-        {
+        if (!CronjobSpec.IsValid(spec)) {
             return new CronjobSpecPreview(
                 [],
                 fetchedAt,
@@ -423,8 +399,7 @@ public sealed class CronjobService : ICronjobService
         var nodes = await ResolveNodesAsync(nodeId is { } single ? new NodeId(single) : null, cancellationToken)
             .ConfigureAwait(false);
         var node = nodes.FirstOrDefault();
-        if (node is null)
-        {
+        if (node is null) {
             return new CronjobSpecPreview([], fetchedAt, new PanelError(PanelErrorKind.Unsupported, "没有可用节点。"));
         }
 
@@ -439,14 +414,12 @@ public sealed class CronjobService : ICronjobService
             : new CronjobSpecPreview(result.Data ?? [], fetchedAt, null);
     }
 
-    private async Task<List<GroupItemDto>> LoadCronjobGroupsAsync(IPanelClient client, CancellationToken cancellationToken)
-    {
+    private async Task<List<GroupItemDto>> LoadCronjobGroupsAsync(IPanelClient client, CancellationToken cancellationToken) {
         var result = await client
             .PostAsync<List<GroupItemDto>>(CronjobRoutes.GroupsSearch, new { }, cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             _logger.LogDebug("读取计划任务分组失败：{Kind}", result.Error.Kind);
             return [];
         }
@@ -456,8 +429,7 @@ public sealed class CronjobService : ICronjobService
             .ToList();
     }
 
-    private static CronjobRow MapRow(NodeRecord node, CronjobInfoDto item, IReadOnlyList<GroupItemDto> groups)
-    {
+    private static CronjobRow MapRow(NodeRecord node, CronjobInfoDto item, IReadOnlyList<GroupItemDto> groups) {
         var type = item.Type ?? string.Empty;
         var groupName = ResolveGroupName(item.GroupID, groups);
         return new CronjobRow(
@@ -483,8 +455,7 @@ public sealed class CronjobService : ICronjobService
             item.IgnoreErr);
     }
 
-    private static string BuildSourceText(CronjobInfoDto item, string type) => type switch
-    {
+    private static string BuildSourceText(CronjobInfoDto item, string type) => type switch {
         CronjobTypes.Website => item.Website ?? string.Empty,
         CronjobTypes.App => item.AppID ?? string.Empty,
         CronjobTypes.Database => string.IsNullOrWhiteSpace(item.DBType)
@@ -498,23 +469,19 @@ public sealed class CronjobService : ICronjobService
         _ => item.Args ?? string.Empty
     };
 
-    private static string ResolveGroupName(long groupId, IReadOnlyList<GroupItemDto> groups)
-    {
+    private static string ResolveGroupName(long groupId, IReadOnlyList<GroupItemDto> groups) {
         var group = groups.FirstOrDefault(item => item.Id == groupId)
             ?? (groupId == 0 ? groups.FirstOrDefault(item => item.IsDefault) : null);
-        if (group is null)
-        {
+        if (group is null) {
             return groupId == 0 ? "默认分组" : "未分组";
         }
 
         return group.IsDefault ? "默认分组" : string.IsNullOrWhiteSpace(group.Name) ? "未分组" : group.Name.Trim();
     }
 
-    private static CronjobRow[] SortRows(List<CronjobRow> rows, string orderBy, string order)
-    {
+    private static CronjobRow[] SortRows(List<CronjobRow> rows, string orderBy, string order) {
         var descending = string.Equals(order, "descending", StringComparison.OrdinalIgnoreCase);
-        Func<CronjobRow, string> selector = orderBy switch
-        {
+        Func<CronjobRow, string> selector = orderBy switch {
             "status" => row => row.Status ?? string.Empty,
             "createdAt" => row => row.LastRecordTime ?? string.Empty,
             _ => row => row.Name
@@ -527,10 +494,8 @@ public sealed class CronjobService : ICronjobService
         return ordered.ToArray();
     }
 
-    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(NodeId? nodeId, CancellationToken cancellationToken)
-    {
-        if (nodeId is { } single)
-        {
+    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(NodeId? nodeId, CancellationToken cancellationToken) {
+        if (nodeId is { } single) {
             return [await ResolveNodeAsync(single, cancellationToken).ConfigureAwait(false)];
         }
 
@@ -538,19 +503,16 @@ public sealed class CronjobService : ICronjobService
         return nodes.Where(node => node.IsEnabled).ToArray();
     }
 
-    private async Task<NodeRecord> ResolveNodeAsync(NodeId nodeId, CancellationToken cancellationToken)
-    {
+    private async Task<NodeRecord> ResolveNodeAsync(NodeId nodeId, CancellationToken cancellationToken) {
         var node = await _nodeStore.FindAsync(nodeId, cancellationToken).ConfigureAwait(false);
-        if (node is null || !node.IsEnabled)
-        {
+        if (node is null || !node.IsEnabled) {
             throw new CronjobNodeNotFoundException(nodeId.Value);
         }
 
         return node;
     }
 
-    private CancellationTokenSource CreateNodeTimeout(CancellationToken cancellationToken)
-    {
+    private CancellationTokenSource CreateNodeTimeout(CancellationToken cancellationToken) {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(_options.NodeTimeout);
         return cts;
@@ -559,52 +521,41 @@ public sealed class CronjobService : ICronjobService
     private async Task<IReadOnlyList<NodeCallResult<T>>> CallEachNodeAsync<T>(
         IReadOnlyList<NodeRecord> nodes,
         Func<NodeRecord, IPanelClient, CancellationToken, Task<T>> callback,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var results = new NodeCallResult<T>[nodes.Count];
-        if (nodes.Count == 0)
-        {
+        if (nodes.Count == 0) {
             return results;
         }
 
         using var semaphore = new SemaphoreSlim(_options.MaxConcurrency, _options.MaxConcurrency);
         var tasks = new Task[nodes.Count];
 
-        async Task RunAsync(int index)
-        {
+        async Task RunAsync(int index) {
             var node = nodes[index];
             var stopwatch = Stopwatch.StartNew();
-            try
-            {
+            try {
                 await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 results[index] = new NodeCallResult<T>(node, default, Canceled(node), stopwatch.Elapsed);
                 return;
             }
 
-            try
-            {
+            try {
                 using var timeoutCts = CreateNodeTimeout(cancellationToken);
                 using var client = _clientFactory.Create(BuildDescriptor(node));
                 var value = await callback(node, client, timeoutCts.Token).ConfigureAwait(false);
                 results[index] = new NodeCallResult<T>(node, value, null, stopwatch.Elapsed);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 results[index] = new NodeCallResult<T>(node, default, Canceled(node), stopwatch.Elapsed);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 results[index] = new NodeCallResult<T>(
                     node,
                     default,
                     Error(node, PanelErrorKind.Timeout, $"超过 {_options.NodeTimeoutSeconds} 秒未响应"),
                     stopwatch.Elapsed);
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
+            } catch (PanelFleet.Application.Overview.PanelCallException exception) {
+                results[index] = new NodeCallResult<T>(node, default, exception.Error, stopwatch.Elapsed);
+            } catch (Exception exception) when (exception is not OutOfMemoryException) {
                 _logger.LogWarning(
                     exception,
                     "计划任务只读请求异常 节点 {NodeId} 类型 {Type}",
@@ -615,15 +566,12 @@ public sealed class CronjobService : ICronjobService
                     default,
                     Error(node, PanelErrorKind.Protocol, ResourceFieldMapper.Truncate(exception.Message, 200) ?? "未知错误"),
                     stopwatch.Elapsed);
-            }
-            finally
-            {
+            } finally {
                 semaphore.Release();
             }
         }
 
-        for (var index = 0; index < nodes.Count; index++)
-        {
+        for (var index = 0; index < nodes.Count; index++) {
             var captured = index;
             tasks[captured] = RunAsync(captured);
         }
@@ -640,19 +588,13 @@ public sealed class CronjobService : ICronjobService
     private static PanelError Error(NodeRecord node, PanelErrorKind kind, string detail) =>
         new(kind, $"[{node.Name}] {detail}");
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 
     private static string FormatTime(DateTimeOffset time) =>
         time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
-    private static int ToInt(long value) => value > int.MaxValue ? int.MaxValue : (int)Math.Max(0, value);
+    private static int ToInt(long value) => value > int.MaxValue ? int.MaxValue : (int) Math.Max(0, value);
 
     private static string? GetString(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String

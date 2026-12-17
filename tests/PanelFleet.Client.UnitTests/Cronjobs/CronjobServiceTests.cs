@@ -1,12 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Application.Cronjobs;
-using PanelFleet.Client;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Cronjobs;
 
-public sealed class CronjobServiceTests
-{
+public sealed class CronjobServiceTests {
     private const string GroupsJson = """
         [
           {"id":7,"name":"备份","type":"cronjob","isDefault":false},
@@ -54,8 +52,7 @@ public sealed class CronjobServiceTests
             .Map(CronjobRoutes.Search, JobsJson);
 
     [Fact]
-    public async Task List_MapsRowsAndGroupNames()
-    {
+    public async Task List_MapsRowsAndGroupNames() {
         var node = CronjobTestData.Node("node-a");
         var factory = CreateFactory();
         var service = Create(factory, new CronjobNodeStore(node));
@@ -83,8 +80,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task List_StatusFilter_AppliesAfterMerge()
-    {
+    public async Task List_StatusFilter_AppliesAfterMerge() {
         var node = CronjobTestData.Node("node-a");
         var service = Create(CreateFactory(), new CronjobNodeStore(node));
 
@@ -98,8 +94,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task List_NodeFailure_IsIsolated()
-    {
+    public async Task List_NodeFailure_IsIsolated() {
         var first = CronjobTestData.Node("node-a");
         var second = CronjobTestData.Node("node-b");
         var factory = CreateFactory()
@@ -118,8 +113,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task List_NodeMissing_Throws()
-    {
+    public async Task List_NodeMissing_Throws() {
         var service = Create(CreateFactory(), new CronjobNodeStore());
 
         await Assert.ThrowsAsync<CronjobNodeNotFoundException>(
@@ -129,8 +123,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task GetDetail_ExcludesSecretAndMapsEditableModel()
-    {
+    public async Task GetDetail_ExcludesSecretAndMapsEditableModel() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(
             CronjobRoutes.Info,
@@ -152,8 +145,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task GetDetail_RecordNotFound_Throws()
-    {
+    public async Task GetDetail_RecordNotFound_Throws() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().FailNext(
             CronjobRoutes.Info,
@@ -165,8 +157,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task GetRecords_MapsFieldsAndSendsTimeRange()
-    {
+    public async Task GetRecords_MapsFieldsAndSendsTimeRange() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(
             CronjobRoutes.RecordsSearch,
@@ -194,8 +185,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task GetRecordLog_ReturnsText()
-    {
+    public async Task GetRecordLog_ReturnsText() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(
             CronjobRoutes.RecordLog,
@@ -211,8 +201,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task ListGroups_FiltersCronjobTypeAndMergesNodes()
-    {
+    public async Task ListGroups_FiltersCronjobTypeAndMergesNodes() {
         var first = CronjobTestData.Node("node-a");
         var second = CronjobTestData.Node("node-b");
         var factory = new CronjobPanelClientFactory().Map(CronjobRoutes.GroupsSearch, GroupsJson);
@@ -229,8 +218,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task PreviewSpec_UsesNodeNextEndpoint()
-    {
+    public async Task PreviewSpec_UsesNodeNextEndpoint() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(
             CronjobRoutes.Next,
@@ -245,8 +233,7 @@ public sealed class CronjobServiceTests
     }
 
     [Fact]
-    public async Task PreviewSpec_InvalidSpec_DoesNotCallPanel()
-    {
+    public async Task PreviewSpec_InvalidSpec_DoesNotCallPanel() {
         var factory = new CronjobPanelClientFactory();
         var service = Create(factory, new CronjobNodeStore(CronjobTestData.Node("node-a")));
 

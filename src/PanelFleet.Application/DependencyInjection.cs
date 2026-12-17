@@ -14,10 +14,8 @@ using PanelFleet.Application.Websites;
 
 namespace PanelFleet.Application;
 
-public static class DependencyInjection
-{
-    public static IServiceCollection AddPanelFleetApplication(this IServiceCollection services)
-    {
+public static class DependencyInjection {
+    public static IServiceCollection AddPanelFleetApplication(this IServiceCollection services) {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton(TimeProvider.System);

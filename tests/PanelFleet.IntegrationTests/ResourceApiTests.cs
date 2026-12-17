@@ -1,18 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
-using PanelFleet.Application.Abstractions;
 
 namespace PanelFleet.IntegrationTests;
 
-public sealed class ResourceApiTests
-{
+public sealed class ResourceApiTests {
     private static readonly string[] Kinds = ["websites", "apps", "containers", "databases", "cronjobs"];
 
     [Fact]
-    public async Task Resources_WithoutAuthentication_Returns401()
-    {
+    public async Task Resources_WithoutAuthentication_Returns401() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -22,15 +18,13 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task Resources_AllKinds_ReturnExpectedRows()
-    {
+    public async Task Resources_AllKinds_ReturnExpectedRows() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
         await CreateNodeAsync(client, token, cookie, "node-a");
 
-        var expected = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
-        {
+        var expected = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) {
             ["websites"] = 2,
             ["apps"] = 2,
             ["containers"] = 2,
@@ -38,8 +32,7 @@ public sealed class ResourceApiTests
             ["cronjobs"] = 1
         };
 
-        foreach (var kind in Kinds)
-        {
+        foreach (var kind in Kinds) {
             using var document = await GetResourcesAsync(client, kind);
             var rows = document.RootElement.GetProperty("rows");
             Assert.Equal(expected[kind], rows.GetArrayLength());
@@ -49,8 +42,7 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task Resources_PartialFailure_KeepsOtherNodes()
-    {
+    public async Task Resources_PartialFailure_KeepsOtherNodes() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -71,8 +63,7 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task Resources_Databases_UseInstancesAndRows()
-    {
+    public async Task Resources_Databases_UseInstancesAndRows() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -82,8 +73,7 @@ public sealed class ResourceApiTests
         var rows = document.RootElement.GetProperty("rows").EnumerateArray().ToArray();
 
         Assert.Equal(2, rows.Length);
-        Assert.All(rows, row =>
-        {
+        Assert.All(rows, row => {
             Assert.Equal("MySQL", row.GetProperty("attributes").GetProperty("engine").GetString());
             Assert.Equal("MySQL", row.GetProperty("attributes").GetProperty("instance").GetString());
         });
@@ -92,16 +82,14 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task Resources_FilterAndPage_Work()
-    {
+    public async Task Resources_FilterAndPage_Work() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
         await CreateNodeAsync(client, token, cookie, "node-a");
         await CreateNodeAsync(client, token, cookie, "node-b");
 
-        using (var filtered = await GetResourcesAsync(client, "apps", "?filter=uptime&pageSize=10"))
-        {
+        using (var filtered = await GetResourcesAsync(client, "apps", "?filter=uptime&pageSize=10")) {
             Assert.Equal(2, filtered.RootElement.GetProperty("rows").GetArrayLength());
             Assert.All(
                 filtered.RootElement.GetProperty("rows").EnumerateArray(),
@@ -114,8 +102,7 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task Resources_Detail_ReturnsFields_And404ForUnknownNode()
-    {
+    public async Task Resources_Detail_ReturnsFields_And404ForUnknownNode() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -138,8 +125,7 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task Resources_RefreshEndpoint_RequiresCsrf()
-    {
+    public async Task Resources_RefreshEndpoint_RequiresCsrf() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -153,8 +139,7 @@ public sealed class ResourceApiTests
     }
 
     [Fact]
-    public async Task LegacyResourcesPage_RedirectsToAppStoreInstalledTab()
-    {
+    public async Task LegacyResourcesPage_RedirectsToAppStoreInstalledTab() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -165,8 +150,7 @@ public sealed class ResourceApiTests
         Assert.Equal("/appstore?tab=installed", response.Headers.Location?.OriginalString);
     }
 
-    private static async Task<JsonDocument> GetResourcesAsync(HttpClient client, string kind, string query = "")
-    {
+    private static async Task<JsonDocument> GetResourcesAsync(HttpClient client, string kind, string query = "") {
         var response = await client.GetAsync($"/api/resources/{kind}{query}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -176,13 +160,11 @@ public sealed class ResourceApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -205,11 +187,9 @@ public sealed class ResourceApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -218,8 +198,7 @@ public sealed class ResourceApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 

@@ -6,8 +6,7 @@ using PanelFleet.Application.Terminal;
 namespace PanelFleet.Application.Configuration;
 
 /// <summary>可热更新的 PanelFleet 设置取值（一项一字段，整份不可为空）。</summary>
-public sealed record PanelFleetSettingsValues
-{
+public sealed record PanelFleetSettingsValues {
     /// <summary>总览自动刷新间隔（秒）；0 表示关闭自动刷新。</summary>
     public int OverviewRefreshIntervalSeconds { get; init; } = 30;
 
@@ -40,8 +39,7 @@ public sealed record PanelFleetSettingsValues
 }
 
 /// <summary>PanelFleet 设置的局部更新请求（未提供的项保持不变）。</summary>
-public sealed class PanelFleetSettingsUpdate
-{
+public sealed class PanelFleetSettingsUpdate {
     public int? OverviewRefreshIntervalSeconds { get; set; }
 
     public int? OverviewCacheTtlSeconds { get; set; }
@@ -63,56 +61,45 @@ public sealed class PanelFleetSettingsUpdate
     public int? LogEntryLimit { get; set; }
 
     /// <summary>本次请求实际提供的设置项 key（camelCase）。</summary>
-    public IReadOnlyList<string> ProvidedKeys()
-    {
+    public IReadOnlyList<string> ProvidedKeys() {
         var keys = new List<string>();
-        if (OverviewRefreshIntervalSeconds is not null)
-        {
+        if (OverviewRefreshIntervalSeconds is not null) {
             keys.Add(PanelFleetSettingsCatalog.OverviewRefreshIntervalKey);
         }
 
-        if (OverviewCacheTtlSeconds is not null)
-        {
+        if (OverviewCacheTtlSeconds is not null) {
             keys.Add(PanelFleetSettingsCatalog.OverviewCacheTtlKey);
         }
 
-        if (ResourcesRefreshIntervalSeconds is not null)
-        {
+        if (ResourcesRefreshIntervalSeconds is not null) {
             keys.Add(PanelFleetSettingsCatalog.ResourcesRefreshIntervalKey);
         }
 
-        if (ResourcesCacheTtlSeconds is not null)
-        {
+        if (ResourcesCacheTtlSeconds is not null) {
             keys.Add(PanelFleetSettingsCatalog.ResourcesCacheTtlKey);
         }
 
-        if (ResourcesPageSize is not null)
-        {
+        if (ResourcesPageSize is not null) {
             keys.Add(PanelFleetSettingsCatalog.ResourcesPageSizeKey);
         }
 
-        if (ResourcesPerNodeLimit is not null)
-        {
+        if (ResourcesPerNodeLimit is not null) {
             keys.Add(PanelFleetSettingsCatalog.ResourcesPerNodeLimitKey);
         }
 
-        if (TerminalIdleTimeoutSeconds is not null)
-        {
+        if (TerminalIdleTimeoutSeconds is not null) {
             keys.Add(PanelFleetSettingsCatalog.TerminalIdleTimeoutKey);
         }
 
-        if (TerminalEnabled is not null)
-        {
+        if (TerminalEnabled is not null) {
             keys.Add(PanelFleetSettingsCatalog.TerminalEnabledKey);
         }
 
-        if (AuditRetentionDays is not null)
-        {
+        if (AuditRetentionDays is not null) {
             keys.Add(PanelFleetSettingsCatalog.AuditRetentionDaysKey);
         }
 
-        if (LogEntryLimit is not null)
-        {
+        if (LogEntryLimit is not null) {
             keys.Add(PanelFleetSettingsCatalog.LogEntryLimitKey);
         }
 
@@ -121,8 +108,7 @@ public sealed class PanelFleetSettingsUpdate
 }
 
 /// <summary>设置项的取值类型。</summary>
-public enum SettingsFieldKind
-{
+public enum SettingsFieldKind {
     /// <summary>整数。</summary>
     Integer,
 
@@ -142,11 +128,9 @@ public sealed record PanelFleetSettingField(
     bool AllowZero = false);
 
 /// <summary>设置校验失败（键 → 中文错误信息）。</summary>
-public sealed class PanelFleetSettingsValidationException : Exception
-{
+public sealed class PanelFleetSettingsValidationException : Exception {
     public PanelFleetSettingsValidationException(IReadOnlyDictionary<string, string[]> errors)
-        : base("设置校验失败。")
-    {
+        : base("设置校验失败。") {
         Errors = errors;
     }
 
@@ -155,8 +139,7 @@ public sealed class PanelFleetSettingsValidationException : Exception
 }
 
 /// <summary>PanelFleet 设置目录：字段清单、默认值捕获、取值读写、校验与合并。</summary>
-public static class PanelFleetSettingsCatalog
-{
+public static class PanelFleetSettingsCatalog {
     public const string OverviewRefreshIntervalKey = "overviewRefreshIntervalSeconds";
     public const string OverviewCacheTtlKey = "overviewCacheTtlSeconds";
     public const string ResourcesRefreshIntervalKey = "resourcesRefreshIntervalSeconds";
@@ -194,8 +177,7 @@ public static class PanelFleetSettingsCatalog
         OverviewOptions overview,
         ResourceOptions resources,
         TerminalOptions? terminal) =>
-        new()
-        {
+        new() {
             OverviewRefreshIntervalSeconds = overview.RefreshIntervalSeconds,
             OverviewCacheTtlSeconds = overview.CacheTtlSeconds,
             ResourcesRefreshIntervalSeconds = resources.RefreshIntervalSeconds,
@@ -209,8 +191,7 @@ public static class PanelFleetSettingsCatalog
         };
 
     /// <summary>读取整数项（key 未知时抛 <see cref="ArgumentOutOfRangeException"/>）。</summary>
-    public static int ReadInteger(PanelFleetSettingsValues values, string key) => key switch
-    {
+    public static int ReadInteger(PanelFleetSettingsValues values, string key) => key switch {
         OverviewRefreshIntervalKey => values.OverviewRefreshIntervalSeconds,
         OverviewCacheTtlKey => values.OverviewCacheTtlSeconds,
         ResourcesRefreshIntervalKey => values.ResourcesRefreshIntervalSeconds,
@@ -224,15 +205,13 @@ public static class PanelFleetSettingsCatalog
     };
 
     /// <summary>读取布尔项（key 未知时抛 <see cref="ArgumentOutOfRangeException"/>）。</summary>
-    public static bool ReadBoolean(PanelFleetSettingsValues values, string key) => key switch
-    {
+    public static bool ReadBoolean(PanelFleetSettingsValues values, string key) => key switch {
         TerminalEnabledKey => values.TerminalEnabled,
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "不是布尔类型的设置项。")
     };
 
     /// <summary>写入整数项，返回新值。</summary>
-    public static PanelFleetSettingsValues WriteInteger(PanelFleetSettingsValues values, string key, int value) => key switch
-    {
+    public static PanelFleetSettingsValues WriteInteger(PanelFleetSettingsValues values, string key, int value) => key switch {
         OverviewRefreshIntervalKey => values with { OverviewRefreshIntervalSeconds = value },
         OverviewCacheTtlKey => values with { OverviewCacheTtlSeconds = value },
         ResourcesRefreshIntervalKey => values with { ResourcesRefreshIntervalSeconds = value },
@@ -246,24 +225,20 @@ public static class PanelFleetSettingsCatalog
     };
 
     /// <summary>写入布尔项，返回新值。</summary>
-    public static PanelFleetSettingsValues WriteBoolean(PanelFleetSettingsValues values, string key, bool value) => key switch
-    {
+    public static PanelFleetSettingsValues WriteBoolean(PanelFleetSettingsValues values, string key, bool value) => key switch {
         TerminalEnabledKey => values with { TerminalEnabled = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "不是布尔类型的设置项。")
     };
 
     /// <summary>校验单个整数项；合法返回 <c>null</c>，否则返回中文错误信息。</summary>
-    public static string? ValidateInteger(PanelFleetSettingField field, int value)
-    {
-        if (value == 0 && field.AllowZero)
-        {
+    public static string? ValidateInteger(PanelFleetSettingField field, int value) {
+        if (value == 0 && field.AllowZero) {
             return null;
         }
 
         var min = field.Min ?? int.MinValue;
         var max = field.Max ?? int.MaxValue;
-        if (value < min || value > max)
-        {
+        if (value < min || value > max) {
             var range = field.AllowZero
                 ? $"0（关闭）或 {min}..{max}"
                 : $"{min}..{max}";
@@ -274,19 +249,15 @@ public static class PanelFleetSettingsCatalog
     }
 
     /// <summary>校验整份取值，返回所有错误项。</summary>
-    public static IReadOnlyDictionary<string, string[]> ValidateAll(PanelFleetSettingsValues values)
-    {
+    public static IReadOnlyDictionary<string, string[]> ValidateAll(PanelFleetSettingsValues values) {
         var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var field in FieldList)
-        {
-            if (field.Kind != SettingsFieldKind.Integer)
-            {
+        foreach (var field in FieldList) {
+            if (field.Kind != SettingsFieldKind.Integer) {
                 continue;
             }
 
             var error = ValidateInteger(field, ReadInteger(values, field.Key));
-            if (error is not null)
-            {
+            if (error is not null) {
                 errors[field.Key] = [error];
             }
         }
@@ -295,74 +266,60 @@ public static class PanelFleetSettingsCatalog
     }
 
     /// <summary>把局部更新合并到当前取值；空提交或校验失败时抛 <see cref="PanelFleetSettingsValidationException"/>。</summary>
-    public static PanelFleetSettingsValues Apply(PanelFleetSettingsValues current, PanelFleetSettingsUpdate update)
-    {
+    public static PanelFleetSettingsValues Apply(PanelFleetSettingsValues current, PanelFleetSettingsUpdate update) {
         ArgumentNullException.ThrowIfNull(current);
         ArgumentNullException.ThrowIfNull(update);
 
         var provided = update.ProvidedKeys();
-        if (provided.Count == 0)
-        {
-            throw new PanelFleetSettingsValidationException(new Dictionary<string, string[]>
-            {
+        if (provided.Count == 0) {
+            throw new PanelFleetSettingsValidationException(new Dictionary<string, string[]> {
                 ["update"] = ["没有需要更新的设置项。"]
             });
         }
 
         var values = current;
-        if (update.OverviewRefreshIntervalSeconds is { } overviewRefreshIntervalSeconds)
-        {
+        if (update.OverviewRefreshIntervalSeconds is { } overviewRefreshIntervalSeconds) {
             values = values with { OverviewRefreshIntervalSeconds = overviewRefreshIntervalSeconds };
         }
 
-        if (update.OverviewCacheTtlSeconds is { } overviewCacheTtlSeconds)
-        {
+        if (update.OverviewCacheTtlSeconds is { } overviewCacheTtlSeconds) {
             values = values with { OverviewCacheTtlSeconds = overviewCacheTtlSeconds };
         }
 
-        if (update.ResourcesRefreshIntervalSeconds is { } resourcesRefreshIntervalSeconds)
-        {
+        if (update.ResourcesRefreshIntervalSeconds is { } resourcesRefreshIntervalSeconds) {
             values = values with { ResourcesRefreshIntervalSeconds = resourcesRefreshIntervalSeconds };
         }
 
-        if (update.ResourcesCacheTtlSeconds is { } resourcesCacheTtlSeconds)
-        {
+        if (update.ResourcesCacheTtlSeconds is { } resourcesCacheTtlSeconds) {
             values = values with { ResourcesCacheTtlSeconds = resourcesCacheTtlSeconds };
         }
 
-        if (update.ResourcesPageSize is { } resourcesPageSize)
-        {
+        if (update.ResourcesPageSize is { } resourcesPageSize) {
             values = values with { ResourcesPageSize = resourcesPageSize };
         }
 
-        if (update.ResourcesPerNodeLimit is { } resourcesPerNodeLimit)
-        {
+        if (update.ResourcesPerNodeLimit is { } resourcesPerNodeLimit) {
             values = values with { ResourcesPerNodeLimit = resourcesPerNodeLimit };
         }
 
-        if (update.TerminalIdleTimeoutSeconds is { } terminalIdleTimeoutSeconds)
-        {
+        if (update.TerminalIdleTimeoutSeconds is { } terminalIdleTimeoutSeconds) {
             values = values with { TerminalIdleTimeoutSeconds = terminalIdleTimeoutSeconds };
         }
 
-        if (update.TerminalEnabled is { } terminalEnabled)
-        {
+        if (update.TerminalEnabled is { } terminalEnabled) {
             values = values with { TerminalEnabled = terminalEnabled };
         }
 
-        if (update.AuditRetentionDays is { } auditRetentionDays)
-        {
+        if (update.AuditRetentionDays is { } auditRetentionDays) {
             values = values with { AuditRetentionDays = auditRetentionDays };
         }
 
-        if (update.LogEntryLimit is { } logEntryLimit)
-        {
+        if (update.LogEntryLimit is { } logEntryLimit) {
             values = values with { LogEntryLimit = logEntryLimit };
         }
 
         var errors = ValidateAll(values);
-        if (errors.Count > 0)
-        {
+        if (errors.Count > 0) {
             throw new PanelFleetSettingsValidationException(errors);
         }
 
@@ -370,11 +327,9 @@ public static class PanelFleetSettingsCatalog
     }
 
     /// <summary>把设置项格式化为用于审计与比较的稳定字符串。</summary>
-    public static string FormatValue(PanelFleetSettingsValues values, string key)
-    {
+    public static string FormatValue(PanelFleetSettingsValues values, string key) {
         var field = Find(key);
-        if (field is null)
-        {
+        if (field is null) {
             return string.Empty;
         }
 

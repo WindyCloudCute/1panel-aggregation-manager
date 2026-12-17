@@ -8,8 +8,7 @@ namespace PanelFleet.Client.Dto.Websites;
 // 网站详情的 webSiteSSL 对象同理不映射，避免私钥进入应用层、日志或响应。
 
 /// <summary>网站分页列表项（POST api/v2/websites/search → response.WebsiteRes）。</summary>
-public sealed class WebsiteListItemDto
-{
+public sealed class WebsiteListItemDto {
     public long Id { get; set; }
 
     public string? CreatedAt { get; set; }
@@ -55,8 +54,7 @@ public sealed class WebsiteListItemDto
 }
 
 /// <summary>网站详情（GET api/v2/websites/{id} → response.WebsiteDTO）。</summary>
-public sealed class WebsiteDetailDto
-{
+public sealed class WebsiteDetailDto {
     public long Id { get; set; }
 
     public string? CreatedAt { get; set; }
@@ -120,8 +118,7 @@ public sealed class WebsiteDetailDto
 }
 
 /// <summary>1Panel 自定义分组（POST api/v2/groups/search，type=website）。</summary>
-public sealed class WebsiteGroupDto
-{
+public sealed class WebsiteGroupDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -135,8 +132,7 @@ public sealed class WebsiteGroupDto
 }
 
 /// <summary>网站域名（GET api/v2/websites/domains/{websiteId}）。</summary>
-public sealed class WebsiteDomainDto
-{
+public sealed class WebsiteDomainDto {
     public long Id { get; set; }
 
     public long WebsiteId { get; set; }
@@ -152,8 +148,7 @@ public sealed class WebsiteDomainDto
 }
 
 /// <summary>反向代理配置（POST api/v2/websites/proxies → request.WebsiteProxyConfig）。</summary>
-public sealed class WebsiteProxyDto
-{
+public sealed class WebsiteProxyDto {
     public long Id { get; set; }
 
     public string? Operate { get; set; }
@@ -205,8 +200,7 @@ public sealed class WebsiteProxyDto
 }
 
 /// <summary>SSL 证书安全元数据（POST api/v2/websites/ssl/list/search）。私钥/PEM 有意不映射。</summary>
-public sealed class WebsiteSslDto
-{
+public sealed class WebsiteSslDto {
     public long Id { get; set; }
 
     public string? CreatedAt { get; set; }
@@ -252,8 +246,7 @@ public sealed class WebsiteSslDto
 }
 
 /// <summary>HTTPS 配置（GET/POST api/v2/websites/{id}/https）。</summary>
-public sealed class WebsiteHttpsDto
-{
+public sealed class WebsiteHttpsDto {
     public bool Enable { get; set; }
 
     public string? HttpConfig { get; set; }
@@ -279,8 +272,7 @@ public sealed class WebsiteHttpsDto
 }
 
 /// <summary>运行环境列表项（POST api/v2/runtimes/search，type=php）。</summary>
-public sealed class WebsiteRuntimeDto
-{
+public sealed class WebsiteRuntimeDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -304,8 +296,7 @@ public sealed class WebsiteRuntimeDto
 }
 
 /// <summary>建站选项（POST api/v2/websites/options）。</summary>
-public sealed class WebsiteOptionDto
-{
+public sealed class WebsiteOptionDto {
     public long Id { get; set; }
 
     public string? PrimaryDomain { get; set; }
@@ -317,8 +308,7 @@ public sealed class WebsiteOptionDto
 }
 
 /// <summary>建站预检查项（POST api/v2/websites/check；非空表示存在阻断项）。</summary>
-public sealed class WebsitePrecheckItemDto
-{
+public sealed class WebsitePrecheckItemDto {
     public string? Name { get; set; }
 
     public string? Status { get; set; }
@@ -332,8 +322,7 @@ public sealed class WebsitePrecheckItemDto
 }
 
 /// <summary>ACME 账户安全元数据（POST api/v2/websites/acme/search）。</summary>
-public sealed class WebsiteAcmeAccountDto
-{
+public sealed class WebsiteAcmeAccountDto {
     public long Id { get; set; }
 
     public string? Email { get; set; }

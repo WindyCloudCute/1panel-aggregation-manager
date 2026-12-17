@@ -18,6 +18,9 @@ secrets/
 *.db-shm
 *.db-wal
 appsettings.Local.json
+.env
+.env.*
+*.key
 
 # Tooling / caches
 tools/
@@ -30,3 +33,6 @@ tmp/
 # OS
 Thumbs.db
 .DS_Store
+
+# 本地发布日志
+publish.log

@@ -117,6 +117,7 @@ else
 
 <OperationConfirmDialog Preview="_preview"
                        Busy="_busy"
+                       Progress="_operationProgress"
                        OnConfirm="OnConfirmAsync"
                        OnCancel="CancelPreview" />
 
@@ -132,6 +133,7 @@ else
 
     private OperationPreview? _preview;
     private OperationExecution? _execution;
+    private OperationProgress? _operationProgress;
     private ActorInfo? _actor;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -225,6 +227,7 @@ else
         _busy = true;
         _error = null;
         _executionError = null;
+        _operationProgress = null;
         try
         {
             var actor = await GetActorAsync();
@@ -260,14 +263,17 @@ else
 
         _busy = true;
         _executionError = null;
+        _operationProgress = null;
         try
         {
             var actor = await GetActorAsync();
+            var progress = new Progress<OperationProgress>(OnOperationProgress);
             _execution = await WriteOperations.ExecuteAsync(
                 _preview.TokenId,
                 typedText,
                 actor,
-                CancellationToken.None);
+                CancellationToken.None,
+                progress);
             _preview = null;
             await CheckAsync();
         }
@@ -288,7 +294,14 @@ else
         finally
         {
             _busy = false;
+            _operationProgress = null;
         }
+    }
+
+    private void OnOperationProgress(OperationProgress progress)
+    {
+        _operationProgress = progress;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void CancelPreview()
@@ -296,6 +309,7 @@ else
         if (!_busy)
         {
             _preview = null;
+            _operationProgress = null;
         }
     }
 

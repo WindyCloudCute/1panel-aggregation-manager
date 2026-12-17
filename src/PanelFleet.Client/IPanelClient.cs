@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client;
 
 /// <summary>单个 1Panel 节点的类型化客户端。</summary>
-public interface IPanelClient : IDisposable
-{
+public interface IPanelClient : IDisposable {
     NodeDescriptor Node { get; }
 
     /// <summary>鉴权方式与时钟偏差（探测成功后有效）。</summary>

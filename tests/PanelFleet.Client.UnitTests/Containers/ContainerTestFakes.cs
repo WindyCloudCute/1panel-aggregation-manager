@@ -1,16 +1,13 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using PanelFleet.Application.Abstractions;
-using PanelFleet.Application.Containers;
 using PanelFleet.Application.Models;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Containers;
 
-internal static class ContainerTestData
-{
+internal static class ContainerTestData {
     public static NodeRecord Node(string name, bool enabled = true) => new(
         new NodeId(Guid.NewGuid()),
         name,
@@ -36,8 +33,7 @@ internal static class ContainerTestData
         DateTimeOffset.UtcNow);
 }
 
-internal sealed class FakeNodeStore : INodeStore
-{
+internal sealed class FakeNodeStore : INodeStore {
     private readonly List<NodeRecord> _nodes;
 
     public FakeNodeStore(IEnumerable<NodeRecord> nodes) => _nodes = nodes.ToList();
@@ -57,32 +53,27 @@ internal sealed class FakeNodeStore : INodeStore
     public Task<bool> BaseUrlExistsAsync(Uri baseUrl, NodeId? exceptId, CancellationToken cancellationToken) =>
         Task.FromResult(_nodes.Any(node => node.BaseUrl == baseUrl && node.Id != exceptId));
 
-    public Task AddAsync(NodeRecord node, CancellationToken cancellationToken)
-    {
+    public Task AddAsync(NodeRecord node, CancellationToken cancellationToken) {
         _nodes.Add(node);
         return Task.CompletedTask;
     }
 
-    public Task UpdateAsync(NodeRecord node, CancellationToken cancellationToken)
-    {
+    public Task UpdateAsync(NodeRecord node, CancellationToken cancellationToken) {
         var index = _nodes.FindIndex(item => item.Id == node.Id);
-        if (index >= 0)
-        {
+        if (index >= 0) {
             _nodes[index] = node;
         }
 
         return Task.CompletedTask;
     }
 
-    public Task DeleteAsync(NodeId id, CancellationToken cancellationToken)
-    {
+    public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) {
         _nodes.RemoveAll(node => node.Id == id);
         return Task.CompletedTask;
     }
 }
 
-internal sealed class FakeSecretProtector : INodeSecretProtector
-{
+internal sealed class FakeSecretProtector : INodeSecretProtector {
     public ProtectedSecret Protect(string apiKey) => new("protected:" + apiKey, "hint");
 
     public string Unprotect(string cipherText) => cipherText.Replace("protected:", string.Empty, StringComparison.Ordinal);
@@ -91,10 +82,8 @@ internal sealed class FakeSecretProtector : INodeSecretProtector
 internal sealed record FakeCall(string NodeName, string Path, string? Method, string? Body);
 
 /// <summary>按路径子串返回 JSON 的假 1Panel 工厂；可按节点注入失败。</summary>
-internal sealed class FakePanelClientFactory : IPanelClientFactory
-{
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
+internal sealed class FakePanelClientFactory : IPanelClientFactory {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
         PropertyNameCaseInsensitive = true
     };
 
@@ -103,33 +92,27 @@ internal sealed class FakePanelClientFactory : IPanelClientFactory
 
     public ConcurrentQueue<FakeCall> Calls { get; } = new();
 
-    public FakePanelClientFactory Map(string pathContains, string json)
-    {
+    public FakePanelClientFactory Map(string pathContains, string json) {
         _payloads[pathContains] = json;
         return this;
     }
 
-    public FakePanelClientFactory Fail(string nodeName, PanelError error)
-    {
+    public FakePanelClientFactory Fail(string nodeName, PanelError error) {
         _failures[nodeName] = error;
         return this;
     }
 
     public IPanelClient Create(NodeDescriptor node) => new FakePanelClient(this, node);
 
-    internal PanelCallResult<T> Handle<T>(string nodeName, string relativePath, string method, string? body, TimeSpan elapsed)
-    {
+    internal PanelCallResult<T> Handle<T>(string nodeName, string relativePath, string method, string? body, TimeSpan elapsed) {
         Calls.Enqueue(new FakeCall(nodeName, relativePath, method, body));
 
-        if (_failures.TryGetValue(nodeName, out var error))
-        {
+        if (_failures.TryGetValue(nodeName, out var error)) {
             return new PanelCallResult<T>(default, error, elapsed);
         }
 
-        foreach (var pair in _payloads)
-        {
-            if (relativePath.Contains(pair.Key, StringComparison.OrdinalIgnoreCase))
-            {
+        foreach (var pair in _payloads) {
+            if (relativePath.Contains(pair.Key, StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(
                     JsonSerializer.Deserialize<T>(pair.Value, JsonOptions),
                     null,
@@ -143,12 +126,10 @@ internal sealed class FakePanelClientFactory : IPanelClientFactory
             elapsed);
     }
 
-    private sealed class FakePanelClient : IPanelClient
-    {
+    private sealed class FakePanelClient : IPanelClient {
         private readonly FakePanelClientFactory _factory;
 
-        public FakePanelClient(FakePanelClientFactory factory, NodeDescriptor node)
-        {
+        public FakePanelClient(FakePanelClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -184,14 +165,12 @@ internal sealed class FakePanelClientFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }
 
-internal sealed class FakeContainerLogClientFactory : IContainerLogClientFactory
-{
+internal sealed class FakeContainerLogClientFactory : IContainerLogClientFactory {
     public IReadOnlyList<string> Lines { get; set; } = ["line-1", "line-2"];
 
     public PanelError? Error { get; set; }
@@ -200,12 +179,10 @@ internal sealed class FakeContainerLogClientFactory : IContainerLogClientFactory
 
     public IContainerLogClient Create(NodeDescriptor node) => new FakeLogClient(this, node);
 
-    private sealed class FakeLogClient : IContainerLogClient
-    {
+    private sealed class FakeLogClient : IContainerLogClient {
         private readonly FakeContainerLogClientFactory _factory;
 
-        public FakeLogClient(FakeContainerLogClientFactory factory, NodeDescriptor node)
-        {
+        public FakeLogClient(FakeContainerLogClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             NodeName = node.Name;
         }
@@ -214,8 +191,7 @@ internal sealed class FakeContainerLogClientFactory : IContainerLogClientFactory
 
         public Task<ContainerLogReadResult> ReadAsync(
             ContainerLogQuery query,
-            CancellationToken cancellationToken)
-        {
+            CancellationToken cancellationToken) {
             _factory.LastQuery = query;
             return Task.FromResult(new ContainerLogReadResult(
                 _factory.Lines,
@@ -225,14 +201,12 @@ internal sealed class FakeContainerLogClientFactory : IContainerLogClientFactory
                 TimeSpan.FromMilliseconds(2)));
         }
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }
 
-internal static class ContainerTestPayloads
-{
+internal static class ContainerTestPayloads {
     public const string ContainerListJson = """
         {"total":2,"items":[
           {"containerID":"aaa111","name":"web","imageName":"nginx:1.27","imageID":"sha256:1","createTime":"2026-11-10 10:00:00","state":"running","runTime":"Up 2 hours","network":["172.17.0.2"],"ports":["0.0.0.0:8080->80/tcp"],"isFromApp":true,"isFromCompose":true,"appName":"Nginx","appInstallName":"nginx","websites":["example.com"],"isPinned":true,"description":"站点"},

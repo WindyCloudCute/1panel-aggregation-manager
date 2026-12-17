@@ -9,8 +9,7 @@ public sealed record AppUpgradeCandidate(
     string NodeName,
     InstalledAppItem App,
     AppUpdateVersion? Latest,
-    string? Error)
-{
+    string? Error) {
     /// <summary>勾选标识（节点 + 安装 ID，节点内唯一）。</summary>
     public string Key => $"{NodeId:N}:{App.Id}";
 

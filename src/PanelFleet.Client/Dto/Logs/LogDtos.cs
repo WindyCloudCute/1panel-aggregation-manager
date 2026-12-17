@@ -7,8 +7,7 @@ namespace PanelFleet.Client.Dto.Logs;
 // 安全约束：系统日志的 raw 字段（journal 完整 JSON，可能含命令行/环境变量）不进入 DTO。
 
 /// <summary>1Panel 分页信封 <c>{total,items}</c>（日志类查询复用）。</summary>
-public sealed class PagedLogItemsDto<T>
-{
+public sealed class PagedLogItemsDto<T> {
     public long Total { get; set; }
 
     public List<T>? Items { get; set; }
@@ -18,8 +17,7 @@ public sealed class PagedLogItemsDto<T>
 }
 
 /// <summary><c>POST /api/v2/core/logs/operation</c> 的单项。</summary>
-public sealed class PanelOperationLogDto
-{
+public sealed class PanelOperationLogDto {
     public long Id { get; set; }
 
     public string? Source { get; set; }
@@ -48,8 +46,7 @@ public sealed class PanelOperationLogDto
 }
 
 /// <summary><c>POST /api/v2/core/logs/login</c> 的单项。</summary>
-public sealed class PanelLoginLogDto
-{
+public sealed class PanelLoginLogDto {
     public long Id { get; set; }
 
     public string? Ip { get; set; }
@@ -71,8 +68,7 @@ public sealed class PanelLoginLogDto
 }
 
 /// <summary><c>GET /api/v2/logs/system/status</c> 响应。</summary>
-public sealed class SystemLogStatusDto
-{
+public sealed class SystemLogStatusDto {
     public string? Source { get; set; }
 
     public string? Version { get; set; }
@@ -86,8 +82,7 @@ public sealed class SystemLogStatusDto
 }
 
 /// <summary><c>POST /api/v2/logs/system/read</c> 响应。</summary>
-public sealed class SystemLogPageDto
-{
+public sealed class SystemLogPageDto {
     public string? Source { get; set; }
 
     public List<SystemLogItemDto>? Items { get; set; }
@@ -101,8 +96,7 @@ public sealed class SystemLogPageDto
 }
 
 /// <summary>系统日志单项（不保留 raw 字段，避免把 journal 完整 JSON 带入页面/响应）。</summary>
-public sealed class SystemLogItemDto
-{
+public sealed class SystemLogItemDto {
     public string? Time { get; set; }
 
     public string? Priority { get; set; }
@@ -116,8 +110,7 @@ public sealed class SystemLogItemDto
 }
 
 /// <summary>网站列表查询结果（仅用于把域名解析为网站 id）。</summary>
-public sealed class WebsiteLogTargetPageDto
-{
+public sealed class WebsiteLogTargetPageDto {
     public long Total { get; set; }
 
     public List<WebsiteLogTargetDto>? Items { get; set; }
@@ -127,8 +120,7 @@ public sealed class WebsiteLogTargetPageDto
 }
 
 /// <summary>日志页需要的网站标识字段。</summary>
-public sealed class WebsiteLogTargetDto
-{
+public sealed class WebsiteLogTargetDto {
     public long Id { get; set; }
 
     public string? PrimaryDomain { get; set; }
@@ -140,8 +132,7 @@ public sealed class WebsiteLogTargetDto
 }
 
 /// <summary><c>POST /api/v2/websites/log/search</c> 响应（content 为一段文本，end 表示是否到文件末尾）。</summary>
-public sealed class WebsiteLogDto
-{
+public sealed class WebsiteLogDto {
     public bool Enable { get; set; }
 
     public string? Content { get; set; }

@@ -153,8 +153,7 @@ public sealed record WebsitePrecheckIssue(string Name, string? Status, string? V
 public sealed record WebsiteAcmeAccount(long Id, string Email, string? Type, bool IsDefault);
 
 /// <summary>网站/SSL 查询失败（Web 层按 <see cref="Error"/> 映射状态码）。</summary>
-public sealed class WebsiteException : Exception
-{
+public sealed class WebsiteException : Exception {
     public WebsiteException(PanelError error)
         : base(error.Message) => Error = error;
 

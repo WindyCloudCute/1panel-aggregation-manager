@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Cronjobs;
 
 /// <summary>1Panel 计划任务类型（与前端 helper.ts 一致）。</summary>
-public static class CronjobTypes
-{
+public static class CronjobTypes {
     public const string Shell = "shell";
     public const string App = "app";
     public const string Website = "website";
@@ -52,15 +51,13 @@ public static class CronjobTypes
 }
 
 /// <summary>1Panel 启用/停用状态。</summary>
-public static class CronjobStatus
-{
+public static class CronjobStatus {
     public const string Enable = "Enable";
     public const string Disable = "Disable";
 
     public static bool IsEnable(string? status) => string.Equals(status, Enable, StringComparison.OrdinalIgnoreCase);
 
-    public static string Label(string? status) => status switch
-    {
+    public static string Label(string? status) => status switch {
         _ when IsEnable(status) => "启用",
         _ when string.Equals(status, Disable, StringComparison.OrdinalIgnoreCase) => "停用",
         _ => status ?? "未知"
@@ -68,10 +65,8 @@ public static class CronjobStatus
 }
 
 /// <summary>执行记录状态中文名。</summary>
-public static class CronjobRecordStatus
-{
-    public static string Label(string? status) => status switch
-    {
+public static class CronjobRecordStatus {
+    public static string Label(string? status) => status switch {
         "Success" => "成功",
         "Failed" => "失败",
         "Waiting" => "等待中",
@@ -83,8 +78,7 @@ public static class CronjobRecordStatus
 }
 
 /// <summary>单节点任务采集状态。</summary>
-public enum CronjobNodeState
-{
+public enum CronjobNodeState {
     Success = 0,
     Failed = 1
 }
@@ -232,19 +226,15 @@ public sealed record CronjobSpecPreview(
     PanelError? Error);
 
 /// <summary>节点不存在或已禁用（Web 层映射为 404）。</summary>
-public sealed class CronjobNodeNotFoundException : Exception
-{
+public sealed class CronjobNodeNotFoundException : Exception {
     public CronjobNodeNotFoundException(Guid nodeId)
-        : base($"节点不存在或已禁用（{nodeId}）。")
-    {
+        : base($"节点不存在或已禁用（{nodeId}）。") {
     }
 }
 
 /// <summary>计划任务不存在（Web 层映射为 404）。</summary>
-public sealed class CronjobNotFoundException : Exception
-{
+public sealed class CronjobNotFoundException : Exception {
     public CronjobNotFoundException(Guid nodeId, long id)
-        : base($"计划任务不存在（节点 {nodeId}，任务 #{id}）。")
-    {
+        : base($"计划任务不存在（节点 {nodeId}，任务 #{id}）。") {
     }
 }

@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Cronjobs;
 
 /// <summary>P9 计划任务模块配置（默认即生产可用值；后续可由 Lead 绑定 <c>Cronjobs</c> 配置节）。</summary>
-public sealed class CronjobOptions
-{
+public sealed class CronjobOptions {
     /// <summary>单节点 1Panel 调用超时（秒）。</summary>
     public int NodeTimeoutSeconds { get; set; } = 10;
 
@@ -23,8 +22,7 @@ public sealed class CronjobOptions
 
     public TimeSpan NodeTimeout => TimeSpan.FromSeconds(NodeTimeoutSeconds);
 
-    public void Validate()
-    {
+    public void Validate() {
         EnsureRange(NodeTimeoutSeconds, 3, 120, nameof(NodeTimeoutSeconds));
         EnsureRange(MaxConcurrency, 1, 16, nameof(MaxConcurrency));
         EnsureRange(PerNodePageSize, 20, 1000, nameof(PerNodePageSize));
@@ -33,10 +31,8 @@ public sealed class CronjobOptions
         EnsureRange(RecordDefaultDays, 1, 90, nameof(RecordDefaultDays));
     }
 
-    private static void EnsureRange(int value, int min, int max, string name)
-    {
-        if (value < min || value > max)
-        {
+    private static void EnsureRange(int value, int min, int max, string name) {
+        if (value < min || value > max) {
             throw new ArgumentOutOfRangeException(name, value, $"Cronjobs:{name} 必须在 {min}..{max} 之间。");
         }
     }

@@ -1,7 +1,6 @@
 namespace PanelFleet.Web.Options;
 
-public sealed class HealthOptions
-{
+public sealed class HealthOptions {
     public int IntervalSeconds { get; set; } = 60;
 
     public int MaxConcurrency { get; set; } = 4;

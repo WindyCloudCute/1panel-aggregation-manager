@@ -409,6 +409,8 @@ else
 
         await UpdateUrlAsync();
         await SavePreferenceAsync();
+        // OnAfterRenderAsync 完成后不会再自动渲染；首屏数据是在交互回调中异步加载的，必须主动通知渲染器。
+        StateHasChanged();
     }
 
     public void Dispose() => _cts?.Dispose();

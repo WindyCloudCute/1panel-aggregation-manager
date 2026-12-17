@@ -7,8 +7,7 @@ namespace PanelFleet.Client.Dto.Containers;
 // 与 Dto/Resources/ResourceDtos.cs 中的 P4 只读容器 DTO 相互独立，避免影响既有资源清单。
 
 /// <summary>容器分页列表项（POST api/v2/containers/search）。</summary>
-public sealed class ContainerItemDto
-{
+public sealed class ContainerItemDto {
     public string? ContainerID { get; set; }
 
     public string? Name { get; set; }
@@ -46,8 +45,7 @@ public sealed class ContainerItemDto
 }
 
 /// <summary>容器状态汇总（GET api/v2/containers/status）。</summary>
-public sealed class ContainerStatusDto
-{
+public sealed class ContainerStatusDto {
     public int Created { get; set; }
 
     public int Running { get; set; }
@@ -78,8 +76,7 @@ public sealed class ContainerStatusDto
 }
 
 /// <summary>单容器实时统计（GET api/v2/containers/stats/{id}）。内存单位为 MiB。</summary>
-public sealed class ContainerRuntimeStatsDto
-{
+public sealed class ContainerRuntimeStatsDto {
     public double CpuPercent { get; set; }
 
     public double Memory { get; set; }
@@ -98,8 +95,7 @@ public sealed class ContainerRuntimeStatsDto
 }
 
 /// <summary>批量容器统计（GET api/v2/containers/list/stats），用于聚合列表展示 CPU/内存。</summary>
-public sealed class ContainerListStatsDto
-{
+public sealed class ContainerListStatsDto {
     public string? ContainerID { get; set; }
 
     public double CpuTotalUsage { get; set; }
@@ -120,16 +116,14 @@ public sealed class ContainerListStatsDto
 }
 
 /// <summary>容器磁盘占用（POST api/v2/containers/item/stats）。</summary>
-public sealed class ContainerItemStatsDto
-{
+public sealed class ContainerItemStatsDto {
     public long? SizeRw { get; set; }
 
     public long? SizeRootFs { get; set; }
 }
 
 /// <summary>Compose 项目（POST api/v2/containers/compose/search）。</summary>
-public sealed class ComposeItemDto
-{
+public sealed class ComposeItemDto {
     public string? Name { get; set; }
 
     public string? CreatedAt { get; set; }
@@ -158,8 +152,7 @@ public sealed class ComposeItemDto
 }
 
 /// <summary>Compose 项目下的容器。</summary>
-public sealed class ComposeContainerDto
-{
+public sealed class ComposeContainerDto {
     public string? ContainerID { get; set; }
 
     public string? Name { get; set; }
@@ -175,8 +168,7 @@ public sealed class ComposeContainerDto
 }
 
 /// <summary>镜像信息（GET api/v2/containers/image/all、POST api/v2/containers/image/search）。</summary>
-public sealed class ContainerImageDto
-{
+public sealed class ContainerImageDto {
     public string? ID { get; set; }
 
     public DateTimeOffset? CreatedAt { get; set; }

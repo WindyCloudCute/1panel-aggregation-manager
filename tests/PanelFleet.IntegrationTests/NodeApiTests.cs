@@ -1,17 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using PanelFleet.Application.Abstractions;
+using PanelFleet.Domain.Model;
 using PanelFleet.Infrastructure.Persistence;
 
 namespace PanelFleet.IntegrationTests;
 
-public sealed class NodeApiTests
-{
+public sealed class NodeApiTests {
     [Fact]
-    public async Task Healthz_IsAnonymous()
-    {
+    public async Task Healthz_IsAnonymous() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -22,8 +23,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task LoginPage_IsAnonymous()
-    {
+    public async Task LoginPage_IsAnonymous() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -34,8 +34,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task Nodes_WithoutAuthentication_Returns401()
-    {
+    public async Task Nodes_WithoutAuthentication_Returns401() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -45,8 +44,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task Nodes_WithAdmin_ReturnsEmptyList()
-    {
+    public async Task Nodes_WithAdmin_ReturnsEmptyList() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -58,13 +56,11 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task CreateNode_WithoutCsrf_IsRejected()
-    {
+    public async Task CreateNode_WithoutCsrf_IsRejected() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
-        var response = await client.PostAsJsonAsync("/api/nodes", new
-        {
+        var response = await client.PostAsJsonAsync("/api/nodes", new {
             name = "node-1",
             baseUrl = "https://panel.example.test",
             apiKey = "test-api-key-1234",
@@ -77,8 +73,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task CreateNode_HidesApiKeyAndStoresCiphertext()
-    {
+    public async Task CreateNode_HidesApiKeyAndStoresCiphertext() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -107,8 +102,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task DuplicateNode_ReturnsConflict()
-    {
+    public async Task DuplicateNode_ReturnsConflict() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -121,8 +115,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task UpdateNode_WithoutApiKey_KeepsHintAndConnection()
-    {
+    public async Task UpdateNode_WithoutApiKey_KeepsHintAndConnection() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -133,11 +126,10 @@ public sealed class NodeApiTests
         using var createdDocument = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
         var id = createdDocument.RootElement.GetProperty("id").GetString()!;
 
-        var updateRequest = CreateJsonRequest(HttpMethod.Put, $"/api/nodes/{id}", new
-        {
+        var updateRequest = CreateJsonRequest(HttpMethod.Put, $"/api/nodes/{id}", new {
             name = "node-1-renamed",
             baseUrl = "https://panel.example.test",
-            apiKey = (string?)null,
+            apiKey = (string?) null,
             authMode = "Auto",
             tlsPolicy = "Strict",
             tags = new[] { "prod" },
@@ -160,8 +152,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task DeleteNode_WritesAuditRecord()
-    {
+    public async Task DeleteNode_WritesAuditRecord() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -179,14 +170,12 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task TestDraft_ReturnsProbeResult()
-    {
+    public async Task TestDraft_ReturnsProbeResult() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
 
-        var request = CreateJsonRequest(HttpMethod.Post, "/api/nodes/test", new
-        {
+        var request = CreateJsonRequest(HttpMethod.Post, "/api/nodes/test", new {
             baseUrl = "https://panel.example.test",
             apiKey = "test-api-key-1234",
             authMode = "Auto",
@@ -202,8 +191,49 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task DatabaseMigrations_AreApplied()
-    {
+    public async Task UnreadableNodeSecret_HealthCheckAndSavedTestReturnDegradedWithoutThrowing() {
+        using var factory = new PanelFleetWebApplicationFactory();
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+        var created = await CreateNodeAsync(client, token, cookie);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var createdDocument = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var id = createdDocument.RootElement.GetProperty("id").GetString()!;
+        await CorruptNodeSecretAsync(factory, "node-1");
+
+        using (var scope = factory.Services.CreateScope()) {
+            var service = scope.ServiceProvider.GetRequiredService<INodeService>();
+            await service.CheckNodeHealthAsync(new NodeId(Guid.Parse(id)), CancellationToken.None);
+        }
+
+        using (var scope = factory.Services.CreateScope()) {
+            var db = scope.ServiceProvider.GetRequiredService<PanelFleetDbContext>();
+            var entity = await db.Nodes.AsNoTracking().SingleAsync();
+            Assert.Equal((int)NodeHealth.Degraded, entity.HealthStatus);
+            Assert.Contains("API Key 无法解密", entity.HealthMessage ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        var testRequest = CreateJsonRequest(HttpMethod.Post, $"/api/nodes/{id}/test", new { }, token, cookie);
+        var tested = await client.SendAsync(testRequest);
+        Assert.Equal(HttpStatusCode.OK, tested.StatusCode);
+
+        using var testedDocument = JsonDocument.Parse(await tested.Content.ReadAsStringAsync());
+        Assert.False(testedDocument.RootElement.GetProperty("authorized").GetBoolean());
+        Assert.Equal("Protocol", testedDocument.RootElement.GetProperty("errorKind").GetString());
+        Assert.Contains("API Key 无法解密", testedDocument.RootElement.GetProperty("errorMessage").GetString() ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    private static async Task CorruptNodeSecretAsync(PanelFleetWebApplicationFactory factory, string name) {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PanelFleetDbContext>();
+        var entity = await db.Nodes.SingleAsync(node => node.Name == name);
+        entity.ApiKeyProtected = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task DatabaseMigrations_AreApplied() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
         await client.GetAsync("/healthz");
@@ -216,8 +246,7 @@ public sealed class NodeApiTests
     }
 
     [Fact]
-    public async Task Readyz_ReturnsOk()
-    {
+    public async Task Readyz_ReturnsOk() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -229,10 +258,8 @@ public sealed class NodeApiTests
     private static async Task<HttpResponseMessage> CreateNodeAsync(
         HttpClient client,
         string token,
-        string cookie)
-    {
-        var request = CreateJsonRequest(HttpMethod.Post, "/api/nodes", new
-        {
+        string cookie) {
+        var request = CreateJsonRequest(HttpMethod.Post, "/api/nodes", new {
             name = "node-1",
             baseUrl = "https://panel.example.test",
             apiKey = "test-api-key-1234",
@@ -252,11 +279,9 @@ public sealed class NodeApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -265,8 +290,7 @@ public sealed class NodeApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 

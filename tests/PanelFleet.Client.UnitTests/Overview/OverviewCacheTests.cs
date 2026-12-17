@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-public sealed class OverviewCacheTests
-{
+public sealed class OverviewCacheTests {
     private static readonly DateTimeOffset T0 = new(2026, 11, 16, 6, 0, 0, TimeSpan.Zero);
 
     private static NodeOverviewData Data(DateTimeOffset attemptedAt, bool success = true) => new(
@@ -17,8 +16,7 @@ public sealed class OverviewCacheTests
         LastAttemptSucceeded: success);
 
     [Fact]
-    public void ApplyNode_FirstWriteIsAccepted()
-    {
+    public void ApplyNode_FirstWriteIsAccepted() {
         var cache = new OverviewCache();
         var id = NodeId.New();
 
@@ -27,8 +25,7 @@ public sealed class OverviewCacheTests
     }
 
     [Fact]
-    public void ApplyNode_RejectsOlderAttempt_AndAcceptsNewer()
-    {
+    public void ApplyNode_RejectsOlderAttempt_AndAcceptsNewer() {
         var cache = new OverviewCache();
         var id = NodeId.New();
 
@@ -40,8 +37,7 @@ public sealed class OverviewCacheTests
     }
 
     [Fact]
-    public void Prune_RemovesUnknownNodes()
-    {
+    public void Prune_RemovesUnknownNodes() {
         var cache = new OverviewCache();
         var keep = NodeId.New();
         var remove = NodeId.New();
@@ -56,8 +52,7 @@ public sealed class OverviewCacheTests
     }
 
     [Fact]
-    public void RefreshingAndGeneration_AreTracked()
-    {
+    public void RefreshingAndGeneration_AreTracked() {
         var cache = new OverviewCache();
 
         cache.SetRefreshing(true);

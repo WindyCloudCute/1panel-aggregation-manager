@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Abstractions;
 
 /// <summary>P4 资源查询/刷新用例。</summary>
-public interface IResourceQueryService
-{
+public interface IResourceQueryService {
     Task<ResourcePage> QueryAsync(
         ResourceKind kind,
         ResourceQuery query,
@@ -28,8 +27,7 @@ public interface IResourceQueryService
 }
 
 /// <summary>记录哪些资源类型最近被访问过（后台定时刷新只刷新这些类型）。</summary>
-public interface IResourceAccessTracker
-{
+public interface IResourceAccessTracker {
     void MarkAccessed(ResourceKind kind);
 
     IReadOnlyList<ResourceKind> RecentlyAccessed(DateTimeOffset now);

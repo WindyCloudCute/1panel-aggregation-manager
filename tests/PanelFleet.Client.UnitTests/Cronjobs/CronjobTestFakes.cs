@@ -2,16 +2,13 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Cronjobs;
 
-internal static class CronjobTestData
-{
-    public static NodeRecord Node(string name, bool enabled = true)
-    {
+internal static class CronjobTestData {
+    public static NodeRecord Node(string name, bool enabled = true) {
         var now = DateTimeOffset.UtcNow;
         return new NodeRecord(
             NodeId.New(),
@@ -39,8 +36,7 @@ internal static class CronjobTestData
     }
 }
 
-internal sealed class CronjobNodeStore : INodeStore
-{
+internal sealed class CronjobNodeStore : INodeStore {
     private readonly List<NodeRecord> _nodes;
 
     public CronjobNodeStore(params NodeRecord[] nodes) => _nodes = nodes.ToList();
@@ -60,8 +56,7 @@ internal sealed class CronjobNodeStore : INodeStore
     public Task<bool> BaseUrlExistsAsync(Uri baseUrl, NodeId? exceptId, CancellationToken cancellationToken) =>
         Task.FromResult(_nodes.Any(node => node.BaseUrl == baseUrl && node.Id != exceptId));
 
-    public Task AddAsync(NodeRecord node, CancellationToken cancellationToken)
-    {
+    public Task AddAsync(NodeRecord node, CancellationToken cancellationToken) {
         _nodes.Add(node);
         return Task.CompletedTask;
     }
@@ -71,8 +66,7 @@ internal sealed class CronjobNodeStore : INodeStore
     public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-internal sealed class CronjobSecretProtector : INodeSecretProtector
-{
+internal sealed class CronjobSecretProtector : INodeSecretProtector {
     public ProtectedSecret Protect(string apiKey) => new("protected:" + apiKey, "hint");
 
     public string Unprotect(string cipherText) => cipherText.Replace("protected:", string.Empty, StringComparison.Ordinal);
@@ -81,10 +75,8 @@ internal sealed class CronjobSecretProtector : INodeSecretProtector
 internal sealed record CronjobCall(string NodeName, string Path, string? Method, string? Body);
 
 /// <summary>精确路径匹配的假 1Panel 工厂（避免 contains 匹配到相邻路由）。</summary>
-internal sealed class CronjobPanelClientFactory : IPanelClientFactory
-{
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
+internal sealed class CronjobPanelClientFactory : IPanelClientFactory {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
         PropertyNameCaseInsensitive = true
     };
 
@@ -96,23 +88,19 @@ internal sealed class CronjobPanelClientFactory : IPanelClientFactory
 
     public ConcurrentQueue<CronjobCall> Calls { get; } = new();
 
-    public CronjobPanelClientFactory Map(string path, string json)
-    {
+    public CronjobPanelClientFactory Map(string path, string json) {
         _payloads[path] = json;
         return this;
     }
 
-    public CronjobPanelClientFactory Fail(string nodeName, PanelError error)
-    {
+    public CronjobPanelClientFactory Fail(string nodeName, PanelError error) {
         _nodeFailures[nodeName] = error;
         return this;
     }
 
     /// <summary>下一次请求该路径时返回错误（可用于「批量第 N 个失败」）。</summary>
-    public CronjobPanelClientFactory FailNext(string path, PanelError error)
-    {
-        if (!_failNext.TryGetValue(path, out var queue))
-        {
+    public CronjobPanelClientFactory FailNext(string path, PanelError error) {
+        if (!_failNext.TryGetValue(path, out var queue)) {
             queue = new Queue<PanelError>();
             _failNext[path] = queue;
         }
@@ -122,8 +110,7 @@ internal sealed class CronjobPanelClientFactory : IPanelClientFactory
     }
 
     /// <summary>第 N 次请求该路径时返回错误（1 基），用于验证「批量中途失败停止」。</summary>
-    public CronjobPanelClientFactory FailAtCall(string path, int callNumber, PanelError error)
-    {
+    public CronjobPanelClientFactory FailAtCall(string path, int callNumber, PanelError error) {
         _failAtCall[path] = (callNumber, error);
         return this;
     }
@@ -135,8 +122,7 @@ internal sealed class CronjobPanelClientFactory : IPanelClientFactory
         string relativePath,
         string method,
         object? body,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         Calls.Enqueue(new CronjobCall(
             nodeName,
             relativePath,
@@ -145,23 +131,19 @@ internal sealed class CronjobPanelClientFactory : IPanelClientFactory
 
         var callCount = _callCounts.AddOrUpdate(relativePath, 1, (_, current) => current + 1);
 
-        if (_nodeFailures.TryGetValue(nodeName, out var nodeError))
-        {
+        if (_nodeFailures.TryGetValue(nodeName, out var nodeError)) {
             return new PanelCallResult<T>(default, nodeError, TimeSpan.FromMilliseconds(1));
         }
 
-        if (_failAtCall.TryGetValue(relativePath, out var scheduled) && callCount == scheduled.CallNumber)
-        {
+        if (_failAtCall.TryGetValue(relativePath, out var scheduled) && callCount == scheduled.CallNumber) {
             return new PanelCallResult<T>(default, scheduled.Error, TimeSpan.FromMilliseconds(1));
         }
 
-        if (_failNext.TryGetValue(relativePath, out var queue) && queue.Count > 0)
-        {
+        if (_failNext.TryGetValue(relativePath, out var queue) && queue.Count > 0) {
             return new PanelCallResult<T>(default, queue.Dequeue(), TimeSpan.FromMilliseconds(1));
         }
 
-        if (_payloads.TryGetValue(relativePath, out var json))
-        {
+        if (_payloads.TryGetValue(relativePath, out var json)) {
             return new PanelCallResult<T>(
                 JsonSerializer.Deserialize<T>(json, JsonOptions),
                 null,
@@ -177,12 +159,10 @@ internal sealed class CronjobPanelClientFactory : IPanelClientFactory
     public IReadOnlyList<CronjobCall> CallsFor(string path) =>
         Calls.Where(call => call.Path == path).ToArray();
 
-    private sealed class CronjobFakePanelClient : IPanelClient
-    {
+    private sealed class CronjobFakePanelClient : IPanelClient {
         private readonly CronjobPanelClientFactory _factory;
 
-        public CronjobFakePanelClient(CronjobPanelClientFactory factory, NodeDescriptor node)
-        {
+        public CronjobFakePanelClient(CronjobPanelClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -215,8 +195,7 @@ internal sealed class CronjobPanelClientFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }

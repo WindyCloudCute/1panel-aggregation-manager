@@ -19,8 +19,7 @@ public sealed record PanelNodeVersionInfo(
     IReadOnlyList<string> BlockingReasons,
     IReadOnlyList<string> Warnings,
     PanelError? Error,
-    TimeSpan Duration)
-{
+    TimeSpan Duration) {
     /// <summary>是否满足升级条件（在线、版本可读、有更新、无阻断项）。</summary>
     public bool CanUpgrade =>
         NodeEnabled && Online && VersionReadable && UpdateAvailable && BlockingReasons.Count == 0;
@@ -29,8 +28,7 @@ public sealed record PanelNodeVersionInfo(
 /// <summary>一次版本检查的聚合结果（只读）。</summary>
 public sealed record PanelVersionCheckResult(
     DateTimeOffset CheckedAt,
-    IReadOnlyList<PanelNodeVersionInfo> Nodes)
-{
+    IReadOnlyList<PanelNodeVersionInfo> Nodes) {
     /// <summary>可升级节点数。</summary>
     public int UpgradeableCount => Nodes.Count(node => node.CanUpgrade);
 
@@ -65,8 +63,7 @@ public sealed record PanelUpdatePrecheckItem(
 /// <summary>批量升级预检结果。</summary>
 public sealed record PanelUpdatePrecheckResult(
     DateTimeOffset CheckedAt,
-    IReadOnlyList<PanelUpdatePrecheckItem> Items)
-{
+    IReadOnlyList<PanelUpdatePrecheckItem> Items) {
     /// <summary>全部节点都通过预检时为 <c>true</c>。</summary>
     public bool CanUpgradeAll => Items.Count > 0 && Items.All(item => item.CanUpgrade);
 }

@@ -5,25 +5,21 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-public sealed class FanoutEngineTests
-{
+public sealed class FanoutEngineTests {
     private static FanoutEngine CreateEngine() => new(TimeProvider.System, NullLogger<FanoutEngine>.Instance);
 
     private static FanoutTarget<int> Target(NodeId id, Func<CancellationToken, Task<int>> call) =>
         new(id, id.ToString(), call);
 
-    private static FanoutOptions Options(int concurrency = 3, int nodeTimeoutMs = 2000, int budgetMs = 5000) => new()
-    {
+    private static FanoutOptions Options(int concurrency = 3, int nodeTimeoutMs = 2000, int budgetMs = 5000) => new() {
         MaxConcurrency = concurrency,
         PerTargetTimeout = TimeSpan.FromMilliseconds(nodeTimeoutMs),
         Budget = TimeSpan.FromMilliseconds(budgetMs)
     };
 
-    private static async Task<List<FanoutResult<int>>> CollectAsync(IAsyncEnumerable<FanoutResult<int>> source)
-    {
+    private static async Task<List<FanoutResult<int>>> CollectAsync(IAsyncEnumerable<FanoutResult<int>> source) {
         var results = new List<FanoutResult<int>>();
-        await foreach (var result in source)
-        {
+        await foreach (var result in source) {
             results.Add(result);
         }
 
@@ -31,31 +27,24 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task MaxConcurrency_IsRespected_AndAllSucceed()
-    {
+    public async Task MaxConcurrency_IsRespected_AndAllSucceed() {
         var sync = new object();
         var active = 0;
         var max = 0;
         var targets = Enumerable.Range(0, 9)
             .Select(index => Target(
                 NodeId.New(),
-                async token =>
-                {
-                    lock (sync)
-                    {
+                async token => {
+                    lock (sync) {
                         active++;
                         max = Math.Max(max, active);
                     }
 
-                    try
-                    {
+                    try {
                         await Task.Delay(25, token);
                         return index;
-                    }
-                    finally
-                    {
-                        lock (sync)
-                        {
+                    } finally {
+                        lock (sync) {
                             active--;
                         }
                     }
@@ -70,8 +59,7 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task SlowTarget_TimesOut_WithoutAffectingFastTarget()
-    {
+    public async Task SlowTarget_TimesOut_WithoutAffectingFastTarget() {
         var fastId = NodeId.New();
         var slowId = NodeId.New();
         var targets = new[]
@@ -98,13 +86,11 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task BudgetExhausted_EmitsOneResultPerTarget()
-    {
+    public async Task BudgetExhausted_EmitsOneResultPerTarget() {
         var targets = Enumerable.Range(0, 5)
             .Select(_ => Target(
                 NodeId.New(),
-                async token =>
-                {
+                async token => {
                     await Task.Delay(TimeSpan.FromSeconds(2), token);
                     return 1;
                 }))
@@ -118,8 +104,7 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task Results_AreStreamedInCompletionOrder()
-    {
+    public async Task Results_AreStreamedInCompletionOrder() {
         var fastId = NodeId.New();
         var slowId = NodeId.New();
         var targets = new[]
@@ -146,8 +131,7 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task PanelCallException_IsReportedAsFailedWithOriginalKind()
-    {
+    public async Task PanelCallException_IsReportedAsFailedWithOriginalKind() {
         var targets = new[]
         {
             Target(NodeId.New(), _ => throw new PanelCallException(new PanelError(PanelErrorKind.Unauthorized, "bad key")))
@@ -161,8 +145,7 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task UnexpectedException_IsReportedAsFailedProtocol()
-    {
+    public async Task UnexpectedException_IsReportedAsFailedProtocol() {
         var targets = new[]
         {
             Target(NodeId.New(), _ => throw new InvalidOperationException("boom"))
@@ -176,8 +159,7 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task DuplicateNodeId_IsRejected()
-    {
+    public async Task DuplicateNodeId_IsRejected() {
         var id = NodeId.New();
         var targets = new[]
         {
@@ -189,19 +171,16 @@ public sealed class FanoutEngineTests
     }
 
     [Fact]
-    public async Task EmptyTargets_CompleteImmediately()
-    {
+    public async Task EmptyTargets_CompleteImmediately() {
         var results = await CollectAsync(CreateEngine().RunAsync<int>([], Options(), CancellationToken.None));
 
         Assert.Empty(results);
     }
 
     [Fact]
-    public async Task CallerCancellation_ThrowsOperationCanceled()
-    {
+    public async Task CallerCancellation_ThrowsOperationCanceled() {
         var targets = Enumerable.Range(0, 4)
-            .Select(_ => Target(NodeId.New(), async token =>
-            {
+            .Select(_ => Target(NodeId.New(), async token => {
                 await Task.Delay(TimeSpan.FromSeconds(5), token);
                 return 1;
             }))

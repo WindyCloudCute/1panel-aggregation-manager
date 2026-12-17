@@ -5,15 +5,13 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-public sealed class OverviewSnapshotFactoryTests
-{
+public sealed class OverviewSnapshotFactoryTests {
     private static readonly DateTimeOffset Now = new(2026, 11, 16, 6, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(90);
     private static readonly CircuitStatus Closed = new(CircuitState.Closed, 0, null);
 
     [Fact]
-    public void NoAttempt_IsPending()
-    {
+    public void NoAttempt_IsPending() {
         var node = TestNodes.Record();
 
         var snapshot = OverviewSnapshotFactory.Create(node, null, null, Closed, Now, StaleAfter);
@@ -24,8 +22,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void FreshMetrics_IsFreshAndOnline()
-    {
+    public void FreshMetrics_IsFreshAndOnline() {
         var node = TestNodes.Record();
         var data = TestNodes.Data(Now.AddSeconds(-10), TestNodes.Metrics(Now.AddSeconds(-10)));
 
@@ -38,8 +35,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void OldMetrics_MarkStale()
-    {
+    public void OldMetrics_MarkStale() {
         var node = TestNodes.Record();
         var fetched = Now.AddSeconds(-200);
         var data = TestNodes.Data(fetched, TestNodes.Metrics(fetched), fetchedAt: fetched);
@@ -51,8 +47,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void ErrorWithoutMetrics_IsFailed()
-    {
+    public void ErrorWithoutMetrics_IsFailed() {
         var node = TestNodes.Record();
         var error = new PanelError(PanelErrorKind.Network, "boom");
         var data = TestNodes.Data(Now, error: error);
@@ -65,8 +60,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void ErrorWithMetrics_KeepsCachedDataAndMarksStale()
-    {
+    public void ErrorWithMetrics_KeepsCachedDataAndMarksStale() {
         var node = TestNodes.Record();
         var metrics = TestNodes.Metrics(Now.AddSeconds(-30));
         var error = new PanelError(PanelErrorKind.Timeout, "slow");
@@ -80,8 +74,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void DisabledNode_IsDisabled_EvenWithCachedMetrics()
-    {
+    public void DisabledNode_IsDisabled_EvenWithCachedMetrics() {
         var node = TestNodes.Record(enabled: false, health: NodeHealth.Unknown);
         var data = TestNodes.Data(Now.AddSeconds(-10), TestNodes.Metrics(Now.AddSeconds(-10)));
 
@@ -93,8 +86,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void OpenCircuit_IsExposed()
-    {
+    public void OpenCircuit_IsExposed() {
         var node = TestNodes.Record();
         var circuit = new CircuitStatus(CircuitState.Open, 3, Now.AddSeconds(20));
 
@@ -106,8 +98,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void Build_AggregatesOnlyNodesWithData_AndSortsEnabledFirst()
-    {
+    public void Build_AggregatesOnlyNodesWithData_AndSortsEnabledFirst() {
         var online = TestNodes.Record(name: "a-online");
         var offline = TestNodes.Record(name: "b-offline");
         var disabled = TestNodes.Record(name: "c-disabled", enabled: false, health: NodeHealth.Unknown);
@@ -161,8 +152,7 @@ public sealed class OverviewSnapshotFactoryTests
     }
 
     [Fact]
-    public void Build_EmptyCluster_HasNoData()
-    {
+    public void Build_EmptyCluster_HasNoData() {
         var overview = OverviewSnapshotFactory.Build([], Now, false, null, 0);
 
         Assert.Empty(overview.Nodes);

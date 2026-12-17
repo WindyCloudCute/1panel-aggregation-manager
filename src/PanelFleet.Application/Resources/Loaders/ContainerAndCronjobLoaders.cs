@@ -8,22 +8,19 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Resources;
 
 /// <summary>容器列表/详情。</summary>
-public sealed class ContainerResourceLoader : ResourceLoaderBase
-{
+public sealed class ContainerResourceLoader : ResourceLoaderBase {
     public override ResourceKind Kind => ResourceKind.Containers;
 
     public override async Task<NodeResourceResult> LoadAsync(
         IPanelClient client,
         NodeRecord node,
         ResourceOptions options,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var result = await SearchAsync<ContainerItemDto>(
             client,
             ResourceRoutes.ContainersSearch,
-            new
-            {
+            new {
                 page = 1,
                 pageSize = options.PerNodeLimit,
                 name = string.Empty,
@@ -35,8 +32,7 @@ public sealed class ContainerResourceLoader : ResourceLoaderBase
             new { page = 1, pageSize = options.PerNodeLimit, state = "all", orderBy = "createdAt", order = "descending" },
             cancellationToken).ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return Failed(node, Kind, result.Error, DateTimeOffset.UtcNow, stopwatch);
         }
 
@@ -66,14 +62,12 @@ public sealed class ContainerResourceLoader : ResourceLoaderBase
         IPanelClient client,
         NodeRecord node,
         string sourceId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var result = await client
             .PostAsync<JsonElement>(ResourceRoutes.ContainerInfo, new { name = sourceId }, cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return new ResourceDetail(
                 node.Id,
                 node.Name,
@@ -92,8 +86,7 @@ public sealed class ContainerResourceLoader : ResourceLoaderBase
         return new ResourceDetail(node.Id, node.Name, Kind, sourceId, name ?? sourceId, fields, DateTimeOffset.UtcNow, null);
     }
 
-    private static string? Source(ContainerItemDto item) => item switch
-    {
+    private static string? Source(ContainerItemDto item) => item switch {
         { IsFromApp: true } => "应用",
         { IsFromCompose: true } => "Compose",
         _ => "手动"
@@ -101,16 +94,14 @@ public sealed class ContainerResourceLoader : ResourceLoaderBase
 }
 
 /// <summary>计划任务列表/详情。</summary>
-public sealed class CronjobResourceLoader : ResourceLoaderBase
-{
+public sealed class CronjobResourceLoader : ResourceLoaderBase {
     public override ResourceKind Kind => ResourceKind.Cronjobs;
 
     public override async Task<NodeResourceResult> LoadAsync(
         IPanelClient client,
         NodeRecord node,
         ResourceOptions options,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var warnings = new List<string>();
 
@@ -119,8 +110,7 @@ public sealed class CronjobResourceLoader : ResourceLoaderBase
             .PostAsync<List<GroupItemDto>>(ResourceRoutes.GroupsSearch, new { }, cancellationToken)
             .ConfigureAwait(false);
 
-        if (groupsResult.Error is not null)
-        {
+        if (groupsResult.Error is not null) {
             warnings.Add($"无法读取计划任务分组（{groupsResult.Error.Message}），已按「未分组」展示。");
         }
 
@@ -137,8 +127,7 @@ public sealed class CronjobResourceLoader : ResourceLoaderBase
             new { page = 1, pageSize = options.PerNodeLimit, orderBy = "createdAt", order = "descending" },
             cancellationToken).ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return Failed(node, Kind, result.Error, DateTimeOffset.UtcNow, stopwatch);
         }
 
@@ -183,10 +172,8 @@ public sealed class CronjobResourceLoader : ResourceLoaderBase
     private static string ResolveCronjobGroupName(
         long? groupId,
         IReadOnlyDictionary<long, string> groupNames,
-        GroupItemDto? defaultGroup)
-    {
-        if (groupId is null or 0)
-        {
+        GroupItemDto? defaultGroup) {
+        if (groupId is null or 0) {
             return defaultGroup is null ? "默认分组" : ResolveGroupName(defaultGroup);
         }
 
@@ -197,10 +184,8 @@ public sealed class CronjobResourceLoader : ResourceLoaderBase
         IPanelClient client,
         NodeRecord node,
         string sourceId,
-        CancellationToken cancellationToken)
-    {
-        if (!long.TryParse(sourceId, out var id))
-        {
+        CancellationToken cancellationToken) {
+        if (!long.TryParse(sourceId, out var id)) {
             return new ResourceDetail(
                 node.Id,
                 node.Name,
@@ -216,8 +201,7 @@ public sealed class CronjobResourceLoader : ResourceLoaderBase
             .PostAsync<JsonElement>(ResourceRoutes.CronjobInfo, new { id }, cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return new ResourceDetail(
                 node.Id,
                 node.Name,

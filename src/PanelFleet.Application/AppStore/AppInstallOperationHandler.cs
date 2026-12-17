@@ -6,12 +6,10 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用安装写操作（<c>app.install</c>）：风险 Medium，批量 Critical；调用 <c>POST apps/install</c>。</summary>
-public sealed class AppInstallOperationHandler : IOperationHandler
-{
+public sealed class AppInstallOperationHandler : IOperationHandler {
     public string Kind => "app.install";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadInstall(context.Parameters);
         var display = arguments.DisplayName ?? arguments.Name;
@@ -24,13 +22,11 @@ public sealed class AppInstallOperationHandler : IOperationHandler
             "已创建的容器与数据不会自动回滚；安装失败可手动卸载清理。"
         };
 
-        if (arguments.Parameters.Count == 0)
-        {
+        if (arguments.Parameters.Count == 0) {
             warnings.Add("该应用没有额外安装参数，将使用默认配置。");
         }
 
-        if (!string.IsNullOrWhiteSpace(arguments.RestartPolicy))
-        {
+        if (!string.IsNullOrWhiteSpace(arguments.RestartPolicy)) {
             warnings.Add($"容器重启策略：{arguments.RestartPolicy}。");
         }
 
@@ -48,8 +44,7 @@ public sealed class AppInstallOperationHandler : IOperationHandler
             TargetType: "app"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadInstall(context.Parameters);
         var taskId = Guid.NewGuid().ToString();
@@ -59,8 +54,7 @@ public sealed class AppInstallOperationHandler : IOperationHandler
             .PostAsync<JsonElement>(AppStoreRoutes.Install, body, cancellationToken)
             .ConfigureAwait(false);
 
-        var detail = new JsonObject
-        {
+        var detail = new JsonObject {
             ["appDetailId"] = arguments.AppDetailId,
             ["name"] = arguments.Name,
             ["appKey"] = arguments.AppKey,
@@ -78,10 +72,8 @@ public sealed class AppInstallOperationHandler : IOperationHandler
             arguments.Name);
     }
 
-    private static Dictionary<string, object?> BuildBody(AppInstallArguments arguments, string taskId)
-    {
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+    private static Dictionary<string, object?> BuildBody(AppInstallArguments arguments, string taskId) {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["appDetailId"] = arguments.AppDetailId,
             ["name"] = arguments.Name,
             ["params"] = arguments.Parameters,
@@ -105,11 +97,9 @@ public sealed class AppInstallOperationHandler : IOperationHandler
         return body;
     }
 
-    private static JsonArray ToArray(IReadOnlyList<string> values)
-    {
+    private static JsonArray ToArray(IReadOnlyList<string> values) {
         var array = new JsonArray();
-        foreach (var value in values)
-        {
+        foreach (var value in values) {
             array.Add(JsonValue.Create(value));
         }
 

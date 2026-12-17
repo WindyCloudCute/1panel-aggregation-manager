@@ -3,8 +3,7 @@ using System.Globalization;
 namespace PanelFleet.Application.Cronjobs;
 
 /// <summary>结构化周期类型（与 1Panel 前端 helper.ts 一致）。</summary>
-public enum CronjobSpecType
-{
+public enum CronjobSpecType {
     PerMonth = 0,
     PerWeek = 1,
     PerDay = 2,
@@ -25,17 +24,14 @@ public sealed record CronjobSpecParts(
     int Second = 0);
 
 /// <summary>周期表达式构建/校验/中文描述（纯函数，便于单元测试与 UI 复用）。</summary>
-public static class CronjobSpec
-{
+public static class CronjobSpec {
     private static readonly string[] WeekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
     /// <summary>结构化周期 → cron 表达式（或 <c>@every Nm/Ns</c>）。</summary>
-    public static string Build(CronjobSpecParts parts)
-    {
+    public static string Build(CronjobSpecParts parts) {
         ArgumentNullException.ThrowIfNull(parts);
 
-        return parts.Type switch
-        {
+        return parts.Type switch {
             CronjobSpecType.PerMonth => $"{ClampMinute(parts.Minute)} {Range(parts.Hour, 0, 23, "小时")} {Range(parts.Day, 1, 31, "日期")} * *",
             CronjobSpecType.PerWeek => $"{ClampMinute(parts.Minute)} {Range(parts.Hour, 0, 23, "小时")} * * {Range(parts.Week, 0, 6, "星期")}",
             CronjobSpecType.PerDay => $"{ClampMinute(parts.Minute)} {Range(parts.Hour, 0, 23, "小时")} * * *",
@@ -49,16 +45,13 @@ public static class CronjobSpec
     }
 
     /// <summary>是否为受支持的周期表达式（单个 cron 五段式或 @every Nm/Ns）。</summary>
-    public static bool IsValid(string? spec)
-    {
-        if (string.IsNullOrWhiteSpace(spec))
-        {
+    public static bool IsValid(string? spec) {
+        if (string.IsNullOrWhiteSpace(spec)) {
             return false;
         }
 
         var text = spec.Trim();
-        if (text.Contains("&&", StringComparison.Ordinal))
-        {
+        if (text.Contains("&&", StringComparison.Ordinal)) {
             // 多 spec 组合由 1Panel 原生支持，但本模块只创建单 spec；校验时逐段检查。
             return text.Split("&&", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .All(IsValidSingle);
@@ -68,26 +61,21 @@ public static class CronjobSpec
     }
 
     /// <summary>尝试把单 spec 反向解析为结构化分量（失败返回 false，不做猜测）。</summary>
-    public static bool TryParse(string? spec, out CronjobSpecParts parts)
-    {
+    public static bool TryParse(string? spec, out CronjobSpecParts parts) {
         parts = null!;
-        if (string.IsNullOrWhiteSpace(spec))
-        {
+        if (string.IsNullOrWhiteSpace(spec)) {
             return false;
         }
 
         var text = spec.Trim();
-        if (text.StartsWith("@every ", StringComparison.OrdinalIgnoreCase))
-        {
+        if (text.StartsWith("@every ", StringComparison.OrdinalIgnoreCase)) {
             var value = text["@every ".Length..].Trim();
-            if (value.EndsWith('m') && int.TryParse(value[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) && minutes > 0)
-            {
+            if (value.EndsWith('m') && int.TryParse(value[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) && minutes > 0) {
                 parts = new CronjobSpecParts(CronjobSpecType.PerNMinute, Minute: minutes);
                 return true;
             }
 
-            if (value.EndsWith('s') && int.TryParse(value[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) && seconds > 0)
-            {
+            if (value.EndsWith('s') && int.TryParse(value[..^1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) && seconds > 0) {
                 parts = new CronjobSpecParts(CronjobSpecType.PerNSecond, Second: seconds);
                 return true;
             }
@@ -98,39 +86,32 @@ public static class CronjobSpec
         var fields = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (fields.Length != 5
             || !TryNumber(fields[0], out var minute)
-            || fields[0].Contains('*', StringComparison.Ordinal))
-        {
+            || fields[0].Contains('*', StringComparison.Ordinal)) {
             return false;
         }
 
         var hourField = fields[1];
-        if (hourField == "*")
-        {
+        if (hourField == "*") {
             parts = new CronjobSpecParts(CronjobSpecType.PerHour, Minute: minute);
             return true;
         }
 
-        if (TryStep(hourField, out var hourStep))
-        {
+        if (TryStep(hourField, out var hourStep)) {
             parts = new CronjobSpecParts(CronjobSpecType.PerNHour, Minute: minute, Hour: hourStep);
             return true;
         }
 
-        if (!TryNumber(hourField, out var hour))
-        {
+        if (!TryNumber(hourField, out var hour)) {
             return false;
         }
 
-        if (TryStep(fields[2], out var dayStep))
-        {
+        if (TryStep(fields[2], out var dayStep)) {
             parts = new CronjobSpecParts(CronjobSpecType.PerNDay, Minute: minute, Hour: hour, Day: dayStep);
             return true;
         }
 
-        if (fields[2] != "*")
-        {
-            if (!TryNumber(fields[2], out var day))
-            {
+        if (fields[2] != "*") {
+            if (!TryNumber(fields[2], out var day)) {
                 return false;
             }
 
@@ -138,10 +119,8 @@ public static class CronjobSpec
             return true;
         }
 
-        if (fields[4] != "*")
-        {
-            if (!TryNumber(fields[4], out var week))
-            {
+        if (fields[4] != "*") {
+            if (!TryNumber(fields[4], out var week)) {
                 return false;
             }
 
@@ -154,26 +133,21 @@ public static class CronjobSpec
     }
 
     /// <summary>中文描述；无法解析时返回原始 spec（空则返回「-」）。</summary>
-    public static string Describe(string? spec)
-    {
-        if (string.IsNullOrWhiteSpace(spec))
-        {
+    public static string Describe(string? spec) {
+        if (string.IsNullOrWhiteSpace(spec)) {
             return "-";
         }
 
         var text = spec.Trim();
-        if (text.Contains("&&", StringComparison.Ordinal))
-        {
+        if (text.Contains("&&", StringComparison.Ordinal)) {
             return text;
         }
 
-        if (!TryParse(text, out var parts))
-        {
+        if (!TryParse(text, out var parts)) {
             return text;
         }
 
-        return parts.Type switch
-        {
+        return parts.Type switch {
             CronjobSpecType.PerMonth => $"每月 {parts.Day} 日 {parts.Hour:00}:{parts.Minute:00}",
             CronjobSpecType.PerWeek => $"每{WeekdayName(parts.Week)} {parts.Hour:00}:{parts.Minute:00}",
             CronjobSpecType.PerDay => $"每天 {parts.Hour:00}:{parts.Minute:00}",
@@ -189,13 +163,10 @@ public static class CronjobSpec
     public static string WeekdayName(int week) =>
         week >= 0 && week < WeekdayNames.Length ? WeekdayNames[week] : week.ToString(CultureInfo.InvariantCulture);
 
-    private static bool IsValidSingle(string spec)
-    {
-        if (spec.StartsWith("@every ", StringComparison.OrdinalIgnoreCase))
-        {
+    private static bool IsValidSingle(string spec) {
+        if (spec.StartsWith("@every ", StringComparison.OrdinalIgnoreCase)) {
             var value = spec["@every ".Length..].Trim();
-            if (value.Length < 2)
-            {
+            if (value.Length < 2) {
                 return false;
             }
 
@@ -206,8 +177,7 @@ public static class CronjobSpec
         }
 
         var fields = spec.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (fields.Length != 5)
-        {
+        if (fields.Length != 5) {
             return false;
         }
 
@@ -218,15 +188,12 @@ public static class CronjobSpec
             && IsField(fields[4], 0, 6);
     }
 
-    private static bool IsField(string field, int min, int max)
-    {
-        if (field == "*")
-        {
+    private static bool IsField(string field, int min, int max) {
+        if (field == "*") {
             return true;
         }
 
-        if (field.Contains("*/", StringComparison.Ordinal))
-        {
+        if (field.Contains("*/", StringComparison.Ordinal)) {
             return int.TryParse(field[2..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var step)
                 && step >= 1
                 && step <= max;
@@ -237,8 +204,7 @@ public static class CronjobSpec
             && value <= max;
     }
 
-    private static bool TryStep(string field, out int step)
-    {
+    private static bool TryStep(string field, out int step) {
         step = 0;
         return field.StartsWith("*/", StringComparison.Ordinal)
             && int.TryParse(field[2..], NumberStyles.Integer, CultureInfo.InvariantCulture, out step)
@@ -250,10 +216,8 @@ public static class CronjobSpec
 
     private static string ClampMinute(int minute) => Math.Clamp(minute, 0, 59).ToString(CultureInfo.InvariantCulture);
 
-    private static int Range(int value, int min, int max, string label)
-    {
-        if (value < min || value > max)
-        {
+    private static int Range(int value, int min, int max, string label) {
+        if (value < min || value > max) {
             throw new ArgumentOutOfRangeException(label, value, $"周期参数「{label}」必须在 {min}..{max} 之间。");
         }
 

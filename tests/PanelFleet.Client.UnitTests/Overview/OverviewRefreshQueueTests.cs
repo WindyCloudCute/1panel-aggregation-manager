@@ -2,11 +2,9 @@ using PanelFleet.Application.Overview;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-public sealed class OverviewRefreshQueueTests
-{
+public sealed class OverviewRefreshQueueTests {
     [Fact]
-    public async Task DuplicateRequests_AreCoalesced()
-    {
+    public async Task DuplicateRequests_AreCoalesced() {
         var queue = new OverviewRefreshQueue();
 
         queue.RequestFull();

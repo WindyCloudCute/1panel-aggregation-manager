@@ -4,13 +4,11 @@ using PanelFleet.Application.Operations;
 
 namespace PanelFleet.Client.UnitTests.Cronjobs;
 
-public sealed class CronjobTargetsTests
-{
+public sealed class CronjobTargetsTests {
     private static OperationParameters Parameters(JsonObject values) => OperationParameters.From(values);
 
     [Fact]
-    public void Parse_SingleCronjob_AppliesToAllNodes()
-    {
+    public void Parse_SingleCronjob_AppliesToAllNodes() {
         var first = CronjobTestData.Node("node-a");
         var second = CronjobTestData.Node("node-b");
 
@@ -25,8 +23,7 @@ public sealed class CronjobTargetsTests
     }
 
     [Fact]
-    public void Parse_IdsArray_AppliesToAllNodes()
-    {
+    public void Parse_IdsArray_AppliesToAllNodes() {
         var node = CronjobTestData.Node("node-a");
 
         var map = CronjobTargets.Parse(
@@ -38,14 +35,11 @@ public sealed class CronjobTargetsTests
     }
 
     [Fact]
-    public void Parse_ByNode_RequiresEverySelectedNode()
-    {
+    public void Parse_ByNode_RequiresEverySelectedNode() {
         var first = CronjobTestData.Node("node-a");
         var second = CronjobTestData.Node("node-b");
-        var parameters = new JsonObject
-        {
-            ["cronjobsByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["cronjobsByNode"] = new JsonObject {
                 [first.Id.Value.ToString("D")] = new JsonArray(1)
             }
         };
@@ -57,14 +51,11 @@ public sealed class CronjobTargetsTests
     }
 
     [Fact]
-    public void Parse_ByNode_MapsIdsPerNode()
-    {
+    public void Parse_ByNode_MapsIdsPerNode() {
         var first = CronjobTestData.Node("node-a");
         var second = CronjobTestData.Node("node-b");
-        var parameters = new JsonObject
-        {
-            ["cronjobsByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["cronjobsByNode"] = new JsonObject {
                 [first.Id.Value.ToString("D")] = new JsonArray(1, 2),
                 [second.Id.Value.ToString("D")] = new JsonArray(7)
             }
@@ -77,13 +68,10 @@ public sealed class CronjobTargetsTests
     }
 
     [Fact]
-    public void Parse_UnknownNode_ThrowsUnlessIgnored()
-    {
+    public void Parse_UnknownNode_ThrowsUnlessIgnored() {
         var node = CronjobTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
-            ["cronjobsByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["cronjobsByNode"] = new JsonObject {
                 [node.Id.Value.ToString("D")] = new JsonArray(1),
                 [Guid.NewGuid().ToString("D")] = new JsonArray(2)
             }
@@ -97,8 +85,7 @@ public sealed class CronjobTargetsTests
     }
 
     [Fact]
-    public void Parse_EnforcesBatchLimit()
-    {
+    public void Parse_EnforcesBatchLimit() {
         var node = CronjobTestData.Node("node-a");
 
         Assert.Throws<OperationValidationException>(
@@ -111,8 +98,7 @@ public sealed class CronjobTargetsTests
     [Theory]
     [InlineData(0)]
     [InlineData(-5)]
-    public void Parse_RejectsInvalidIds(long id)
-    {
+    public void Parse_RejectsInvalidIds(long id) {
         var node = CronjobTestData.Node("node-a");
 
         Assert.Throws<OperationValidationException>(
@@ -123,8 +109,7 @@ public sealed class CronjobTargetsTests
     }
 
     [Fact]
-    public void Parse_MissingTargets_Throws()
-    {
+    public void Parse_MissingTargets_Throws() {
         var node = CronjobTestData.Node("node-a");
 
         Assert.Throws<OperationValidationException>(

@@ -2,13 +2,11 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Settings;
-using PanelFleet.Domain;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.ContractTests;
 
-public sealed class SettingsContractTests
-{
+public sealed class SettingsContractTests {
     private const string SettingInfoJson = """
         {"systemVersion":"v2.3.2","panelName":"master-panel","edition":"cn","theme":"dark","language":"zh",
          "serverPort":"9999","securityEntrance":"s3cret","ssl":"Disable","sslType":"","sessionTimeout":"86400",
@@ -29,8 +27,7 @@ public sealed class SettingsContractTests
         """;
 
     [Fact]
-    public void Routes_MatchOnePanelV232Paths()
-    {
+    public void Routes_MatchOnePanelV232Paths() {
         Assert.Equal("api/v2/core/settings/search", SettingsRoutes.CoreSettingsSearch);
         Assert.Equal("api/v2/core/settings/search/base", SettingsRoutes.CoreSettingsSearchBase);
         Assert.Equal("api/v2/core/settings/terminal/search", SettingsRoutes.CoreTerminalSearch);
@@ -44,12 +41,9 @@ public sealed class SettingsContractTests
     }
 
     [Fact]
-    public async Task CoreSettingsSearch_ParsesSettingInfo()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CoreSettingsSearch_ParsesSettingInfo() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [SettingsRoutes.CoreSettingsSearch] = SettingInfoJson
             }
         });
@@ -67,12 +61,9 @@ public sealed class SettingsContractTests
     }
 
     [Fact]
-    public async Task CoreSettingsUpdate_SendsKeyValueBody()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CoreSettingsUpdate_SendsKeyValueBody() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [SettingsRoutes.CoreSettingsUpdate] = null
             }
         });
@@ -94,12 +85,9 @@ public sealed class SettingsContractTests
     }
 
     [Fact]
-    public async Task CoreTerminalSearch_ParsesTerminalInfo()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CoreTerminalSearch_ParsesTerminalInfo() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [SettingsRoutes.CoreTerminalSearch] = TerminalInfoJson
             }
         });
@@ -114,12 +102,9 @@ public sealed class SettingsContractTests
     }
 
     [Fact]
-    public async Task CoreCurrentUser_ParsesApiStatus()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CoreCurrentUser_ParsesApiStatus() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [SettingsRoutes.CoreCurrentUser] = CurrentUserJson
             }
         });
@@ -135,12 +120,9 @@ public sealed class SettingsContractTests
     }
 
     [Fact]
-    public async Task CoreSslInfo_ComputesHasCertificate()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CoreSslInfo_ComputesHasCertificate() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [SettingsRoutes.CoreSslInfo] = SslInfoJson
             }
         });

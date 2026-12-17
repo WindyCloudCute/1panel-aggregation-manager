@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Resources;
 
 /// <summary>P4 资源清单配置（绑定 Resources 节）。</summary>
-public sealed class ResourceOptions
-{
+public sealed class ResourceOptions {
     public int CacheTtlSeconds { get; set; } = 30;
 
     public int DetailCacheTtlSeconds { get; set; } = 60;
@@ -31,8 +30,7 @@ public sealed class ResourceOptions
 
     public TimeSpan AccessTtl => TimeSpan.FromSeconds(AccessTtlSeconds);
 
-    public void Validate()
-    {
+    public void Validate() {
         EnsureRange(CacheTtlSeconds, 5, 600, nameof(CacheTtlSeconds));
         EnsureRange(DetailCacheTtlSeconds, 5, 600, nameof(DetailCacheTtlSeconds));
         EnsureRange(NodeTimeoutSeconds, 3, 60, nameof(NodeTimeoutSeconds));
@@ -42,8 +40,7 @@ public sealed class ResourceOptions
         EnsureRange(MergeLimit, 100, 10000, nameof(MergeLimit));
         EnsureRange(AccessTtlSeconds, 60, 3600, nameof(AccessTtlSeconds));
 
-        if (RefreshIntervalSeconds != 0 && RefreshIntervalSeconds is < 10 or > 3600)
-        {
+        if (RefreshIntervalSeconds != 0 && RefreshIntervalSeconds is < 10 or > 3600) {
             throw new ArgumentOutOfRangeException(
                 nameof(RefreshIntervalSeconds),
                 RefreshIntervalSeconds,
@@ -51,10 +48,8 @@ public sealed class ResourceOptions
         }
     }
 
-    private static void EnsureRange(int value, int min, int max, string name)
-    {
-        if (value < min || value > max)
-        {
+    private static void EnsureRange(int value, int min, int max, string name) {
+        if (value < min || value > max) {
             throw new ArgumentOutOfRangeException(name, value, $"Resources:{name} 必须在 {min}..{max} 之间。");
         }
     }

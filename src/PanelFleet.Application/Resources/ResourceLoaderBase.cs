@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Text.Json;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
@@ -10,26 +9,21 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Resources;
 
 /// <summary>把 1Panel 详情响应（JSON）展平为展示字段。</summary>
-public static class ResourceFieldMapper
-{
-    public static IReadOnlyDictionary<string, string?> Flatten(JsonElement element)
-    {
+public static class ResourceFieldMapper {
+    public static IReadOnlyDictionary<string, string?> Flatten(JsonElement element) {
         var fields = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        if (element.ValueKind != JsonValueKind.Object)
-        {
+        if (element.ValueKind != JsonValueKind.Object) {
             return fields;
         }
 
-        foreach (var property in element.EnumerateObject())
-        {
+        foreach (var property in element.EnumerateObject()) {
             fields[property.Name] = ToDisplay(property.Value);
         }
 
         return fields;
     }
 
-    public static string? ToDisplay(JsonElement value) => value.ValueKind switch
-    {
+    public static string? ToDisplay(JsonElement value) => value.ValueKind switch {
         JsonValueKind.Null or JsonValueKind.Undefined => null,
         JsonValueKind.String => value.GetString(),
         JsonValueKind.Number => value.GetRawText(),
@@ -44,10 +38,8 @@ public static class ResourceFieldMapper
         _ => value.GetRawText()
     };
 
-    public static string? Truncate(string? value, int max)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
+    public static string? Truncate(string? value, int max) {
+        if (string.IsNullOrEmpty(value)) {
             return value;
         }
 
@@ -56,8 +48,7 @@ public static class ResourceFieldMapper
 }
 
 /// <summary>五类资源加载器的公共逻辑。</summary>
-public abstract class ResourceLoaderBase : IResourceLoader
-{
+public abstract class ResourceLoaderBase : IResourceLoader {
     public abstract ResourceKind Kind { get; }
 
     public abstract Task<NodeResourceResult> LoadAsync(
@@ -81,13 +72,11 @@ public abstract class ResourceLoaderBase : IResourceLoader
         string route,
         object body,
         object? fallbackBody,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var result = await client.PostAsync<PagedItemsDto<TItem>>(route, body, cancellationToken).ConfigureAwait(false);
 
         // 1Panel v2 参数校验失败是 HTTP 200 + body code=400；不同版本 orderBy 枚举可能变化，回退一次默认排序。
-        if (result.Error?.Kind == PanelErrorKind.Validation && fallbackBody is not null)
-        {
+        if (result.Error?.Kind == PanelErrorKind.Validation && fallbackBody is not null) {
             result = await client.PostAsync<PagedItemsDto<TItem>>(route, fallbackBody, cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -103,8 +92,7 @@ public abstract class ResourceLoaderBase : IResourceLoader
         bool truncated,
         IReadOnlyList<string>? warnings,
         DateTimeOffset startedAt,
-        Stopwatch stopwatch)
-    {
+        Stopwatch stopwatch) {
         stopwatch.Stop();
         var now = DateTimeOffset.UtcNow;
         var state = warnings is { Count: > 0 } ? ResourceNodeState.Partial : ResourceNodeState.Success;
@@ -128,8 +116,7 @@ public abstract class ResourceLoaderBase : IResourceLoader
         ResourceKind kind,
         PanelError error,
         DateTimeOffset startedAt,
-        Stopwatch stopwatch)
-    {
+        Stopwatch stopwatch) {
         stopwatch.Stop();
         var now = DateTimeOffset.UtcNow;
         return new NodeResourceResult(
@@ -148,7 +135,7 @@ public abstract class ResourceLoaderBase : IResourceLoader
     }
 
     protected static int ToInt(long value) =>
-        value > int.MaxValue ? int.MaxValue : (int)value;
+        value > int.MaxValue ? int.MaxValue : (int) value;
 
     protected static string? Join(JsonElement? element) => element is null ? null : ResourceFieldMapper.ToDisplay(element.Value);
 

@@ -9,6 +9,7 @@ using PanelFleet.Application.Settings;
 using PanelFleet.Client;
 using PanelFleet.Infrastructure;
 using PanelFleet.Infrastructure.Persistence;
+using PanelFleet.Infrastructure.Security;
 using PanelFleet.Web.Auth;
 using PanelFleet.Web.BackgroundServices;
 using PanelFleet.Web.Components;
@@ -20,14 +21,22 @@ using PanelFleet.Web.Terminal;
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
 
+byte[] masterKey;
+try {
+    masterKey = AesGcmNodeSecretProtector.ParseMasterKey(configuration["PanelFleet:MasterKey"]);
+} catch (FormatException exception) {
+    Console.Error.WriteLine($"启动失败：{exception.Message}");
+    Environment.ExitCode = 2;
+    return;
+}
+
 var dataDirectory = ResolveDataDirectory(configuration);
 Directory.CreateDirectory(dataDirectory);
 var keysDirectory = Path.Combine(dataDirectory, "keys");
 Directory.CreateDirectory(keysDirectory);
 
 var listenUrl = configuration["PanelFleet:Listen:Url"];
-if (!string.IsNullOrWhiteSpace(listenUrl))
-{
+if (!string.IsNullOrWhiteSpace(listenUrl)) {
     builder.WebHost.UseUrls(listenUrl);
 }
 
@@ -36,16 +45,13 @@ var dataProtection = builder.Services
     .SetApplicationName("PanelFleet")
     .PersistKeysToFileSystem(new DirectoryInfo(keysDirectory));
 
-if (OperatingSystem.IsWindows())
-{
+if (OperatingSystem.IsWindows()) {
     dataProtection.ProtectKeysWithDpapi();
 }
 
 var forwardedHeadersEnabled = configuration.GetValue<bool>("PanelFleet:ForwardedHeaders:Enabled");
-if (forwardedHeadersEnabled)
-{
-    builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    {
+if (forwardedHeadersEnabled) {
+    builder.Services.Configure<ForwardedHeadersOptions>(options => {
         options.ForwardedHeaders =
             ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
         options.KnownIPNetworks.Clear();
@@ -58,7 +64,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddPanelFleetApplication();
-builder.Services.AddPanelFleetInfrastructure(dataDirectory);
+builder.Services.AddPanelFleetInfrastructure(dataDirectory, masterKey);
 
 var overviewOptions = configuration.GetSection("Overview").Get<OverviewOptions>() ?? new OverviewOptions();
 overviewOptions.Validate();
@@ -88,28 +94,37 @@ builder.Services.AddPanelFleetAuth(configuration);
 builder.Services.AddTerminalModule(configuration);
 builder.Services.AddSettingsModule();
 builder.Services.AddProblemDetails();
-builder.Services.ConfigureHttpJsonOptions(options =>
-{
+builder.Services.ConfigureHttpJsonOptions(options => {
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
     options.SerializerOptions.Converters.Add(new NodeIdJsonConverter());
 });
 
 var app = builder.Build();
 
-await using (var scope = app.Services.CreateAsyncScope())
-{
+await using (var scope = app.Services.CreateAsyncScope()) {
     var dbContext = scope.ServiceProvider.GetRequiredService<PanelFleetDbContext>();
     var paths = scope.ServiceProvider.GetRequiredService<PanelFleetDataPaths>();
     var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("PanelFleet.Database");
     await DatabaseInitializer.InitializeAsync(dbContext, paths.DatabasePath, logger).ConfigureAwait(false);
+    var secretMigrator = scope.ServiceProvider.GetRequiredService<NodeSecretMigrator>();
+    await secretMigrator.MigrateLegacySecretsAsync().ConfigureAwait(false);
 }
 
-if (forwardedHeadersEnabled)
-{
+if (forwardedHeadersEnabled) {
     app.UseForwardedHeaders();
 }
 
 app.UseExceptionHandler("/error");
+app.Use(async (context, next) => {
+    try {
+        await next(context);
+    } catch (PanelCallException exception) when (!context.Response.HasStarted) {
+        await Results.Problem(
+            title: "节点凭据不可用",
+            detail: exception.Error.Message,
+            statusCode: StatusCodes.Status502BadGateway).ExecuteAsync(context);
+    }
+});
 
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
 
@@ -125,17 +140,13 @@ app.MapTerminalEndpoints();
 app.MapGet("/healthz", () => Results.Text("ok", "text/plain")).AllowAnonymous();
 app.MapGet(
         "/readyz",
-        async (PanelFleetDbContext dbContext, CancellationToken cancellationToken) =>
-        {
-            try
-            {
+        async (PanelFleetDbContext dbContext, CancellationToken cancellationToken) => {
+            try {
                 var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
                 return canConnect
                     ? Results.Text("ok", "text/plain")
                     : Results.Text("degraded", "text/plain", statusCode: StatusCodes.Status503ServiceUnavailable);
-            }
-            catch (Exception)
-            {
+            } catch (Exception) {
                 return Results.Text("degraded", "text/plain", statusCode: StatusCodes.Status503ServiceUnavailable);
             }
         })
@@ -143,11 +154,9 @@ app.MapGet(
 
 app.Run();
 
-static string ResolveDataDirectory(IConfiguration configuration)
-{
+static string ResolveDataDirectory(IConfiguration configuration) {
     var configured = configuration["PanelFleet:DataDirectory"];
-    if (!string.IsNullOrWhiteSpace(configured))
-    {
+    if (!string.IsNullOrWhiteSpace(configured)) {
         return Path.GetFullPath(configured);
     }
 

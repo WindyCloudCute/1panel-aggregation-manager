@@ -1,32 +1,26 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace PanelFleet.Infrastructure.Persistence.Migrations
-{
+namespace PanelFleet.Infrastructure.Persistence.Migrations {
     /// <inheritdoc />
-    public partial class InitialCreate : Migration
-    {
+    public partial class InitialCreate : Migration {
         /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
+        protected override void Up(MigrationBuilder migrationBuilder) {
             migrationBuilder.CreateTable(
                 name: "AppSettings",
-                columns: table => new
-                {
+                columns: table => new {
                     Key = table.Column<string>(type: "TEXT", nullable: false),
                     Value = table.Column<string>(type: "TEXT", nullable: false),
                     UpdatedAt = table.Column<string>(type: "TEXT", nullable: false)
                 },
-                constraints: table =>
-                {
+                constraints: table => {
                     table.PrimaryKey("PK_AppSettings", x => x.Key);
                 });
 
             migrationBuilder.CreateTable(
                 name: "AuditEvents",
-                columns: table => new
-                {
+                columns: table => new {
                     Id = table.Column<string>(type: "TEXT", nullable: false),
                     OccurredAt = table.Column<string>(type: "TEXT", nullable: false),
                     ActorSubject = table.Column<string>(type: "TEXT", nullable: true),
@@ -40,29 +34,25 @@ namespace PanelFleet.Infrastructure.Persistence.Migrations
                     ClientIp = table.Column<string>(type: "TEXT", nullable: true),
                     TraceId = table.Column<string>(type: "TEXT", nullable: true)
                 },
-                constraints: table =>
-                {
+                constraints: table => {
                     table.PrimaryKey("PK_AuditEvents", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "NodeGroups",
-                columns: table => new
-                {
+                columns: table => new {
                     Id = table.Column<string>(type: "TEXT", nullable: false),
                     Name = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false, collation: "NOCASE"),
                     SortOrder = table.Column<int>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<string>(type: "TEXT", nullable: false)
                 },
-                constraints: table =>
-                {
+                constraints: table => {
                     table.PrimaryKey("PK_NodeGroups", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
                 name: "Nodes",
-                columns: table => new
-                {
+                columns: table => new {
                     Id = table.Column<string>(type: "TEXT", nullable: false),
                     Name = table.Column<string>(type: "TEXT", maxLength: 64, nullable: false, collation: "NOCASE"),
                     BaseUrl = table.Column<string>(type: "TEXT", maxLength: 2048, nullable: false),
@@ -86,8 +76,7 @@ namespace PanelFleet.Infrastructure.Persistence.Migrations
                     CreatedAt = table.Column<string>(type: "TEXT", nullable: false),
                     UpdatedAt = table.Column<string>(type: "TEXT", nullable: false)
                 },
-                constraints: table =>
-                {
+                constraints: table => {
                     table.PrimaryKey("PK_Nodes", x => x.Id);
                     table.ForeignKey(
                         name: "FK_Nodes_NodeGroups_GroupId",
@@ -132,8 +121,7 @@ namespace PanelFleet.Infrastructure.Persistence.Migrations
         }
 
         /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
+        protected override void Down(MigrationBuilder migrationBuilder) {
             migrationBuilder.DropTable(
                 name: "AppSettings");
 

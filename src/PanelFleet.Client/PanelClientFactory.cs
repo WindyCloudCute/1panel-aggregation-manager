@@ -6,8 +6,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client;
 
 /// <summary>创建节点客户端；默认使用 <see cref="SocketsHttpHandler"/>，测试可注入主处理器。</summary>
-public sealed class PanelClientFactory : IPanelClientFactory
-{
+public sealed class PanelClientFactory : IPanelClientFactory {
     private readonly PanelHttpOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILoggerFactory _loggerFactory;
@@ -17,8 +16,7 @@ public sealed class PanelClientFactory : IPanelClientFactory
         PanelHttpOptions? options = null,
         TimeProvider? timeProvider = null,
         ILoggerFactory? loggerFactory = null,
-        Func<NodeDescriptor, HttpMessageHandler>? primaryHandlerFactory = null)
-    {
+        Func<NodeDescriptor, HttpMessageHandler>? primaryHandlerFactory = null) {
         _options = options ?? new PanelHttpOptions();
         _timeProvider = timeProvider ?? TimeProvider.System;
         _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
@@ -26,15 +24,13 @@ public sealed class PanelClientFactory : IPanelClientFactory
         ValidateOptions(_options);
     }
 
-    public IPanelClient Create(NodeDescriptor node)
-    {
+    public IPanelClient Create(NodeDescriptor node) {
         ArgumentNullException.ThrowIfNull(node);
 
         var primary = _primaryHandlerFactory?.Invoke(node) ?? CreatePrimaryHandler(node);
         var signing = new Handlers.ApiKeySigningHandler(primary);
 
-        var httpClient = new HttpClient(signing, disposeHandler: true)
-        {
+        var httpClient = new HttpClient(signing, disposeHandler: true) {
             Timeout = Timeout.InfiniteTimeSpan
         };
         httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("PanelFleet/0.1");
@@ -48,10 +44,8 @@ public sealed class PanelClientFactory : IPanelClientFactory
             _loggerFactory.CreateLogger<PanelClient>());
     }
 
-    private SocketsHttpHandler CreatePrimaryHandler(NodeDescriptor node)
-    {
-        var handler = new SocketsHttpHandler
-        {
+    private SocketsHttpHandler CreatePrimaryHandler(NodeDescriptor node) {
+        var handler = new SocketsHttpHandler {
             AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.GZip
                 | DecompressionMethods.Deflate
@@ -61,28 +55,23 @@ public sealed class PanelClientFactory : IPanelClientFactory
             MaxConnectionsPerServer = _options.MaxConnectionsPerServer
         };
 
-        if (node.TlsPolicy == TlsPolicy.AllowSelfSigned)
-        {
+        if (node.TlsPolicy == TlsPolicy.AllowSelfSigned) {
             handler.SslOptions.RemoteCertificateValidationCallback = static (_, _, _, _) => true;
         }
 
         return handler;
     }
 
-    private static void ValidateOptions(PanelHttpOptions options)
-    {
-        if (options.RequestTimeout <= TimeSpan.Zero)
-        {
+    private static void ValidateOptions(PanelHttpOptions options) {
+        if (options.RequestTimeout <= TimeSpan.Zero) {
             throw new ArgumentOutOfRangeException(nameof(options), "RequestTimeout 必须大于 0。");
         }
 
-        if (options.ConnectTimeout <= TimeSpan.Zero)
-        {
+        if (options.ConnectTimeout <= TimeSpan.Zero) {
             throw new ArgumentOutOfRangeException(nameof(options), "ConnectTimeout 必须大于 0。");
         }
 
-        if (options.MaxConnectionsPerServer <= 0)
-        {
+        if (options.MaxConnectionsPerServer <= 0) {
             throw new ArgumentOutOfRangeException(nameof(options), "MaxConnectionsPerServer 必须大于 0。");
         }
     }

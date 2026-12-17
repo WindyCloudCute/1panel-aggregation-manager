@@ -2,16 +2,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
 using PanelFleet.Client.UnitTests.Overview;
-using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Operations;
 
-public sealed class WriteOperationServiceTests
-{
-    private sealed class Harness
-    {
-        public Harness(Action<OperationOptions>? configure = null, params NodeRecord[] nodes)
-        {
+public sealed class WriteOperationServiceTests {
+    private sealed class Harness {
+        public Harness(Action<OperationOptions>? configure = null, params NodeRecord[] nodes) {
             NodeStore.Nodes.AddRange(nodes);
             Options = new OperationOptions();
             configure?.Invoke(Options);
@@ -51,8 +47,7 @@ public sealed class WriteOperationServiceTests
     private static readonly ActorInfo Actor = OperationTestData.Actor();
 
     [Fact]
-    public async Task Preview_BatchHighRisk_RequiresTypedConfirmationWithNodeCount()
-    {
+    public async Task Preview_BatchHighRisk_RequiresTypedConfirmationWithNodeCount() {
         var nodeA = OperationTestData.Node("node-a");
         var nodeB = OperationTestData.Node("node-b");
         var harness = new Harness(null, nodeA, nodeB);
@@ -67,8 +62,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Preview_SingleCriticalRisk_UsesNodeNameAsConfirmText()
-    {
+    public async Task Preview_SingleCriticalRisk_UsesNodeNameAsConfirmText() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
         harness.Handler.Risk = OperationRisk.Critical;
@@ -80,8 +74,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Preview_LowRisk_DoesNotRequireTypedConfirmation()
-    {
+    public async Task Preview_LowRisk_DoesNotRequireTypedConfirmation() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
 
@@ -93,8 +86,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Preview_UnknownKind_ThrowsNotSupported()
-    {
+    public async Task Preview_UnknownKind_ThrowsNotSupported() {
         var harness = new Harness();
 
         var exception = await Assert.ThrowsAsync<OperationNotSupportedException>(
@@ -107,8 +99,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Preview_NoNodes_ThrowsValidation()
-    {
+    public async Task Preview_NoNodes_ThrowsValidation() {
         var harness = new Harness();
 
         await Assert.ThrowsAsync<OperationValidationException>(
@@ -116,8 +107,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Preview_DisabledNode_ThrowsValidation()
-    {
+    public async Task Preview_DisabledNode_ThrowsValidation() {
         var node = OperationTestData.Node("disabled-node", enabled: false);
         var harness = new Harness(null, node);
 
@@ -126,8 +116,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Preview_TooManyNodes_ThrowsValidation()
-    {
+    public async Task Preview_TooManyNodes_ThrowsValidation() {
         var nodes = new[]
         {
             OperationTestData.Node("node-a"),
@@ -141,8 +130,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_TypedConfirmationMismatch_RejectedAndAudited()
-    {
+    public async Task Execute_TypedConfirmationMismatch_RejectedAndAudited() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
         harness.Handler.Risk = OperationRisk.High;
@@ -159,8 +147,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_TokenIsSingleUse()
-    {
+    public async Task Execute_TokenIsSingleUse() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
         var preview = await harness.Service.PreviewAsync(harness.Invocation(node), Actor, default);
@@ -173,8 +160,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_Success_AuditsEachNodeAndStoresHistory()
-    {
+    public async Task Execute_Success_AuditsEachNodeAndStoresHistory() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
         var preview = await harness.Service.PreviewAsync(harness.Invocation(node), Actor, default);
@@ -193,8 +179,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_BatchStopsAfterFailure()
-    {
+    public async Task Execute_BatchStopsAfterFailure() {
         var nodeA = OperationTestData.Node("node-a");
         var nodeB = OperationTestData.Node("node-b");
         var harness = new Harness(null, nodeA, nodeB);
@@ -220,8 +205,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_DuplicateWithinWindow_Rejected()
-    {
+    public async Task Execute_DuplicateWithinWindow_Rejected() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
 
@@ -237,8 +221,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_TokenBoundToActor()
-    {
+    public async Task Execute_TokenBoundToActor() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
         var preview = await harness.Service.PreviewAsync(harness.Invocation(node), Actor, default);
@@ -252,8 +235,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_ExpiredToken_Rejected()
-    {
+    public async Task Execute_ExpiredToken_Rejected() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(options => options.ConfirmationTtlSeconds = 60, node);
         var preview = await harness.Service.PreviewAsync(harness.Invocation(node), Actor, default);
@@ -267,8 +249,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_NodeLocked_BatchStopped()
-    {
+    public async Task Execute_NodeLocked_BatchStopped() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(options => options.NodeLockTimeoutSeconds = 1, node);
         using var lease = await harness.Guards.TryAcquireNodeAsync(node.Id, TimeSpan.FromSeconds(1), default);
@@ -283,8 +264,7 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public async Task Execute_HandlerException_RecordedAsFailedStep()
-    {
+    public async Task Execute_HandlerException_RecordedAsFailedStep() {
         var node = OperationTestData.Node("node-a");
         var harness = new Harness(null, node);
         harness.Handler.Execute = (_, _) => throw new InvalidOperationException("模拟异常");
@@ -298,13 +278,92 @@ public sealed class WriteOperationServiceTests
     }
 
     [Fact]
-    public void Parameters_MissingRequiredValue_ThrowsValidation()
-    {
+    public async Task Execute_ReportsPendingRunningAndCompletedProgress() {
+        var nodeA = OperationTestData.Node("node-a");
+        var nodeB = OperationTestData.Node("node-b");
+        var harness = new Harness(null, nodeA, nodeB);
+        var progress = new CollectingProgress();
+        var preview = await harness.Service.PreviewAsync(harness.Invocation(nodeA, nodeB), Actor, default);
+
+        var execution = await harness.Service.ExecuteAsync(preview.TokenId, null, Actor, default, progress);
+
+        Assert.Equal(execution.Id, progress.Snapshots[0].OperationId);
+        Assert.Equal(
+            [OperationProgressState.Pending, OperationProgressState.Pending],
+            progress.Snapshots[0].Steps.Select(step => step.State));
+        Assert.Contains(progress.Snapshots, snapshot =>
+            snapshot.Steps[0].State == OperationProgressState.Running
+            && snapshot.Steps[1].State == OperationProgressState.Pending);
+        Assert.Contains(progress.Snapshots, snapshot =>
+            snapshot.Steps[0].State == OperationProgressState.Succeeded
+            && snapshot.Steps[1].State == OperationProgressState.Pending);
+        Assert.Equal(
+            [OperationProgressState.Succeeded, OperationProgressState.Succeeded],
+            progress.Snapshots[^1].Steps.Select(step => step.State));
+        Assert.Equal(2, progress.Snapshots[^1].FinishedCount);
+        Assert.Equal(2, progress.Snapshots[^1].TotalCount);
+        // 已发布快照不能被后续节点的执行覆盖。
+        Assert.All(progress.Snapshots[0].Steps,
+            step => Assert.Equal(OperationProgressState.Pending, step.State));
+    }
+
+    [Fact]
+    public async Task Execute_BatchFailure_ProgressMarksRemainingNodesSkipped() {
+        var nodeA = OperationTestData.Node("node-a");
+        var nodeB = OperationTestData.Node("node-b");
+        var harness = new Harness(null, nodeA, nodeB);
+        harness.Handler.Execute = (context, _) => Task.FromResult(new OperationStepResult(
+            context.Node.Id,
+            context.Node.Name,
+            false,
+            "模拟失败",
+            null,
+            null,
+            null,
+            TimeSpan.Zero));
+        var progress = new CollectingProgress();
+        var preview = await harness.Service.PreviewAsync(harness.Invocation(nodeA, nodeB), Actor, default);
+
+        await harness.Service.ExecuteAsync(preview.TokenId, null, Actor, default, progress);
+
+        var last = progress.Snapshots[^1].Steps;
+        Assert.Equal(OperationProgressState.Failed, last[0].State);
+        Assert.Equal("模拟失败", last[0].Message);
+        Assert.Equal(OperationProgressState.Skipped, last[1].State);
+        Assert.Contains("执行失败", last[1].Message, StringComparison.Ordinal);
+        Assert.Equal(2, progress.Snapshots[^1].FinishedCount);
+    }
+
+    [Fact]
+    public async Task Execute_ProgressObserverThrows_DoesNotAffectOperation() {
+        var node = OperationTestData.Node("node-a");
+        var harness = new Harness(null, node);
+        var preview = await harness.Service.PreviewAsync(harness.Invocation(node), Actor, default);
+
+        var execution = await harness.Service.ExecuteAsync(
+            preview.TokenId, null, Actor, default, new ThrowingProgress());
+
+        Assert.Equal(OperationStatus.Succeeded, execution.Status);
+        Assert.True(execution.Steps[0].Success);
+    }
+
+    [Fact]
+    public void Parameters_MissingRequiredValue_ThrowsValidation() {
         var parameters = OperationParameters.From(null);
 
         var exception = Assert.Throws<OperationValidationException>(
             () => parameters.RequireString("name", "容器名"));
 
         Assert.Contains("容器名", exception.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class CollectingProgress : IProgress<OperationProgress> {
+        public List<OperationProgress> Snapshots { get; } = [];
+
+        public void Report(OperationProgress value) => Snapshots.Add(value);
+    }
+
+    private sealed class ThrowingProgress : IProgress<OperationProgress> {
+        public void Report(OperationProgress value) => throw new InvalidOperationException("观察者故障");
     }
 }

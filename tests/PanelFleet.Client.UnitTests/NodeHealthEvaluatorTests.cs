@@ -3,11 +3,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests;
 
-public sealed class NodeHealthEvaluatorTests
-{
+public sealed class NodeHealthEvaluatorTests {
     [Fact]
-    public void NoError_IsOnline()
-    {
+    public void NoError_IsOnline() {
         var (status, message) = NodeHealthEvaluator.Evaluate(null);
 
         Assert.Equal(NodeHealth.Online, status);
@@ -24,8 +22,7 @@ public sealed class NodeHealthEvaluatorTests
     [InlineData(PanelErrorKind.Unsupported, NodeHealth.Degraded)]
     [InlineData(PanelErrorKind.Protocol, NodeHealth.Degraded)]
     [InlineData(PanelErrorKind.PanelServerError, NodeHealth.Degraded)]
-    public void ErrorKind_MapsToExpectedStatus(PanelErrorKind kind, NodeHealth expected)
-    {
+    public void ErrorKind_MapsToExpectedStatus(PanelErrorKind kind, NodeHealth expected) {
         var (status, message) = NodeHealthEvaluator.Evaluate(new PanelError(kind, "boom"));
 
         Assert.Equal(expected, status);

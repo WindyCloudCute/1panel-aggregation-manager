@@ -1,5 +1,4 @@
 using System.Text.Json;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Cronjobs;
 using PanelFleet.Client.Dto.Resources;
@@ -12,11 +11,9 @@ namespace PanelFleet.Client.ContractTests;
 /// search / load-info 使用共享假面板已内置的 P4 计划任务路由；
 /// 记录/日志/周期/分组/写路由通过 FakePanelOptions.JsonRoutes 扩展。
 /// </summary>
-public sealed class CronjobContractTests
-{
+public sealed class CronjobContractTests {
     [Fact]
-    public async Task CronjobsSearch_UsesSharedFakeFixture_AndSendsRequiredParameters()
-    {
+    public async Task CronjobsSearch_UsesSharedFakeFixture_AndSendsRequiredParameters() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -48,8 +45,7 @@ public sealed class CronjobContractTests
     }
 
     [Fact]
-    public async Task CronjobLoadInfo_UsesSharedFakeFixture()
-    {
+    public async Task CronjobLoadInfo_UsesSharedFakeFixture() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -67,12 +63,9 @@ public sealed class CronjobContractTests
     }
 
     [Fact]
-    public async Task CronjobRecordsSearch_BusinessError_MapsToPanelError()
-    {
-        var options = new FakePanelOptions
-        {
-            RawJsonRoutes = new Dictionary<string, string>
-            {
+    public async Task CronjobRecordsSearch_BusinessError_MapsToPanelError() {
+        var options = new FakePanelOptions {
+            RawJsonRoutes = new Dictionary<string, string> {
                 [CronjobRoutes.RecordsSearch] = """{"code":500,"message":"服务错误: record not found","data":null}"""
             }
         };
@@ -90,12 +83,9 @@ public sealed class CronjobContractTests
     }
 
     [Fact]
-    public async Task CronjobRecordsAndLog_MapFields()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CronjobRecordsAndLog_MapFields() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [CronjobRoutes.RecordsSearch] = """
                     {"total":1,"items":[{"id":11,"cronjobID":5,"taskID":"task-1","startTime":"2026-11-17 01:30:00","interval":12.5,"status":"Success","message":"ok","targetPath":"/tmp"}]}
                     """,
@@ -124,12 +114,9 @@ public sealed class CronjobContractTests
     }
 
     [Fact]
-    public async Task CronjobNext_ReturnsTimeList()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CronjobNext_ReturnsTimeList() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [CronjobRoutes.Next] = """["2026-11-17 02:30:00","2026-11-18 02:30:00"]"""
             }
         };
@@ -145,12 +132,9 @@ public sealed class CronjobContractTests
     }
 
     [Fact]
-    public async Task CronjobGroups_ReturnsGroupItems()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CronjobGroups_ReturnsGroupItems() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [CronjobRoutes.GroupsSearch] = """
                     [{"id":7,"name":"备份","type":"cronjob","isDefault":true},{"id":1,"name":"Default","type":"website","isDefault":true}]
                     """
@@ -169,12 +153,9 @@ public sealed class CronjobContractTests
     }
 
     [Fact]
-    public async Task CronjobWriteRoutes_AcceptExpectedBodies()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CronjobWriteRoutes_AcceptExpectedBodies() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [CronjobRoutes.Create] = "{}",
                 [CronjobRoutes.Update] = "{}",
                 [CronjobRoutes.Delete] = "{}",
@@ -186,8 +167,7 @@ public sealed class CronjobContractTests
         await server.StartAsync();
         var client = CreateClient(server, options);
 
-        var create = await client.PostAsync<JsonElement>(CronjobRoutes.Create, new
-        {
+        var create = await client.PostAsync<JsonElement>(CronjobRoutes.Create, new {
             name = "job-a",
             type = "shell",
             spec = "30 1 * * 1",
@@ -199,8 +179,7 @@ public sealed class CronjobContractTests
         });
         Assert.True(create.IsSuccess);
 
-        var update = await client.PostAsync<JsonElement>(CronjobRoutes.Update, new
-        {
+        var update = await client.PostAsync<JsonElement>(CronjobRoutes.Update, new {
             id = 3,
             name = "job-a",
             type = "snapshot",
@@ -229,11 +208,9 @@ public sealed class CronjobContractTests
         Assert.Contains("\"id\":1", server.GetLastRequestBody(CronjobRoutes.Handle)!, StringComparison.Ordinal);
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options) {
         var factory = new PanelClientFactory(
-            new PanelHttpOptions
-            {
+            new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromSeconds(5),
                 ConnectTimeout = TimeSpan.FromSeconds(2)
             },

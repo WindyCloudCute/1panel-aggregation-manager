@@ -14,15 +14,56 @@
             <div class="operation-modal-body">
                 <p class="operation-summary">@Preview.Summary</p>
 
-                <div class="operation-targets">
-                    <div class="muted small">目标节点（@Preview.Targets.Count）</div>
-                    <ul>
-                        @foreach (var target in Preview.Targets)
+                @if (Progress is not null)
+                {
+                    <section class="operation-progress" aria-live="polite">
+                        <div class="operation-progress-head">
+                            <span class="operation-progress-title">执行进度</span>
+                            <span class="operation-progress-count muted small">已完成 @Progress.FinishedCount / @Progress.TotalCount 个节点</span>
+                        </div>
+                        <div class="operation-progress-bar"
+                             role="progressbar"
+                             aria-label="按节点执行进度"
+                             aria-valuemin="0"
+                             aria-valuemax="@Progress.TotalCount"
+                             aria-valuenow="@Progress.FinishedCount">
+                            <div class="operation-progress-fill" style="@($"width: {ProgressPercent}%")"></div>
+                        </div>
+                        @if (RunningNodeName is { } runningNodeName)
                         {
-                            <li>@target.NodeName</li>
+                            <div class="operation-progress-current">正在执行：<strong>@runningNodeName</strong></div>
                         }
-                    </ul>
-                </div>
+                        else if (Progress.TotalCount > 0 && Progress.FinishedCount == Progress.TotalCount)
+                        {
+                            <div class="operation-progress-current">所有节点已执行完毕，正在整理执行结果…</div>
+                        }
+                        <ul class="operation-progress-list">
+                            @foreach (var step in Progress.Steps)
+                            {
+                                <li class="operation-progress-row">
+                                    <span class="operation-progress-node">@step.NodeName</span>
+                                    <span class="operation-progress-state @StateClass(step.State)">@StateLabel(step.State)</span>
+                                    @if (step.State != OperationProgressState.Pending && !string.IsNullOrWhiteSpace(step.Message))
+                                    {
+                                        <span class="operation-progress-message">@step.Message</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+                else
+                {
+                    <div class="operation-targets">
+                        <div class="muted small">目标节点（@Preview.Targets.Count）</div>
+                        <ul>
+                            @foreach (var target in Preview.Targets)
+                            {
+                                <li>@target.NodeName</li>
+                            }
+                        </ul>
+                    </div>
+                }
 
                 @if (Preview.Warnings.Count > 0)
                 {
@@ -63,7 +104,7 @@
             <div class="operation-modal-footer">
                 <button type="button" class="btn" @onclick="CancelAsync" disabled="@Busy">取消</button>
                 <button type="button" class="btn btn-danger" @onclick="ConfirmAsync" disabled="@(!CanConfirm)">
-                    @(Busy ? "执行中…" : "确认执行")
+                    @ConfirmButtonText
                 </button>
             </div>
         </div>
@@ -81,10 +122,28 @@
     public bool Busy { get; set; }
 
     [Parameter]
+    public OperationProgress? Progress { get; set; }
+
+    [Parameter]
     public EventCallback<string?> OnConfirm { get; set; }
 
     [Parameter]
     public EventCallback OnCancel { get; set; }
+
+    private int ProgressPercent =>
+        Progress is null || Progress.TotalCount == 0
+            ? 0
+            : (int)Math.Round(Progress.FinishedCount * 100d / Progress.TotalCount);
+
+    private string? RunningNodeName =>
+        Progress?.Steps.FirstOrDefault(static step => step.State == OperationProgressState.Running)?.NodeName;
+
+    private string ConfirmButtonText =>
+        !Busy
+            ? "确认执行"
+            : Progress is { } progress
+                ? $"执行中 {progress.FinishedCount}/{progress.TotalCount}"
+                : "执行中…";
 
     private bool CanConfirm =>
         !Busy
@@ -105,4 +164,22 @@
     private Task ConfirmAsync() => CanConfirm ? OnConfirm.InvokeAsync(_typedText?.Trim()) : Task.CompletedTask;
 
     private Task CancelAsync() => Busy ? Task.CompletedTask : OnCancel.InvokeAsync();
+
+    private static string StateLabel(OperationProgressState state) => state switch
+    {
+        OperationProgressState.Pending => "等待执行",
+        OperationProgressState.Running => "执行中",
+        OperationProgressState.Succeeded => "成功",
+        OperationProgressState.Failed => "失败",
+        _ => "未执行"
+    };
+
+    private static string StateClass(OperationProgressState state) => state switch
+    {
+        OperationProgressState.Pending => "state-pending",
+        OperationProgressState.Running => "state-running",
+        OperationProgressState.Succeeded => "state-succeeded",
+        OperationProgressState.Failed => "state-failed",
+        _ => "state-skipped"
+    };
 }

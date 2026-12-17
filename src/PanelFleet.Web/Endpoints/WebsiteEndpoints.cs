@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using PanelFleet.Application;
 using PanelFleet.Application.Websites;
 using PanelFleet.Domain.Model;
@@ -9,10 +6,8 @@ using PanelFleet.Web.Auth;
 namespace PanelFleet.Web.Endpoints;
 
 /// <summary>P7 网站管理只读查询端点（Admin only）。写操作统一走 /api/operations 内核。</summary>
-public static class WebsiteEndpoints
-{
-    public static IEndpointRouteBuilder MapWebsiteEndpoints(this IEndpointRouteBuilder app)
-    {
+public static class WebsiteEndpoints {
+    public static IEndpointRouteBuilder MapWebsiteEndpoints(this IEndpointRouteBuilder app) {
         var websites = app.MapGroup("/api/websites").RequireAuthorization(AuthSetup.AdminPolicy);
 
         websites.MapGet(
@@ -104,20 +99,13 @@ public static class WebsiteEndpoints
         return app;
     }
 
-    private static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action)
-    {
-        try
-        {
+    private static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action) {
+        try {
             return await action().ConfigureAwait(false);
-        }
-        catch (NodeNotFoundException exception)
-        {
+        } catch (NodeNotFoundException exception) {
             return Results.NotFound(new { message = exception.Message });
-        }
-        catch (WebsiteException exception)
-        {
-            var statusCode = exception.Error.Kind switch
-            {
+        } catch (WebsiteException exception) {
+            var statusCode = exception.Error.Kind switch {
                 PanelErrorKind.Validation => StatusCodes.Status400BadRequest,
                 PanelErrorKind.NotFound => StatusCodes.Status404NotFound,
                 PanelErrorKind.Canceled => StatusCodes.Status408RequestTimeout,

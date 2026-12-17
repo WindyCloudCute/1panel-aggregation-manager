@@ -7,8 +7,7 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.Websites;
 
 /// <summary>申请 SSL 证书（<c>ssl.apply</c>）：Medium；调用 <c>POST websites/ssl/obtain</c>。</summary>
-public sealed class SslApplyHandler : WebsiteOperationHandlerBase
-{
+public sealed class SslApplyHandler : WebsiteOperationHandlerBase {
     public override string Kind => "ssl.apply";
 
     protected override string TitlePrefix => "申请 SSL 证书";
@@ -20,8 +19,7 @@ public sealed class SslApplyHandler : WebsiteOperationHandlerBase
     private sealed record Arguments(long SslId, string? PrimaryDomain, bool SkipDnsCheck);
 
     /// <summary>证书申请不绑定某个网站（目标为证书），因此不使用基类的网站目标解析。</summary>
-    public override Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public override Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = Read(context.Parameters);
         var certificate = arguments.PrimaryDomain ?? $"证书 #{arguments.SslId.ToString(CultureInfo.InvariantCulture)}";
@@ -34,8 +32,7 @@ public sealed class SslApplyHandler : WebsiteOperationHandlerBase
             "申请失败不会自动清理证书记录，可重新申请或删除证书。"
         };
 
-        if (context.Nodes.Count > 1)
-        {
+        if (context.Nodes.Count > 1) {
             warnings.Add("批量申请按节点顺序执行，某节点失败后停止后续节点；已执行节点不会回滚。");
         }
 
@@ -57,13 +54,11 @@ public sealed class SslApplyHandler : WebsiteOperationHandlerBase
 
     public override async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = Read(context.Parameters);
 
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["ID"] = arguments.SslId,
             ["skipDNSCheck"] = arguments.SkipDnsCheck
         };
@@ -80,8 +75,7 @@ public sealed class SslApplyHandler : WebsiteOperationHandlerBase
             arguments.SslId.ToString(CultureInfo.InvariantCulture));
     }
 
-    private static Arguments Read(OperationParameters parameters)
-    {
+    private static Arguments Read(OperationParameters parameters) {
         var sslId = WebsiteOperationParameters.RequireInt64(parameters, "sslId", "SSL 证书 ID（sslId）");
         return new Arguments(
             sslId,
@@ -93,8 +87,7 @@ public sealed class SslApplyHandler : WebsiteOperationHandlerBase
 }
 
 /// <summary>部署 SSL 证书到网站（<c>ssl.deploy</c>）：High；调用 <c>POST websites/{id}/https</c>。</summary>
-public sealed class SslDeployHandler : WebsiteOperationHandlerBase
-{
+public sealed class SslDeployHandler : WebsiteOperationHandlerBase {
     public override string Kind => "ssl.deploy";
 
     protected override string TitlePrefix => "部署 SSL 证书";
@@ -118,8 +111,7 @@ public sealed class SslDeployHandler : WebsiteOperationHandlerBase
         "启用 HTTPS 后请确保节点 443 端口可访问，并在 1Panel 中检查 HTTP 跳转方式。"
     ];
 
-    protected override string BuildSummary(OperationPlanContext context, WebsiteTarget target)
-    {
+    protected override string BuildSummary(OperationPlanContext context, WebsiteTarget target) {
         var arguments = Read(context.Parameters);
         var certificate = arguments.PrimaryDomain ?? $"证书 #{arguments.SslId.ToString(CultureInfo.InvariantCulture)}";
         return $"在 {context.Nodes.Count} 个节点把 {certificate} 部署到网站 {target.DisplayName}"
@@ -128,13 +120,11 @@ public sealed class SslDeployHandler : WebsiteOperationHandlerBase
 
     public override async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = Read(context.Parameters);
 
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["websiteId"] = arguments.WebsiteId,
             ["enable"] = arguments.Enable,
             ["websiteSSLId"] = arguments.SslId,
@@ -155,8 +145,7 @@ public sealed class SslDeployHandler : WebsiteOperationHandlerBase
             context,
             result,
             $"证书部署指令已提交（网站 ID {arguments.WebsiteId.ToString(CultureInfo.InvariantCulture)}，证书 ID {arguments.SslId.ToString(CultureInfo.InvariantCulture)}）。",
-            new JsonObject
-            {
+            new JsonObject {
                 ["websiteId"] = arguments.WebsiteId,
                 ["websiteSSLId"] = arguments.SslId,
                 ["httpConfig"] = arguments.HttpConfig,
@@ -165,19 +154,16 @@ public sealed class SslDeployHandler : WebsiteOperationHandlerBase
             WebsiteTargetId(arguments.WebsiteId));
     }
 
-    private static Arguments Read(OperationParameters parameters)
-    {
+    private static Arguments Read(OperationParameters parameters) {
         var target = WebsiteOperationParameters.ReadTarget(parameters);
         var sslId = WebsiteOperationParameters.RequireInt64(parameters, "sslId", "SSL 证书 ID（sslId）");
         var httpConfig = WebsiteOperationParameters.ValidateHttpConfig(parameters.GetString("httpConfig"));
         var protocols = parameters.GetStringArray("SSLProtocol");
-        if (protocols.Count == 0)
-        {
+        if (protocols.Count == 0) {
             protocols = parameters.GetStringArray("sslProtocols");
         }
 
-        if (protocols.Count == 0)
-        {
+        if (protocols.Count == 0) {
             protocols = ["TLSv1.2", "TLSv1.3"];
         }
 

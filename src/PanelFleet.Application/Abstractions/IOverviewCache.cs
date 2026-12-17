@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Abstractions;
 
 /// <summary>进程内总览快照缓存（单例，线程安全）。</summary>
-public interface IOverviewCache
-{
+public interface IOverviewCache {
     OverviewCacheSnapshot GetSnapshot();
 
     /// <summary>

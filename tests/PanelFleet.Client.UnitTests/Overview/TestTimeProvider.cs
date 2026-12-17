@@ -1,11 +1,9 @@
 namespace PanelFleet.Client.UnitTests.Overview;
 
-internal sealed class TestTimeProvider : TimeProvider
-{
+internal sealed class TestTimeProvider : TimeProvider {
     private DateTimeOffset _utcNow;
 
-    public TestTimeProvider(DateTimeOffset utcNow)
-    {
+    public TestTimeProvider(DateTimeOffset utcNow) {
         _utcNow = utcNow;
     }
 

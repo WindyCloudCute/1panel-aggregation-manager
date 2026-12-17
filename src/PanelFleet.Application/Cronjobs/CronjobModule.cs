@@ -4,18 +4,15 @@ using PanelFleet.Application.Operations;
 namespace PanelFleet.Application.Cronjobs;
 
 /// <summary>P9 计划任务模块 DI 扩展：只读服务 + 6 个写操作处理器。</summary>
-public static class CronjobModule
-{
+public static class CronjobModule {
     /// <summary>
     /// 注册计划任务模块。由组合根（Program.cs/Application.DependencyInjection）调用；
     /// 集成测试可能重复调用，已注册 <see cref="CronjobOptions"/> 时直接返回（幂等）。
     /// </summary>
-    public static IServiceCollection AddCronjobModule(this IServiceCollection services)
-    {
+    public static IServiceCollection AddCronjobModule(this IServiceCollection services) {
         ArgumentNullException.ThrowIfNull(services);
 
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(CronjobOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(CronjobOptions))) {
             return services;
         }
 

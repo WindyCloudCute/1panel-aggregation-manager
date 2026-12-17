@@ -11,8 +11,7 @@ public sealed record OperationConfirmation(
     OperationPreview Preview,
     DateTimeOffset ExpiresAt);
 
-public interface IConfirmationStore
-{
+public interface IConfirmationStore {
     OperationConfirmation Create(
         OperationInvocation invocation,
         OperationPlan plan,
@@ -29,8 +28,7 @@ public interface IConfirmationStore
 }
 
 /// <summary>内存确认存储：单次有效、TTL 过期、绑定操作者。进程重启后全部失效。</summary>
-public sealed class ConfirmationStore : IConfirmationStore
-{
+public sealed class ConfirmationStore : IConfirmationStore {
     private readonly ConcurrentDictionary<Guid, OperationConfirmation> _items = new();
     private readonly TimeProvider _timeProvider;
     private int _sweepCounter;
@@ -44,8 +42,7 @@ public sealed class ConfirmationStore : IConfirmationStore
         OperationPlan plan,
         string actorKey,
         OperationPreview preview,
-        DateTimeOffset expiresAt)
-    {
+        DateTimeOffset expiresAt) {
         var confirmation = new OperationConfirmation(
             preview.TokenId,
             invocation,
@@ -59,15 +56,12 @@ public sealed class ConfirmationStore : IConfirmationStore
         return confirmation;
     }
 
-    public OperationConfirmation? TryConsume(Guid tokenId, string actorKey, DateTimeOffset now)
-    {
-        if (!_items.TryRemove(tokenId, out var confirmation))
-        {
+    public OperationConfirmation? TryConsume(Guid tokenId, string actorKey, DateTimeOffset now) {
+        if (!_items.TryRemove(tokenId, out var confirmation)) {
             return null;
         }
 
-        if (confirmation.ExpiresAt <= now)
-        {
+        if (confirmation.ExpiresAt <= now) {
             return null;
         }
 
@@ -79,19 +73,15 @@ public sealed class ConfirmationStore : IConfirmationStore
             ? confirmation
             : null;
 
-    private void SweepExpired()
-    {
+    private void SweepExpired() {
         // 每 32 次创建清理一次，避免每次都全量遍历。
-        if (Interlocked.Increment(ref _sweepCounter) % 32 != 0)
-        {
+        if (Interlocked.Increment(ref _sweepCounter) % 32 != 0) {
             return;
         }
 
         var now = _timeProvider.GetUtcNow();
-        foreach (var pair in _items)
-        {
-            if (pair.Value.ExpiresAt <= now)
-            {
+        foreach (var pair in _items) {
+            if (pair.Value.ExpiresAt <= now) {
                 _items.TryRemove(pair.Key, out _);
             }
         }

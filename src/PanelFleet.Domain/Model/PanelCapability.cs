@@ -1,8 +1,7 @@
 namespace PanelFleet.Domain.Model;
 
 /// <summary>1Panel 能力位标志。</summary>
-public static class PanelCapability
-{
+public static class PanelCapability {
     public const int None = 0;
 
     public const int Dashboard = 1;

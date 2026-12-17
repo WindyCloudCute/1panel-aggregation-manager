@@ -1,15 +1,10 @@
 using PanelFleet.Application.Logs;
-using PanelFleet.Client;
-using PanelFleet.Client.Dto.Logs;
-using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Logs;
 
-public sealed class LogServiceTests
-{
+public sealed class LogServiceTests {
     [Fact]
-    public async Task PanelOperation_MapsFieldsAndFiltersByKeyword()
-    {
+    public async Task PanelOperation_MapsFieldsAndFiltersByKeyword() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -36,13 +31,11 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task PanelOperation_LimitTruncatesRows()
-    {
+    public async Task PanelOperation_LimitTruncatesRows() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
-        for (var index = 0; index < 3; index++)
-        {
+        for (var index = 0; index < 3; index++) {
             script.OperationItems.Add(LogTestData.Operation("操作 " + index));
         }
 
@@ -57,8 +50,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task PanelLogin_MapsLoginEntryAndAppliesTimeRange()
-    {
+    public async Task PanelLogin_MapsLoginEntryAndAppliesTimeRange() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -83,8 +75,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task System_MapsItemsAndReportsHasMore()
-    {
+    public async Task System_MapsItemsAndReportsHasMore() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -111,8 +102,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task System_KeywordIsSentToNodeAndAlsoFilteredLocally()
-    {
+    public async Task System_KeywordIsSentToNodeAndAlsoFilteredLocally() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -130,8 +120,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task System_NodeFailureIsIsolated()
-    {
+    public async Task System_NodeFailureIsIsolated() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         harness.AddNode("node-b");
@@ -152,8 +141,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Container_ReadsLinesAndAppliesLimit()
-    {
+    public async Task Container_ReadsLinesAndAppliesLimit() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         harness.ContainerFactory.Script("node-a").Lines = ["a", "b", "c", "d"];
@@ -174,8 +162,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Container_RequiresContainerName()
-    {
+    public async Task Container_RequiresContainerName() {
         var harness = new LogHarness();
         var node = harness.AddNode("node-a");
 
@@ -186,8 +173,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Website_ResolvesDomainThenReadsLog()
-    {
+    public async Task Website_ResolvesDomainThenReadsLog() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -211,8 +197,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Website_ErrorLogType_IsMapped()
-    {
+    public async Task Website_ErrorLogType_IsMapped() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -232,8 +217,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Website_UnknownDomain_ReportsNodeFailure()
-    {
+    public async Task Website_UnknownDomain_ReportsNodeFailure() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
 
@@ -247,8 +231,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Website_RequiresWebsiteParameter()
-    {
+    public async Task Website_RequiresWebsiteParameter() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
 
@@ -257,8 +240,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Query_UnknownNode_ThrowsNotFound()
-    {
+    public async Task Query_UnknownNode_ThrowsNotFound() {
         var harness = new LogHarness();
 
         await Assert.ThrowsAsync<LogNodeNotFoundException>(
@@ -268,8 +250,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Query_DisabledNode_ThrowsNotFound()
-    {
+    public async Task Query_DisabledNode_ThrowsNotFound() {
         var harness = new LogHarness();
         var node = harness.AddNode("node-a", enabled: false);
 
@@ -280,8 +261,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Query_NoEnabledNodes_ReturnsEmptyResult()
-    {
+    public async Task Query_NoEnabledNodes_ReturnsEmptyResult() {
         var harness = new LogHarness();
 
         var result = await harness.Service.QueryAsync(new LogQuery(LogScope.Panel), CancellationToken.None);
@@ -292,8 +272,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Query_StartAfterEnd_ThrowsValidation()
-    {
+    public async Task Query_StartAfterEnd_ThrowsValidation() {
         var harness = new LogHarness();
         var now = DateTimeOffset.UtcNow;
 
@@ -304,8 +283,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task Query_LimitIsClampedToMaxLines()
-    {
+    public async Task Query_LimitIsClampedToMaxLines() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
 
@@ -317,8 +295,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task GetFilterOptions_UnionsServicesAndCountsFailures()
-    {
+    public async Task GetFilterOptions_UnionsServicesAndCountsFailures() {
         var harness = new LogHarness();
         harness.AddNode("node-a");
         harness.AddNode("node-b");
@@ -335,8 +312,7 @@ public sealed class LogServiceTests
     }
 
     [Fact]
-    public async Task GetFilterOptions_UnknownNode_ThrowsNotFound()
-    {
+    public async Task GetFilterOptions_UnknownNode_ThrowsNotFound() {
         var harness = new LogHarness();
 
         await Assert.ThrowsAsync<LogNodeNotFoundException>(

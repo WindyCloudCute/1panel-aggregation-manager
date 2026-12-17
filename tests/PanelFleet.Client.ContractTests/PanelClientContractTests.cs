@@ -4,11 +4,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.ContractTests;
 
-public sealed class PanelClientContractTests
-{
+public sealed class PanelClientContractTests {
     [Fact]
-    public async Task HmacOnly_Succeeds()
-    {
+    public async Task HmacOnly_Succeeds() {
         var options = new FakePanelOptions { AcceptMd5 = false };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -23,8 +21,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task CapabilityProbe_ReturnsPanelVersion()
-    {
+    public async Task CapabilityProbe_ReturnsPanelVersion() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -39,8 +36,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task Md5Only_FallsBackAndSucceeds()
-    {
+    public async Task Md5Only_FallsBackAndSucceeds() {
         var options = new FakePanelOptions { AcceptHmac = false };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -54,8 +50,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task ClockSkew_IsCorrectedByDateHeader()
-    {
+    public async Task ClockSkew_IsCorrectedByDateHeader() {
         var options = new FakePanelOptions { RejectFirstRequest = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -69,8 +64,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task WrongApiKey_ReturnsUnauthorized()
-    {
+    public async Task WrongApiKey_ReturnsUnauthorized() {
         var options = new FakePanelOptions { RejectAll = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -85,8 +79,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task BusinessError_ReturnsPanelServerError()
-    {
+    public async Task BusinessError_ReturnsPanelServerError() {
         var options = new FakePanelOptions { BusinessErrorCode = 500 };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -101,8 +94,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task GzipResponse_IsDecoded()
-    {
+    public async Task GzipResponse_IsDecoded() {
         var options = new FakePanelOptions { UseGzip = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -116,8 +108,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task Redirect_IsMappedToProtocolError()
-    {
+    public async Task Redirect_IsMappedToProtocolError() {
         var options = new FakePanelOptions { Redirect = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -132,8 +123,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task MalformedJson_IsMappedToProtocolError()
-    {
+    public async Task MalformedJson_IsMappedToProtocolError() {
         var options = new FakePanelOptions { MalformedJson = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -147,8 +137,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task HtmlResponse_IsMappedToProtocolErrorWithHint()
-    {
+    public async Task HtmlResponse_IsMappedToProtocolErrorWithHint() {
         var options = new FakePanelOptions { ReturnHtml = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -163,8 +152,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task SlowResponse_IsMappedToTimeout()
-    {
+    public async Task SlowResponse_IsMappedToTimeout() {
         var options = new FakePanelOptions { Delay = TimeSpan.FromSeconds(2) };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -172,8 +160,7 @@ public sealed class PanelClientContractTests
         var client = CreateClient(
             server,
             options,
-            new PanelHttpOptions
-            {
+            new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromMilliseconds(300),
                 ConnectTimeout = TimeSpan.FromSeconds(1)
             });
@@ -185,8 +172,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task CanceledToken_IsMappedToCanceled()
-    {
+    public async Task CanceledToken_IsMappedToCanceled() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -203,11 +189,9 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task UnreachableNode_IsMappedToNetworkError()
-    {
+    public async Task UnreachableNode_IsMappedToNetworkError() {
         var factory = new PanelClientFactory(
-            new PanelHttpOptions
-            {
+            new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromSeconds(1),
                 ConnectTimeout = TimeSpan.FromSeconds(1)
             },
@@ -223,8 +207,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task DashboardBase_ParsesNestedCurrentInfo()
-    {
+    public async Task DashboardBase_ParsesNestedCurrentInfo() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -243,8 +226,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task CapabilityProbe_ReportsAuthorized()
-    {
+    public async Task CapabilityProbe_ReportsAuthorized() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -260,8 +242,7 @@ public sealed class PanelClientContractTests
     }
 
     [Fact]
-    public async Task Logs_DoNotContainApiKeyOrToken()
-    {
+    public async Task Logs_DoNotContainApiKeyOrToken() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -283,11 +264,9 @@ public sealed class PanelClientContractTests
         FakePanelServer server,
         FakePanelOptions options,
         PanelHttpOptions? httpOptions = null,
-        ILoggerFactory? loggerFactory = null)
-    {
+        ILoggerFactory? loggerFactory = null) {
         var factory = new PanelClientFactory(
-            httpOptions ?? new PanelHttpOptions
-            {
+            httpOptions ?? new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromSeconds(5),
                 ConnectTimeout = TimeSpan.FromSeconds(2)
             },
@@ -298,8 +277,7 @@ public sealed class PanelClientContractTests
             new NodeDescriptor(NodeId.New(), "node-1", server.BaseUri, options.ApiKey));
     }
 
-    private sealed class ThrowingHandler : HttpMessageHandler
-    {
+    private sealed class ThrowingHandler : HttpMessageHandler {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken) =>

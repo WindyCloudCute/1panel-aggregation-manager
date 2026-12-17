@@ -1,8 +1,7 @@
 namespace PanelFleet.Domain.Model;
 
 /// <summary>1Panel 调用失败的分类。</summary>
-public enum PanelErrorKind
-{
+public enum PanelErrorKind {
     /// <summary>401：API Key 错误、时间偏差或 IP 不在白名单。</summary>
     Unauthorized = 0,
 

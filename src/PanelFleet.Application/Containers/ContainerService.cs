@@ -13,8 +13,7 @@ using ContainerItemDto = PanelFleet.Client.Dto.Containers.ContainerItemDto;
 namespace PanelFleet.Application.Containers;
 
 /// <summary>P6 容器只读查询：列表/详情/统计/日志/Compose 列表。</summary>
-public interface IContainerService
-{
+public interface IContainerService {
     Task<ContainerListResult> ListAsync(ContainerQuery query, CancellationToken cancellationToken);
 
     Task<ContainerDetail> GetDetailAsync(Guid nodeId, string containerName, CancellationToken cancellationToken);
@@ -34,8 +33,7 @@ public interface IContainerService
 /// 容器只读服务：逐节点调用 1Panel 容器接口并聚合。
 /// <para>只读调用不进入写操作内核；所有跨节点调用并发受限、单节点超时独立、失败按节点隔离。</para>
 /// </summary>
-public sealed class ContainerService : IContainerService
-{
+public sealed class ContainerService : IContainerService {
     private readonly INodeStore _nodeStore;
     private readonly INodeSecretProtector _protector;
     private readonly IPanelClientFactory _clientFactory;
@@ -51,8 +49,7 @@ public sealed class ContainerService : IContainerService
         IContainerLogClientFactory logClientFactory,
         ContainerOptions options,
         TimeProvider timeProvider,
-        ILogger<ContainerService> logger)
-    {
+        ILogger<ContainerService> logger) {
         _nodeStore = nodeStore;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -62,8 +59,7 @@ public sealed class ContainerService : IContainerService
         _logger = logger;
     }
 
-    public async Task<ContainerListResult> ListAsync(ContainerQuery query, CancellationToken cancellationToken)
-    {
+    public async Task<ContainerListResult> ListAsync(ContainerQuery query, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(query);
 
         var state = ContainerStates.Filterable.Contains(query.State) ? query.State : "all";
@@ -78,8 +74,7 @@ public sealed class ContainerService : IContainerService
 
         var calls = await CallEachNodeAsync(
                 nodes,
-                async (node, client, nodeToken) =>
-                {
+                async (node, client, nodeToken) => {
                     var stopwatch = Stopwatch.StartNew();
                     var search = await client
                         .PostAsync<PagedItemsDto<ContainerItemDto>>(
@@ -88,8 +83,7 @@ public sealed class ContainerService : IContainerService
                             nodeToken)
                         .ConfigureAwait(false);
 
-                    if (search.Error is not null)
-                    {
+                    if (search.Error is not null) {
                         return new ContainerNodeResult(
                             node.Id.Value,
                             node.Name,
@@ -139,7 +133,7 @@ public sealed class ContainerService : IContainerService
         matched = SortRows(matched, orderBy, order);
 
         var totalMatched = succeeded.Sum(result => result.Total);
-        var totalPages = totalMatched == 0 ? 0 : (int)Math.Ceiling(totalMatched / (double)pageSize);
+        var totalPages = totalMatched == 0 ? 0 : (int) Math.Ceiling(totalMatched / (double) pageSize);
         var pagedRows = matched
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -161,8 +155,7 @@ public sealed class ContainerService : IContainerService
     public async Task<ContainerDetail> GetDetailAsync(
         Guid nodeId,
         string containerName,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
 
         using var timeoutCts = CreateNodeTimeout(cancellationToken);
@@ -180,8 +173,7 @@ public sealed class ContainerService : IContainerService
         var inspect = await inspectTask.ConfigureAwait(false);
         var info = await infoTask.ConfigureAwait(false);
 
-        if (inspect.Error is not null)
-        {
+        if (inspect.Error is not null) {
             return new ContainerDetail(
                 node.Id.Value,
                 node.Name,
@@ -213,16 +205,14 @@ public sealed class ContainerService : IContainerService
         Guid nodeId,
         string containerName,
         string? containerId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         return await GetStatsInternalAsync(nodeId, containerName, containerId, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ContainerLogView> GetLogsAsync(
         Guid nodeId,
         ContainerLogRequest request,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ContainerName);
 
@@ -235,8 +225,7 @@ public sealed class ContainerService : IContainerService
             .ReadAsync(new ContainerLogQuery(request.ContainerName, Compose: null, since, tail, request.Timestamp), cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             _logger.LogWarning(
                 "容器日志读取失败 节点 {NodeId} 容器 {Container} 错误 {Kind}",
                 node.Id,
@@ -259,8 +248,7 @@ public sealed class ContainerService : IContainerService
 
     public async Task<ComposeListResult> ListComposeAsync(
         ContainerQuery query,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(query);
 
         var page = Math.Max(1, query.Page);
@@ -270,8 +258,7 @@ public sealed class ContainerService : IContainerService
 
         var calls = await CallEachNodeAsync(
                 nodes,
-                async (node, client, nodeToken) =>
-                {
+                async (node, client, nodeToken) => {
                     var stopwatch = Stopwatch.StartNew();
                     var search = await client
                         .PostAsync<PagedItemsDto<ComposeItemDto>>(
@@ -280,8 +267,7 @@ public sealed class ContainerService : IContainerService
                             nodeToken)
                         .ConfigureAwait(false);
 
-                    if (search.Error is not null)
-                    {
+                    if (search.Error is not null) {
                         return new ComposeNodeResult(
                             node.Id.Value,
                             node.Name,
@@ -349,8 +335,7 @@ public sealed class ContainerService : IContainerService
         Guid nodeId,
         string containerName,
         string? containerId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var node = await ResolveNodeAsync(new NodeId(nodeId), cancellationToken).ConfigureAwait(false);
 
         using var timeoutCts = CreateNodeTimeout(cancellationToken);
@@ -368,7 +353,7 @@ public sealed class ContainerService : IContainerService
         var itemStats = await itemStatsTask.ConfigureAwait(false);
 
         var shotTime = stats.Data is null || stats.Data.ShotTime == default
-            ? (DateTimeOffset?)null
+            ? (DateTimeOffset?) null
             : stats.Data.ShotTime;
 
         return new ContainerStatsView(
@@ -392,20 +377,16 @@ public sealed class ContainerService : IContainerService
 
     private async Task<Dictionary<string, ContainerListStatsDto>> LoadNodeStatsAsync(
         IPanelClient client,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stats = await client.GetAsync<List<ContainerListStatsDto>>(ContainerRoutes.ListStats, cancellationToken)
             .ConfigureAwait(false);
-        if (stats.Data is null || stats.Data.Count == 0)
-        {
+        if (stats.Data is null || stats.Data.Count == 0) {
             return new Dictionary<string, ContainerListStatsDto>(StringComparer.Ordinal);
         }
 
         var map = new Dictionary<string, ContainerListStatsDto>(StringComparer.Ordinal);
-        foreach (var item in stats.Data)
-        {
-            if (!string.IsNullOrWhiteSpace(item.ContainerID))
-            {
+        foreach (var item in stats.Data) {
+            if (!string.IsNullOrWhiteSpace(item.ContainerID)) {
                 map[item.ContainerID] = item;
             }
         }
@@ -416,8 +397,7 @@ public sealed class ContainerService : IContainerService
     private ContainerRow MapRow(
         NodeRecord node,
         ContainerItemDto item,
-        IReadOnlyDictionary<string, ContainerListStatsDto> stats)
-    {
+        IReadOnlyDictionary<string, ContainerListStatsDto> stats) {
         var containerId = item.ContainerID ?? item.Name ?? "?";
         var name = item.Name ?? containerId;
         var statsItem = !string.IsNullOrWhiteSpace(item.ContainerID)
@@ -445,8 +425,8 @@ public sealed class ContainerService : IContainerService
                 : new ContainerRowStats(
                     statsItem.CpuPercent,
                     statsItem.MemoryPercent,
-                    (long)statsItem.MemoryUsage,
-                    (long)statsItem.MemoryLimit));
+                    (long) statsItem.MemoryUsage,
+                    (long) statsItem.MemoryLimit));
     }
 
     private static ComposeProjectRow MapCompose(NodeRecord node, ComposeItemDto item) =>
@@ -468,15 +448,12 @@ public sealed class ContainerService : IContainerService
             item.ConfigFile,
             item.Workdir);
 
-    private Dictionary<string, string?> FlattenInspect(JsonElement inspectData, JsonElement infoData)
-    {
+    private Dictionary<string, string?> FlattenInspect(JsonElement inspectData, JsonElement infoData) {
         var fields = new Dictionary<string, string?>(StringComparer.Ordinal);
 
         var inspectJson = inspectData.ValueKind == JsonValueKind.String ? inspectData.GetString() : null;
-        if (!string.IsNullOrWhiteSpace(inspectJson))
-        {
-            try
-            {
+        if (!string.IsNullOrWhiteSpace(inspectJson)) {
+            try {
                 using var document = JsonDocument.Parse(inspectJson);
                 var root = document.RootElement;
                 Add(fields, "id", GetString(root, "Id"));
@@ -505,16 +482,13 @@ public sealed class ContainerService : IContainerService
                 Add(fields, "composeProject", GetString(root, "Config", "Labels", "com.docker.compose.project"));
                 Add(fields, "composeService", GetString(root, "Config", "Labels", "com.docker.compose.service"));
                 Add(fields, "composeWorkdir", GetString(root, "Config", "Labels", "com.docker.compose.project.working_dir"));
-            }
-            catch (JsonException)
-            {
+            } catch (JsonException) {
                 // inspect 原始串解析失败不阻断详情：仍返回 info 汇总字段。
                 Add(fields, "inspectError", "inspect 原始数据不是合法 JSON。");
             }
         }
 
-        if (infoData.ValueKind == JsonValueKind.Object)
-        {
+        if (infoData.ValueKind == JsonValueKind.Object) {
             AddIfMissing(fields, "image", GetString(infoData, "image"));
             AddIfMissing(fields, "hostname", GetString(infoData, "hostname"));
             AddIfMissing(fields, "networks", JoinNetworks(Get(infoData, "networks")));
@@ -531,10 +505,8 @@ public sealed class ContainerService : IContainerService
         return fields;
     }
 
-    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(NodeId? nodeId, CancellationToken cancellationToken)
-    {
-        if (nodeId is { } single)
-        {
+    private async Task<IReadOnlyList<NodeRecord>> ResolveNodesAsync(NodeId? nodeId, CancellationToken cancellationToken) {
+        if (nodeId is { } single) {
             return [await ResolveNodeAsync(single, cancellationToken).ConfigureAwait(false)];
         }
 
@@ -542,19 +514,16 @@ public sealed class ContainerService : IContainerService
         return nodes.Where(node => node.IsEnabled).ToArray();
     }
 
-    private async Task<NodeRecord> ResolveNodeAsync(NodeId nodeId, CancellationToken cancellationToken)
-    {
+    private async Task<NodeRecord> ResolveNodeAsync(NodeId nodeId, CancellationToken cancellationToken) {
         var node = await _nodeStore.FindAsync(nodeId, cancellationToken).ConfigureAwait(false);
-        if (node is null || !node.IsEnabled)
-        {
+        if (node is null || !node.IsEnabled) {
             throw new ContainerNodeNotFoundException(nodeId.Value);
         }
 
         return node;
     }
 
-    private CancellationTokenSource CreateNodeTimeout(CancellationToken cancellationToken)
-    {
+    private CancellationTokenSource CreateNodeTimeout(CancellationToken cancellationToken) {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(_options.NodeTimeout);
         return cts;
@@ -563,53 +532,42 @@ public sealed class ContainerService : IContainerService
     private async Task<IReadOnlyList<NodeCallResult<T>>> CallEachNodeAsync<T>(
         IReadOnlyList<NodeRecord> nodes,
         Func<NodeRecord, IPanelClient, CancellationToken, Task<T>> callback,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var results = new NodeCallResult<T>[nodes.Count];
-        if (nodes.Count == 0)
-        {
+        if (nodes.Count == 0) {
             return results;
         }
 
         using var semaphore = new SemaphoreSlim(_options.MaxConcurrency, _options.MaxConcurrency);
         var tasks = new Task[nodes.Count];
 
-        async Task RunAsync(int index)
-        {
+        async Task RunAsync(int index) {
             var node = nodes[index];
             var stopwatch = Stopwatch.StartNew();
 
-            try
-            {
+            try {
                 await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 results[index] = new NodeCallResult<T>(node, default, Canceled(node), stopwatch.Elapsed);
                 return;
             }
 
-            try
-            {
+            try {
                 using var timeoutCts = CreateNodeTimeout(cancellationToken);
                 using var client = _clientFactory.Create(BuildDescriptor(node));
                 var value = await callback(node, client, timeoutCts.Token).ConfigureAwait(false);
                 results[index] = new NodeCallResult<T>(node, value, null, stopwatch.Elapsed);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
                 results[index] = new NodeCallResult<T>(node, default, Canceled(node), stopwatch.Elapsed);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 results[index] = new NodeCallResult<T>(
                     node,
                     default,
                     Error(node, PanelErrorKind.Timeout, $"超过 {_options.NodeTimeoutSeconds} 秒未响应"),
                     stopwatch.Elapsed);
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
+            } catch (PanelFleet.Application.Overview.PanelCallException exception) {
+                results[index] = new NodeCallResult<T>(node, default, exception.Error, stopwatch.Elapsed);
+            } catch (Exception exception) when (exception is not OutOfMemoryException) {
                 _logger.LogWarning(
                     exception,
                     "容器只读请求异常 节点 {NodeId} 类型 {Type}",
@@ -620,15 +578,12 @@ public sealed class ContainerService : IContainerService
                     default,
                     Error(node, PanelErrorKind.Protocol, Truncate(exception.Message, 200)),
                     stopwatch.Elapsed);
-            }
-            finally
-            {
+            } finally {
                 semaphore.Release();
             }
         }
 
-        for (var index = 0; index < nodes.Count; index++)
-        {
+        for (var index = 0; index < nodes.Count; index++) {
             var captured = index;
             tasks[captured] = RunAsync(captured);
         }
@@ -643,20 +598,12 @@ public sealed class ContainerService : IContainerService
     private static PanelError Error(NodeRecord node, PanelErrorKind kind, string detail) =>
         new(kind, $"[{node.Name}] {detail}");
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 
-    private static ContainerRow[] SortRows(IReadOnlyList<ContainerRow> rows, string orderBy, string order)
-    {
+    private static ContainerRow[] SortRows(IReadOnlyList<ContainerRow> rows, string orderBy, string order) {
         var descending = order == "descending";
-        Func<ContainerRow, string> selector = orderBy switch
-        {
+        Func<ContainerRow, string> selector = orderBy switch {
             "state" => row => ContainerStates.Normalize(row.State),
             _ => row => row.Name
         };
@@ -668,8 +615,7 @@ public sealed class ContainerService : IContainerService
         return ordered.ToArray();
     }
 
-    private static string Source(ContainerItemDto item) => item switch
-    {
+    private static string Source(ContainerItemDto item) => item switch {
         { IsFromApp: true } => "应用",
         { IsFromCompose: true } => "Compose",
         _ => "手动"
@@ -685,34 +631,27 @@ public sealed class ContainerService : IContainerService
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static int ToInt(long value) => value > int.MaxValue ? int.MaxValue : (int)Math.Max(0, value);
+    private static int ToInt(long value) => value > int.MaxValue ? int.MaxValue : (int) Math.Max(0, value);
 
     private static string Truncate(string value, int max) =>
         value.Length <= max ? value : value[..max] + "…";
 
-    private static void Add(Dictionary<string, string?> fields, string key, string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
+    private static void Add(Dictionary<string, string?> fields, string key, string? value) {
+        if (!string.IsNullOrWhiteSpace(value)) {
             fields[key] = value.Trim();
         }
     }
 
-    private static void AddIfMissing(Dictionary<string, string?> fields, string key, string? value)
-    {
-        if (!fields.ContainsKey(key))
-        {
+    private static void AddIfMissing(Dictionary<string, string?> fields, string key, string? value) {
+        if (!fields.ContainsKey(key)) {
             Add(fields, key, value);
         }
     }
 
-    private static JsonElement? Get(JsonElement element, params string[] path)
-    {
-        foreach (var name in path)
-        {
+    private static JsonElement? Get(JsonElement element, params string[] path) {
+        foreach (var name in path) {
             if (element.ValueKind != JsonValueKind.Object
-                || !element.TryGetProperty(name, out var next))
-            {
+                || !element.TryGetProperty(name, out var next)) {
                 return null;
             }
 
@@ -722,26 +661,21 @@ public sealed class ContainerService : IContainerService
         return element;
     }
 
-    private static string? GetString(JsonElement element, params string[] path)
-    {
+    private static string? GetString(JsonElement element, params string[] path) {
         var value = Get(element, path);
-        if (value is not { } elementValue)
-        {
+        if (value is not { } elementValue) {
             return null;
         }
 
-        return elementValue.ValueKind switch
-        {
+        return elementValue.ValueKind switch {
             JsonValueKind.String => elementValue.GetString(),
             JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => elementValue.GetRawText(),
             _ => null
         };
     }
 
-    private static string? JoinArray(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Array } array)
-        {
+    private static string? JoinArray(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Array } array) {
             return null;
         }
 
@@ -753,10 +687,8 @@ public sealed class ContainerService : IContainerService
         return parts.Length == 0 ? null : string.Join(" ", parts);
     }
 
-    private static string? JoinMaskedEnv(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Array } array)
-        {
+    private static string? JoinMaskedEnv(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Array } array) {
             return null;
         }
 
@@ -773,18 +705,14 @@ public sealed class ContainerService : IContainerService
             ? array.GetArrayLength().ToString(CultureInfo.InvariantCulture)
             : null;
 
-    private static string? JoinMounts(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Array } array)
-        {
+    private static string? JoinMounts(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Array } array) {
             return null;
         }
 
         var parts = new List<string>();
-        foreach (var item in array.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object)
-            {
+        foreach (var item in array.EnumerateArray()) {
+            if (item.ValueKind != JsonValueKind.Object) {
                 continue;
             }
 
@@ -792,8 +720,7 @@ public sealed class ContainerService : IContainerService
             var source = GetString(item, "Source");
             var destination = GetString(item, "Destination");
             var mode = GetString(item, "Mode");
-            if (string.IsNullOrWhiteSpace(destination))
-            {
+            if (string.IsNullOrWhiteSpace(destination)) {
                 continue;
             }
 
@@ -803,16 +730,13 @@ public sealed class ContainerService : IContainerService
         return parts.Count == 0 ? null : string.Join("\n", parts);
     }
 
-    private static string? JoinNetworks(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Object } networks)
-        {
+    private static string? JoinNetworks(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Object } networks) {
             return null;
         }
 
         var parts = new List<string>();
-        foreach (var network in networks.EnumerateObject())
-        {
+        foreach (var network in networks.EnumerateObject()) {
             var ip = GetString(network.Value, "IPAddress");
             parts.Add(string.IsNullOrWhiteSpace(ip) ? network.Name : $"{network.Name}: {ip}");
         }
@@ -820,23 +744,18 @@ public sealed class ContainerService : IContainerService
         return parts.Count == 0 ? null : string.Join("\n", parts);
     }
 
-    private static string? JoinInspectPorts(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Object } ports)
-        {
+    private static string? JoinInspectPorts(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Object } ports) {
             return null;
         }
 
         var parts = new List<string>();
-        foreach (var port in ports.EnumerateObject())
-        {
-            if (port.Value.ValueKind != JsonValueKind.Array)
-            {
+        foreach (var port in ports.EnumerateObject()) {
+            if (port.Value.ValueKind != JsonValueKind.Array) {
                 continue;
             }
 
-            foreach (var binding in port.Value.EnumerateArray())
-            {
+            foreach (var binding in port.Value.EnumerateArray()) {
                 var hostIp = GetString(binding, "HostIp");
                 var hostPort = GetString(binding, "HostPort");
                 parts.Add(string.IsNullOrWhiteSpace(hostPort)
@@ -848,17 +767,14 @@ public sealed class ContainerService : IContainerService
         return parts.Count == 0 ? null : string.Join(", ", parts);
     }
 
-    private static string? JoinInfoPorts(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Array } array)
-        {
+    private static string? JoinInfoPorts(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Array } array) {
             return null;
         }
 
         var parts = array.EnumerateArray()
             .Where(item => item.ValueKind == JsonValueKind.Object)
-            .Select(item =>
-            {
+            .Select(item => {
                 var hostPort = GetString(item, "hostPort");
                 var containerPort = GetString(item, "containerPort");
                 var protocol = GetString(item, "protocol");
@@ -870,17 +786,14 @@ public sealed class ContainerService : IContainerService
         return parts.Length == 0 ? null : string.Join(", ", parts);
     }
 
-    private static string? JoinVolumes(JsonElement? element)
-    {
-        if (element is not { ValueKind: JsonValueKind.Array } array)
-        {
+    private static string? JoinVolumes(JsonElement? element) {
+        if (element is not { ValueKind: JsonValueKind.Array } array) {
             return null;
         }
 
         var parts = array.EnumerateArray()
             .Where(item => item.ValueKind == JsonValueKind.Object)
-            .Select(item =>
-            {
+            .Select(item => {
                 var source = GetString(item, "sourceDir");
                 var destination = GetString(item, "containerDir");
                 return string.IsNullOrWhiteSpace(destination) ? null : $"{source} → {destination}";

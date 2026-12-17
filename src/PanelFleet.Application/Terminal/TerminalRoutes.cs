@@ -1,5 +1,3 @@
-using PanelFleet.Domain.Model;
-
 namespace PanelFleet.Application.Terminal;
 
 /// <summary>
@@ -9,8 +7,7 @@ namespace PanelFleet.Application.Terminal;
 /// BaseUri 拼接规则与 <c>PanelFleet.Client.PanelEndpoint.Combine</c> 一致：
 /// 支持 BaseUri 带反向代理子路径（如 <c>http://host:1000/panel</c>）。
 /// </summary>
-public static class TerminalRoutes
-{
+public static class TerminalRoutes {
     /// <summary>主机终端（1Panel 本机 shell）。</summary>
     public const string HostTerminal = "api/v2/hosts/terminal/local";
 
@@ -27,20 +24,17 @@ public static class TerminalRoutes
     public const string LocalSshConnection = "api/v2/settings/ssh/conn";
 
     /// <summary>拼接节点 BaseUri 与 1Panel 相对路径（支持 query 与反代子路径）。</summary>
-    public static Uri Combine(Uri baseUri, string relativePath)
-    {
+    public static Uri Combine(Uri baseUri, string relativePath) {
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
 
         var (path, query) = SplitQuery(relativePath);
         var basePath = baseUri.AbsolutePath.TrimEnd('/');
-        var builder = new UriBuilder(baseUri)
-        {
+        var builder = new UriBuilder(baseUri) {
             Path = string.Concat(basePath, "/", path.TrimStart('/'))
         };
 
-        if (query.Length > 0)
-        {
+        if (query.Length > 0) {
             builder.Query = query.TrimStart('?');
         }
 
@@ -48,25 +42,21 @@ public static class TerminalRoutes
     }
 
     /// <summary>1Panel 终端 WS 地址（http→ws、https→wss）。</summary>
-    public static Uri BuildTerminalUri(TerminalConnectContext context, string? sessionId, bool revalidate)
-    {
+    public static Uri BuildTerminalUri(TerminalConnectContext context, string? sessionId, bool revalidate) {
         ArgumentNullException.ThrowIfNull(context);
 
         var path = context.Mode == TerminalMode.Host ? HostTerminal : ContainerTerminal;
         var query = BuildQuery(context);
-        if (!string.IsNullOrEmpty(sessionId))
-        {
+        if (!string.IsNullOrEmpty(sessionId)) {
             query += "&session=" + Uri.EscapeDataString(sessionId);
         }
 
-        if (revalidate)
-        {
+        if (revalidate) {
             query += "&terminalRevalidate=1";
         }
 
         var httpUri = Combine(context.Node.BaseUri, path + "?" + query);
-        var builder = new UriBuilder(httpUri)
-        {
+        var builder = new UriBuilder(httpUri) {
             Scheme = httpUri.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
             Port = httpUri.IsDefaultPort ? -1 : httpUri.Port
         };
@@ -74,14 +64,12 @@ public static class TerminalRoutes
         return builder.Uri;
     }
 
-    private static string BuildQuery(TerminalConnectContext context)
-    {
+    private static string BuildQuery(TerminalConnectContext context) {
         var builder = new System.Text.StringBuilder();
         builder.Append("cols=").Append(context.Cols);
         builder.Append("&rows=").Append(context.Rows);
 
-        if (context.Mode == TerminalMode.Container)
-        {
+        if (context.Mode == TerminalMode.Container) {
             builder.Append("&source=container");
             builder.Append("&containerid=").Append(Uri.EscapeDataString(context.Container ?? string.Empty));
             builder.Append("&user=").Append(Uri.EscapeDataString(context.ContainerUser ?? string.Empty));
@@ -91,8 +79,7 @@ public static class TerminalRoutes
         return builder.ToString();
     }
 
-    private static (string Path, string Query) SplitQuery(string relativePath)
-    {
+    private static (string Path, string Query) SplitQuery(string relativePath) {
         var index = relativePath.IndexOf('?', StringComparison.Ordinal);
         return index < 0
             ? (relativePath, string.Empty)

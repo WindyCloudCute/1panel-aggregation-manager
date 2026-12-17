@@ -5,23 +5,19 @@ using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Overview;
 using PanelFleet.Application.Resources;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
-using PanelFleet.Domain.Model;
 using PanelFleet.Client.UnitTests.Overview;
+using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Resources;
 
-public sealed class ResourceQueryServiceTests
-{
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
+public sealed class ResourceQueryServiceTests {
+    private static readonly JsonSerializerOptions JsonOptions = new() {
         PropertyNameCaseInsensitive = true
     };
 
     [Fact]
-    public async Task QueryAsync_MergesNodes_AndFilters()
-    {
+    public async Task QueryAsync_MergesNodes_AndFilters() {
         var (service, _) = CreateService(
             new[] { "node-a", "node-b" },
             new ResourceOptions { MaxConcurrency = 2, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -40,8 +36,7 @@ public sealed class ResourceQueryServiceTests
     }
 
     [Fact]
-    public async Task QueryAsync_PartialFailure_KeepsOtherNodes()
-    {
+    public async Task QueryAsync_PartialFailure_KeepsOtherNodes() {
         var (service, factory) = CreateService(
             new[] { "node-a", "bad-node" },
             new ResourceOptions { MaxConcurrency = 2, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -63,8 +58,7 @@ public sealed class ResourceQueryServiceTests
     }
 
     [Fact]
-    public async Task QueryAsync_Cache_AvoidsRepeatedCalls()
-    {
+    public async Task QueryAsync_Cache_AvoidsRepeatedCalls() {
         var (service, factory) = CreateService(
             new[] { "node-a", "node-b" },
             new ResourceOptions { CacheTtlSeconds = 60, MaxConcurrency = 2, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -92,8 +86,7 @@ public sealed class ResourceQueryServiceTests
     }
 
     [Fact]
-    public async Task QueryAsync_TruncatesPerNodeLimit()
-    {
+    public async Task QueryAsync_TruncatesPerNodeLimit() {
         var (service, _) = CreateService(
             new[] { "node-a" },
             new ResourceOptions { PerNodeLimit = 1, MaxConcurrency = 1, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -110,8 +103,7 @@ public sealed class ResourceQueryServiceTests
     }
 
     [Fact]
-    public async Task RefreshAsync_ForcesReload()
-    {
+    public async Task RefreshAsync_ForcesReload() {
         var (service, factory) = CreateService(
             new[] { "node-a" },
             new ResourceOptions { CacheTtlSeconds = 60, MaxConcurrency = 1, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -124,8 +116,7 @@ public sealed class ResourceQueryServiceTests
     }
 
     [Fact]
-    public async Task QueryAsync_Databases_UsesInstancesThenRows()
-    {
+    public async Task QueryAsync_Databases_UsesInstancesThenRows() {
         var (service, factory) = CreateService(
             new[] { "node-a" },
             new ResourceOptions { MaxConcurrency = 1, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -143,8 +134,7 @@ public sealed class ResourceQueryServiceTests
     }
 
     [Fact]
-    public async Task GetDetailAsync_ReturnsFlattenedFields()
-    {
+    public async Task GetDetailAsync_ReturnsFlattenedFields() {
         var (service, _) = CreateService(
             new[] { "node-a" },
             new ResourceOptions { MaxConcurrency = 1, NodeTimeoutSeconds = 5, BudgetSeconds = 10 });
@@ -165,8 +155,7 @@ public sealed class ResourceQueryServiceTests
 
     private static (ResourceQueryService Service, FakePanelClientFactory Factory) CreateService(
         IReadOnlyList<string> nodeNames,
-        ResourceOptions options)
-    {
+        ResourceOptions options) {
         var nodes = nodeNames.Select(name => TestNodes.Record(name: name, enabled: true)).ToArray();
         var store = new FakeNodeStore(nodes);
         var factory = new FakePanelClientFactory();
@@ -195,12 +184,10 @@ public sealed class ResourceQueryServiceTests
         return (service, factory);
     }
 
-    private sealed class FakeNodeStore : INodeStore
-    {
+    private sealed class FakeNodeStore : INodeStore {
         private readonly IReadOnlyList<NodeRecord> _nodes;
 
-        public FakeNodeStore(IReadOnlyList<NodeRecord> nodes)
-        {
+        public FakeNodeStore(IReadOnlyList<NodeRecord> nodes) {
             _nodes = nodes;
         }
 
@@ -225,15 +212,13 @@ public sealed class ResourceQueryServiceTests
         public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class FakeProtector : INodeSecretProtector
-    {
+    private sealed class FakeProtector : INodeSecretProtector {
         public ProtectedSecret Protect(string apiKey) => new(apiKey, apiKey.Length >= 4 ? apiKey[^4..] : "••••");
 
         public string Unprotect(string cipherText) => cipherText;
     }
 
-    private sealed class FakePanelClientFactory : IPanelClientFactory
-    {
+    private sealed class FakePanelClientFactory : IPanelClientFactory {
         private readonly ConcurrentDictionary<string, int> _calls = new(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, PanelErrorKind> _failures = new(StringComparer.OrdinalIgnoreCase);
 
@@ -241,8 +226,7 @@ public sealed class ResourceQueryServiceTests
 
         public int Calls(string nodeName) => _calls.TryGetValue(nodeName, out var count) ? count : 0;
 
-        public IPanelClient Create(NodeDescriptor node)
-        {
+        public IPanelClient Create(NodeDescriptor node) {
             _failures.TryGetValue(node.Name, out var failure);
             var hasFailure = _failures.ContainsKey(node.Name);
             return new FakePanelClient(node, hasFailure ? failure : null, () =>
@@ -250,13 +234,11 @@ public sealed class ResourceQueryServiceTests
         }
     }
 
-    private sealed class FakePanelClient : IPanelClient
-    {
+    private sealed class FakePanelClient : IPanelClient {
         private readonly PanelErrorKind? _failure;
         private readonly Action _onCall;
 
-        public FakePanelClient(NodeDescriptor node, PanelErrorKind? failure, Action onCall)
-        {
+        public FakePanelClient(NodeDescriptor node, PanelErrorKind? failure, Action onCall) {
             Node = node;
             _failure = failure;
             _onCall = onCall;
@@ -285,16 +267,13 @@ public sealed class ResourceQueryServiceTests
             object? body,
             CancellationToken cancellationToken = default) => HandleAsync<T>(relativePath);
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
 
-        private Task<PanelCallResult<T>> HandleAsync<T>(string path)
-        {
+        private Task<PanelCallResult<T>> HandleAsync<T>(string path) {
             _onCall();
 
-            if (_failure is { } failure)
-            {
+            if (_failure is { } failure) {
                 return Task.FromResult(new PanelCallResult<T>(
                     default,
                     new PanelError(failure, $"[{Node.Name}] fake failure"),
@@ -302,8 +281,7 @@ public sealed class ResourceQueryServiceTests
             }
 
             var json = ResourceJson(path);
-            if (json is null)
-            {
+            if (json is null) {
                 return Task.FromResult(new PanelCallResult<T>(
                     default,
                     new PanelError(PanelErrorKind.NotFound, "not found"),
@@ -320,45 +298,36 @@ public sealed class ResourceQueryServiceTests
                 new PanelError(PanelErrorKind.Unsupported, "unsupported"),
                 TimeSpan.Zero));
 
-        private static string? ResourceJson(string path)
-        {
-            if (path.Contains("apps/installed/info", StringComparison.Ordinal))
-            {
+        private static string? ResourceJson(string path) {
+            if (path.Contains("apps/installed/info", StringComparison.Ordinal)) {
                 return """{"id":1,"name":"app-1","version":"1.0","status":"Running","HttpPort":8080,"appKey":"app-1"}""";
             }
 
-            if (path.Contains("apps/installed/search", StringComparison.Ordinal))
-            {
+            if (path.Contains("apps/installed/search", StringComparison.Ordinal)) {
                 return """{"total":2,"items":[{"id":1,"name":"app-1","version":"1.0","status":"Running","httpPort":8080},{"id":2,"name":"app-2","version":"2.0","status":"Stopped","httpPort":8081}]}""";
             }
 
-            if (path.Contains("websites/search", StringComparison.Ordinal))
-            {
+            if (path.Contains("websites/search", StringComparison.Ordinal)) {
                 return """{"total":1,"items":[{"id":1,"primaryDomain":"example.com","type":"static","status":"Running"}]}""";
             }
 
-            if (path.Contains("containers/search", StringComparison.Ordinal))
-            {
+            if (path.Contains("containers/search", StringComparison.Ordinal)) {
                 return """{"total":1,"items":[{"containerID":"abc","name":"web","imageName":"nginx:latest","state":"running","runTime":"Up 2 hours"}]}""";
             }
 
-            if (path.Contains("cronjobs/search", StringComparison.Ordinal))
-            {
+            if (path.Contains("cronjobs/search", StringComparison.Ordinal)) {
                 return """{"total":1,"items":[{"id":1,"name":"backup","type":"shell","spec":"0 1 * * *","status":"Enable","retainCopies":7}]}""";
             }
 
-            if (path.Contains("databases/db/list/mysql", StringComparison.Ordinal))
-            {
+            if (path.Contains("databases/db/list/mysql", StringComparison.Ordinal)) {
                 return """[{"id":1,"type":"mysql","from":"remote","database":"MySQL","version":"8.x","address":"198.51.100.11"}]""";
             }
 
-            if (path.Contains("databases/db/list/", StringComparison.Ordinal))
-            {
+            if (path.Contains("databases/db/list/", StringComparison.Ordinal)) {
                 return "null";
             }
 
-            if (path.Contains("databases/search", StringComparison.Ordinal))
-            {
+            if (path.Contains("databases/search", StringComparison.Ordinal)) {
                 return """{"total":2,"items":[{"id":1,"name":"db_one","mysqlName":"MySQL","from":"remote","format":"utf8mb4","collation":"utf8mb4_general_ci"},{"id":2,"name":"db_two","mysqlName":"MySQL","from":"remote","format":"utf8mb4","collation":"utf8mb4_general_ci"}]}""";
             }
 

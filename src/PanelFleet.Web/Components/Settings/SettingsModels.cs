@@ -10,8 +10,7 @@ namespace PanelFleet.Web.Components.Settings;
 /// <para>后端 task-27 落地前用于界面与交互开发；DTO 出现后由 <c>SettingsWorkspace</c> 做字段映射，
 /// 组件本身只依赖这里的模型，避免编译期耦合后端类型。</para>
 /// </summary>
-public sealed class PanelFleetSettingsModel
-{
+public sealed class PanelFleetSettingsModel {
     /// <summary>总览刷新间隔（秒）。</summary>
     public int OverviewRefreshSeconds { get; set; } = 30;
 
@@ -56,12 +55,11 @@ public sealed class PanelFleetSettingsModel
     /// <summary>PanelFleet 当前主题（light / dark，跟随浏览器时为 null）。</summary>
     public string? CurrentTheme { get; set; }
 
-    public PanelFleetSettingsModel Clone() => (PanelFleetSettingsModel)MemberwiseClone();
+    public PanelFleetSettingsModel Clone() => (PanelFleetSettingsModel) MemberwiseClone();
 }
 
 /// <summary>1Panel 面板设置（单节点只读视图）。</summary>
-public sealed class PanelSettingsModel
-{
+public sealed class PanelSettingsModel {
     public required string NodeId { get; init; }
 
     public required string NodeName { get; init; }
@@ -104,8 +102,7 @@ public sealed class PanelSettingsModel
 }
 
 /// <summary>设置页分区：PanelFleet 运行参数 / 1Panel 面板设置。</summary>
-public enum SettingsSection
-{
+public enum SettingsSection {
     PanelFleet,
     Panel
 }
@@ -114,8 +111,7 @@ public enum SettingsSection
 public sealed record SettingsFieldError(string Field, string Message);
 
 /// <summary>PanelFleet 设置保存结果：成功或字段级错误。</summary>
-public sealed record PanelFleetSaveResult(bool Success, IReadOnlyList<SettingsFieldError> Errors, string? Message)
-{
+public sealed record PanelFleetSaveResult(bool Success, IReadOnlyList<SettingsFieldError> Errors, string? Message) {
     public static PanelFleetSaveResult Ok() => new(true, [], null);
 
     public static PanelFleetSaveResult Invalid(IReadOnlyList<SettingsFieldError> errors, string? message = null) =>
@@ -123,8 +119,7 @@ public sealed record PanelFleetSaveResult(bool Success, IReadOnlyList<SettingsFi
 }
 
 /// <summary>1Panel 面板设置写操作类型（映射到写操作内核的 Kind）。</summary>
-public enum PanelSettingsAction
-{
+public enum PanelSettingsAction {
     Rename,
     ChangePassword,
     ToggleApi,
@@ -134,8 +129,7 @@ public enum PanelSettingsAction
 /// <summary>
 /// 写操作内核 Kind 常量：与 <c>PanelFleet.Application.Settings.PanelSettingOperationHandlers</c> 中的 HandlerKind 保持一致。
 /// </summary>
-public static class PanelSettingsOperationKinds
-{
+public static class PanelSettingsOperationKinds {
     /// <summary>面板名称 / 面板终端开关（Medium，参数 panelName 或 terminalEnabled）。</summary>
     public const string Rename = "panel.setting.update";
 
@@ -150,10 +144,8 @@ public static class PanelSettingsOperationKinds
 }
 
 /// <summary>后端设置 DTO 与设置页视图模型之间的映射（唯一耦合点，后端字段变化只改这里）。</summary>
-public static class SettingsMapping
-{
-    public static void ApplyFleetValues(PanelFleetSettingsModel target, PanelFleetSettingsValues values)
-    {
+public static class SettingsMapping {
+    public static void ApplyFleetValues(PanelFleetSettingsModel target, PanelFleetSettingsValues values) {
         target.OverviewRefreshSeconds = values.OverviewRefreshIntervalSeconds;
         target.ResourceRefreshSeconds = values.ResourcesRefreshIntervalSeconds;
         target.CacheTtlSeconds = values.ResourcesCacheTtlSeconds;
@@ -165,8 +157,7 @@ public static class SettingsMapping
         target.LogLineLimit = values.LogEntryLimit;
     }
 
-    public static PanelFleetSettingsUpdate ToFleetUpdate(PanelFleetSettingsModel model) => new()
-    {
+    public static PanelFleetSettingsUpdate ToFleetUpdate(PanelFleetSettingsModel model) => new() {
         OverviewRefreshIntervalSeconds = model.OverviewRefreshSeconds,
         ResourcesRefreshIntervalSeconds = model.ResourceRefreshSeconds,
         ResourcesCacheTtlSeconds = model.CacheTtlSeconds,
@@ -184,8 +175,7 @@ public static class SettingsMapping
             .SelectMany(pair => pair.Value.Select(message => new SettingsFieldError(FleetFieldFor(pair.Key), message)))
             .ToArray();
 
-    private static string FleetFieldFor(string key) => key switch
-    {
+    private static string FleetFieldFor(string key) => key switch {
         "overviewRefreshIntervalSeconds" => "overviewRefreshSeconds",
         "resourcesRefreshIntervalSeconds" => "resourceRefreshSeconds",
         "resourcesCacheTtlSeconds" => "cacheTtlSeconds",
@@ -197,8 +187,7 @@ public static class SettingsMapping
         _ => string.Empty,
     };
 
-    public static PanelSettingsModel ToPanelModel(PanelSettingsView view, NodeSummary node)
-    {
+    public static PanelSettingsModel ToPanelModel(PanelSettingsView view, NodeSummary node) {
         var items = view.Sections
             .SelectMany(section => section.Items)
             .ToDictionary(item => item.Key, StringComparer.OrdinalIgnoreCase);
@@ -215,10 +204,9 @@ public static class SettingsMapping
             DateTimeStyles.AssumeLocal,
             out var parsed)
             ? parsed
-            : (DateTimeOffset?)null;
+            : (DateTimeOffset?) null;
 
-        return new PanelSettingsModel
-        {
+        return new PanelSettingsModel {
             NodeId = view.NodeId.ToString("D"),
             NodeName = string.IsNullOrWhiteSpace(view.NodeName) ? node.Name : view.NodeName,
             PanelUrl = node.BaseUrl.AbsoluteUri.TrimEnd('/') + entrance,

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Terminal;
@@ -8,8 +7,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-public sealed class TerminalSessionManagerTests
-{
+public sealed class TerminalSessionManagerTests {
     private sealed record Fixture(
         TerminalSessionManager Manager,
         FakeNodeStore Nodes,
@@ -19,8 +17,7 @@ public sealed class TerminalSessionManagerTests
         FakeAuditStore Audit,
         TerminalSessionRegistry Registry);
 
-    private static Fixture Create(Action<TerminalOptions>? configure = null, bool enabledNode = true)
-    {
+    private static Fixture Create(Action<TerminalOptions>? configure = null, bool enabledNode = true) {
         var options = new TerminalOptions();
         configure?.Invoke(options);
 
@@ -59,8 +56,7 @@ public sealed class TerminalSessionManagerTests
         new(nodeId, TerminalMode.Container, container, "/bin/sh", "root", 100, 30);
 
     private static void ConfigureSsh(Fixture fixture, string? addr = "127.0.0.1") =>
-        fixture.Client.OnGet(TerminalRoutes.LocalSshConnection, new TerminalLocalSshConnectionDto
-        {
+        fixture.Client.OnGet(TerminalRoutes.LocalSshConnection, new TerminalLocalSshConnectionDto {
             Addr = addr,
             Port = 22,
             User = "root",
@@ -68,15 +64,13 @@ public sealed class TerminalSessionManagerTests
         });
 
     private static void ConfigureContainers(Fixture fixture, params ContainerItemDto[] items) =>
-        fixture.Client.OnPost(TerminalRoutes.ContainerSearch, new PagedItemsDto<ContainerItemDto>
-        {
+        fixture.Client.OnPost(TerminalRoutes.ContainerSearch, new PagedItemsDto<ContainerItemDto> {
             Total = items.Length,
             Items = items.ToList()
         });
 
     [Fact]
-    public async Task Open_WhenDisabled_Throws()
-    {
+    public async Task Open_WhenDisabled_Throws() {
         var fixture = Create(options => options.Enabled = false);
 
         var exception = await Assert.ThrowsAsync<TerminalDisabledException>(
@@ -87,8 +81,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_WhenNodeMissing_Throws()
-    {
+    public async Task Open_WhenNodeMissing_Throws() {
         var fixture = Create();
 
         var exception = await Assert.ThrowsAsync<TerminalNotFoundException>(
@@ -98,8 +91,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_WhenNodeDisabled_Throws()
-    {
+    public async Task Open_WhenNodeDisabled_Throws() {
         var fixture = Create(enabledNode: false);
 
         var exception = await Assert.ThrowsAsync<TerminalNotFoundException>(
@@ -109,8 +101,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_WhenLocalSshMissing_ReturnsReadableError()
-    {
+    public async Task Open_WhenLocalSshMissing_ReturnsReadableError() {
         var fixture = Create();
         ConfigureSsh(fixture, addr: null);
 
@@ -122,8 +113,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_WhenPreflightUnauthorized_ThrowsUpstreamAuthError()
-    {
+    public async Task Open_WhenPreflightUnauthorized_ThrowsUpstreamAuthError() {
         var fixture = Create();
         fixture.Client.OnGetError(TerminalRoutes.LocalSshConnection, PanelErrorKind.Unauthorized);
 
@@ -134,8 +124,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_Host_RegistersSessionAndWritesStartAudit()
-    {
+    public async Task Open_Host_RegistersSessionAndWritesStartAudit() {
         var fixture = Create();
         ConfigureSsh(fixture);
 
@@ -150,8 +139,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_Container_WhenNotFound_Throws()
-    {
+    public async Task Open_Container_WhenNotFound_Throws() {
         var fixture = Create();
         ConfigureContainers(fixture);
 
@@ -162,11 +150,23 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_Container_WhenNotRunning_Throws()
-    {
+    public async Task Open_Container_WhenNotFound_MentionsNodeAndContainer() {
         var fixture = Create();
-        ConfigureContainers(fixture, new ContainerItemDto
-        {
+        ConfigureContainers(fixture);
+
+        var exception = await Assert.ThrowsAsync<TerminalNotFoundException>(
+            () => fixture.Manager.OpenAsync(ContainerRequest(fixture.Node.Id, "PHP-8030"), ActorInfo.System, CancellationToken.None));
+
+        Assert.Equal("container_not_found", exception.Code);
+        Assert.Contains("PHP-8030", exception.Message);
+        Assert.Contains(fixture.Node.Name, exception.Message);
+        Assert.Contains("0 个容器", exception.Message);
+    }
+
+    [Fact]
+    public async Task Open_Container_WhenNotRunning_Throws() {
+        var fixture = Create();
+        ConfigureContainers(fixture, new ContainerItemDto {
             ContainerID = "abc",
             Name = "1Panel-uptime-kuma",
             State = "exited"
@@ -179,11 +179,9 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_Container_SucceedsWhenRunning()
-    {
+    public async Task Open_Container_SucceedsWhenRunning() {
         var fixture = Create();
-        ConfigureContainers(fixture, new ContainerItemDto
-        {
+        ConfigureContainers(fixture, new ContainerItemDto {
             ContainerID = "abc",
             Name = "1Panel-uptime-kuma",
             State = "running"
@@ -199,8 +197,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_Container_RejectsIllegalCommand()
-    {
+    public async Task Open_Container_RejectsIllegalCommand() {
         var fixture = Create();
         var request = ContainerRequest(fixture.Node.Id) with { ContainerCommand = "sh; rm -rf /" };
 
@@ -211,8 +208,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Open_WhenCapacityReached_Throws()
-    {
+    public async Task Open_WhenCapacityReached_Throws() {
         var fixture = Create(options => options.MaxConcurrentSessions = 1);
         ConfigureSsh(fixture);
 
@@ -226,8 +222,7 @@ public sealed class TerminalSessionManagerTests
     }
 
     [Fact]
-    public async Task Run_WritesEndAuditAndUnregistersSession()
-    {
+    public async Task Run_WritesEndAuditAndUnregistersSession() {
         var fixture = Create();
         ConfigureSsh(fixture);
         var handle = await fixture.Manager.OpenAsync(HostRequest(fixture.Node.Id), ActorInfo.System, CancellationToken.None);

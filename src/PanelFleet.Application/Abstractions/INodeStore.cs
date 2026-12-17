@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.Abstractions;
 
-public interface INodeStore
-{
+public interface INodeStore {
     Task<IReadOnlyList<NodeRecord>> ListAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<NodeId>> ListEnabledIdsAsync(CancellationToken cancellationToken);

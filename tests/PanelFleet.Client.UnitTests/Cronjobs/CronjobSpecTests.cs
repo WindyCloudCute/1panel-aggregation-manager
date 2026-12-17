@@ -2,8 +2,7 @@ using PanelFleet.Application.Cronjobs;
 
 namespace PanelFleet.Client.UnitTests.Cronjobs;
 
-public sealed class CronjobSpecTests
-{
+public sealed class CronjobSpecTests {
     [Theory]
     [InlineData(CronjobSpecType.PerMonth, 0, 5, 2, 30, 0, "30 2 5 * *")]
     [InlineData(CronjobSpecType.PerWeek, 1, 0, 1, 30, 0, "30 1 * * 1")]
@@ -20,8 +19,7 @@ public sealed class CronjobSpecTests
         int hour,
         int minute,
         int second,
-        string expected)
-    {
+        string expected) {
         var spec = CronjobSpec.Build(new CronjobSpecParts(type, week, day, hour, minute, second));
 
         Assert.Equal(expected, spec);
@@ -29,8 +27,7 @@ public sealed class CronjobSpecTests
     }
 
     [Fact]
-    public void Build_OutOfRange_Throws()
-    {
+    public void Build_OutOfRange_Throws() {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             CronjobSpec.Build(new CronjobSpecParts(CronjobSpecType.PerDay, Hour: 24)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -53,8 +50,7 @@ public sealed class CronjobSpecTests
         Assert.Equal(expected, CronjobSpec.IsValid(spec));
 
     [Fact]
-    public void TryParse_RoundTripsStructuredSpecs()
-    {
+    public void TryParse_RoundTripsStructuredSpecs() {
         var original = new CronjobSpecParts(CronjobSpecType.PerWeek, Week: 3, Hour: 4, Minute: 5);
         var spec = CronjobSpec.Build(original);
 
@@ -86,16 +82,14 @@ public sealed class CronjobSpecTests
         Assert.Equal(expected, CronjobSpec.Describe(spec));
 
     [Fact]
-    public void Describe_UnknownSpec_ReturnsRawText()
-    {
+    public void Describe_UnknownSpec_ReturnsRawText() {
         Assert.Equal("30 1 * * 1 && 0 2 * * *", CronjobSpec.Describe("30 1 * * 1 && 0 2 * * *"));
         Assert.Equal("weird", CronjobSpec.Describe("weird"));
         Assert.Equal("-", CronjobSpec.Describe(null));
     }
 
     [Fact]
-    public void WeekdayName_MapsZeroToSunday()
-    {
+    public void WeekdayName_MapsZeroToSunday() {
         Assert.Equal("周日", CronjobSpec.WeekdayName(0));
         Assert.Equal("周一", CronjobSpec.WeekdayName(1));
         Assert.Equal("99", CronjobSpec.WeekdayName(99));

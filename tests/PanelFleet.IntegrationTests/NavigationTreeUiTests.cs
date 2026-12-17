@@ -9,8 +9,7 @@ namespace PanelFleet.IntegrationTests;
 /// UI 重构（docs/18）回归门禁：管理页导航壳、页面标题与「左树 + 工作区」结构。
 /// 这些断言在页面由旧布局（顶部节点下拉）重构为 NavTree 左树后仍然成立，防止树组件渲染异常导致整页白屏。
 /// </summary>
-public sealed class NavigationTreeUiTests
-{
+public sealed class NavigationTreeUiTests {
     /// <summary>路径、页面标题、骨架标记（左树/工作区的 CSS 类前缀，证明结构已渲染）。</summary>
     public static TheoryData<string, string, string> ManagementPages => new()
     {
@@ -38,8 +37,7 @@ public sealed class NavigationTreeUiTests
 
     [Theory]
     [MemberData(nameof(ManagementPages))]
-    public async Task ManagementPage_RendersTitleNavShellAndNoBlazorError(string path, string expectedTitle, string expectedSkeleton)
-    {
+    public async Task ManagementPage_RendersTitleNavShellAndNoBlazorError(string path, string expectedTitle, string expectedSkeleton) {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         // 有节点时管理页才渲染「左树 + 工作区」；无节点时是引导性空态卡片。
@@ -63,27 +61,23 @@ public sealed class NavigationTreeUiTests
     }
 
     [Fact]
-    public async Task NavMenu_ContainsAllManagementEntries()
-    {
+    public async Task NavMenu_ContainsAllManagementEntries() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
         var html = await GetHtmlAsync(client, "/logs");
 
-        foreach (var href in NavHrefs)
-        {
+        foreach (var href in NavHrefs) {
             Assert.Contains($"href=\"{href}\"", html, StringComparison.Ordinal);
         }
 
-        foreach (var text in new[] { "应用商店", "容器管理", "面板更新", "终端", "网站管理", "数据库管理", "系统日志" })
-        {
+        foreach (var text in new[] { "应用商店", "容器管理", "面板更新", "终端", "网站管理", "数据库管理", "系统日志" }) {
             Assert.Contains(text, html, StringComparison.Ordinal);
         }
     }
 
     [Fact]
-    public async Task NavMenu_HasNoLegacyResourceEntries()
-    {
+    public async Task NavMenu_HasNoLegacyResourceEntries() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -95,8 +89,7 @@ public sealed class NavigationTreeUiTests
     }
 
     [Fact]
-    public async Task Pages_DoNotLeakBlazorRenderErrors()
-    {
+    public async Task Pages_DoNotLeakBlazorRenderErrors() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
 
@@ -105,19 +98,16 @@ public sealed class NavigationTreeUiTests
                  {
                      "/", "/nodes", "/audit", "/settings", "/containers", "/websites", "/databases",
                      "/cronjobs", "/appstore", "/logs", "/panel-update", "/terminal"
-                 })
-        {
+                 }) {
             var html = await GetHtmlAsync(client, path);
             AssertNoRenderError(html);
         }
     }
 
     [Fact]
-    public async Task Anonymous_HealthzAndLogin_ReturnOk()
-    {
+    public async Task Anonymous_HealthzAndLogin_ReturnOk() {
         using var factory = new PanelFleetWebApplicationFactory();
-        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
-        {
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions {
             AllowAutoRedirect = false
         });
 
@@ -131,30 +121,26 @@ public sealed class NavigationTreeUiTests
         Assert.Contains("登录", loginHtml, StringComparison.Ordinal);
     }
 
-    private static void AssertNoRenderError(string html)
-    {
+    private static void AssertNoRenderError(string html) {
         Assert.DoesNotContain("An unhandled error has occurred", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("An error has occurred while processing your request", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Unhandled exception", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("System.InvalidOperationException", html, StringComparison.Ordinal);
     }
 
-    private static string Snippet(string html)
-    {
+    private static string Snippet(string html) {
         var flat = Regex.Replace(html, @"\s+", " ");
         return flat.Length <= 600 ? flat : flat[..600];
     }
 
-    private static async Task<string> GetHtmlAsync(HttpClient client, string path)
-    {
+    private static async Task<string> GetHtmlAsync(HttpClient client, string path) {
         var response = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         // Blazor 预渲染把动态文本中的非 ASCII 编码为 HTML 实体（如 &#x5BB9;），断言前先解码。
         return WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
     }
 
-    private static async Task CreateNodeAsync(HttpClient client, string name)
-    {
+    private static async Task CreateNodeAsync(HttpClient client, string name) {
         var csrf = await client.GetAsync("/api/antiforgery/token");
         csrf.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await csrf.Content.ReadAsStringAsync());
@@ -163,10 +149,8 @@ public sealed class NavigationTreeUiTests
             ? values.First(value => value.StartsWith("PanelFleet.Antiforgery=", StringComparison.Ordinal)).Split(';')[0]
             : throw new InvalidOperationException("缺少防伪 Cookie。");
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/nodes")
-        {
-            Content = JsonContent.Create(new
-            {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/nodes") {
+            Content = JsonContent.Create(new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",

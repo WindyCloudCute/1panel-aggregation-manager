@@ -7,11 +7,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Containers;
 
-public sealed class ContainerOperationPlanTests
-{
+public sealed class ContainerOperationPlanTests {
     [Fact]
-    public async Task Start_SingleContainer_IsMedium_WithoutTypedConfirmation()
-    {
+    public async Task Start_SingleContainer_IsMedium_WithoutTypedConfirmation() {
         var node = ContainerTestData.Node("node-a");
         var handler = new ContainerStartHandler(Options());
         var context = PlanContext(handler.Kind, [node], new JsonObject { ["container"] = "web" });
@@ -26,8 +24,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task Start_BatchAcrossNodes_IsCritical_WithTypedTextAndBatchWarning()
-    {
+    public async Task Start_BatchAcrossNodes_IsCritical_WithTypedTextAndBatchWarning() {
         var nodes = new[] { ContainerTestData.Node("node-a"), ContainerTestData.Node("node-b") };
         var handler = new ContainerStartHandler(Options());
         var context = PlanContext(handler.Kind, nodes, new JsonObject { ["container"] = "web" });
@@ -41,8 +38,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task Delete_SingleContainer_IsHigh_WithVolumeWarning()
-    {
+    public async Task Delete_SingleContainer_IsHigh_WithVolumeWarning() {
         var node = ContainerTestData.Node("node-a");
         var handler = new ContainerDeleteHandler(Options());
         var context = PlanContext(handler.Kind, [node], new JsonObject { ["container"] = "web" });
@@ -55,13 +51,10 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task Delete_MultipleContainersOnSingleNode_IsCriticalBatch()
-    {
+    public async Task Delete_MultipleContainersOnSingleNode_IsCriticalBatch() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
-            ["containersByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["containersByNode"] = new JsonObject {
                 [node.Id.Value.ToString("N")] = new JsonArray("web", "worker")
             }
         };
@@ -75,13 +68,10 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task Batch_ExceedingMaxContainers_IsRejected()
-    {
+    public async Task Batch_ExceedingMaxContainers_IsRejected() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
-            ["containersByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["containersByNode"] = new JsonObject {
                 [node.Id.Value.ToString("N")] = new JsonArray("web", "worker")
             }
         };
@@ -95,8 +85,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task InvalidContainerName_IsRejected()
-    {
+    public async Task InvalidContainerName_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var handler = new ContainerStartHandler(Options());
         var context = PlanContext(handler.Kind, [node], new JsonObject { ["container"] = "web; rm -rf /" });
@@ -106,8 +95,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task MissingContainerParameter_IsRejected()
-    {
+    public async Task MissingContainerParameter_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var handler = new ContainerStartHandler(Options());
         var context = PlanContext(handler.Kind, [node], new JsonObject());
@@ -119,13 +107,10 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ContainersByNode_WithUnknownNodeKey_IsRejected()
-    {
+    public async Task ContainersByNode_WithUnknownNodeKey_IsRejected() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
-            ["containersByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["containersByNode"] = new JsonObject {
                 [Guid.NewGuid().ToString("N")] = new JsonArray("web")
             }
         };
@@ -137,11 +122,9 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeUp_IsMedium_AndComposeDown_IsHigh()
-    {
+    public async Task ComposeUp_IsMedium_AndComposeDown_IsHigh() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["compose"] = "webstack",
             ["path"] = "/opt/webstack/docker-compose.yml"
         };
@@ -160,8 +143,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task Compose_WithoutPath_IsRejected()
-    {
+    public async Task Compose_WithoutPath_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var handler = new ComposeUpHandler(Options());
         var context = PlanContext(handler.Kind, [node], new JsonObject { ["compose"] = "webstack" });
@@ -173,8 +155,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task Rename_IsHigh_AndRejectsBatch()
-    {
+    public async Task Rename_IsHigh_AndRejectsBatch() {
         var node = ContainerTestData.Node("node-a");
         var handler = new ContainerRenameHandler();
         var parameters = new JsonObject { ["container"] = "web", ["newName"] = "web-2" };
@@ -188,8 +169,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteStop_SubmitsOperationAndConfirmsState()
-    {
+    public async Task ExecuteStop_SubmitsOperationAndConfirmsState() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("containers/operate", "{}")
@@ -217,8 +197,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteDelete_ConfirmsRemovalWhenInspectFails()
-    {
+    public async Task ExecuteDelete_ConfirmsRemovalWhenInspectFails() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory().Map("containers/operate", "{}");
         var handler = new ContainerDeleteHandler(Options(verifyTimeoutSeconds: 1));
@@ -241,17 +220,14 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteBatchParameters_OnlyUsesCurrentNodeNames()
-    {
+    public async Task ExecuteBatchParameters_OnlyUsesCurrentNodeNames() {
         var nodeA = ContainerTestData.Node("node-a");
         var nodeB = ContainerTestData.Node("node-b");
         var factory = new FakePanelClientFactory()
             .Map("containers/operate", "{}")
             .Map("containers/inspect", JsonSerializer.Serialize("""{"State":{"Status":"running"}}"""));
-        var parameters = new JsonObject
-        {
-            ["containersByNode"] = new JsonObject
-            {
+        var parameters = new JsonObject {
+            ["containersByNode"] = new JsonObject {
                 [nodeA.Id.Value.ToString("N")] = new JsonArray("web"),
                 [nodeB.Id.Value.ToString("N")] = new JsonArray("worker")
             }
@@ -276,8 +252,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeRebuild_IsHigh_AndExecutesRebuildOperation()
-    {
+    public async Task ComposeRebuild_IsHigh_AndExecutesRebuildOperation() {
         var node = ContainerTestData.Node("node-a");
         var parameters = new JsonObject { ["compose"] = "webstack", ["path"] = "/opt/webstack" };
         var plan = await new ComposeRebuildHandler(Options()).PlanAsync(
@@ -302,8 +277,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeCreate_SingleNode_IsHigh_WithoutTypedConfirmation()
-    {
+    public async Task ComposeCreate_SingleNode_IsHigh_WithoutTypedConfirmation() {
         var node = ContainerTestData.Node("node-a");
         var parameters = new JsonObject { ["compose"] = "webstack", ["content"] = "services: {}" };
         var handler = new ComposeCreateHandler();
@@ -316,8 +290,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeCreate_Batch_IsCritical_WithCreateTypedText()
-    {
+    public async Task ComposeCreate_Batch_IsCritical_WithCreateTypedText() {
         var nodes = new[] { ContainerTestData.Node("node-a"), ContainerTestData.Node("node-b") };
         var parameters = new JsonObject { ["compose"] = "webstack", ["content"] = "services: {}" };
         var handler = new ComposeCreateHandler();
@@ -329,8 +302,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeCreate_InvalidName_IsRejected()
-    {
+    public async Task ComposeCreate_InvalidName_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var parameters = new JsonObject { ["compose"] = "Web Stack", ["content"] = "services: {}" };
         var handler = new ComposeCreateHandler();
@@ -342,8 +314,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeCreate_MissingContent_IsRejected()
-    {
+    public async Task ComposeCreate_MissingContent_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var parameters = new JsonObject { ["compose"] = "webstack" };
         var handler = new ComposeCreateHandler();
@@ -355,11 +326,9 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeCreate_OversizeContent_IsRejected()
-    {
+    public async Task ComposeCreate_OversizeContent_IsRejected() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["compose"] = "webstack",
             ["content"] = new string('a', 256 * 1024 + 1)
         };
@@ -372,8 +341,7 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeCreate_ExecutePostsCreateRequest()
-    {
+    public async Task ComposeCreate_ExecutePostsCreateRequest() {
         var node = ContainerTestData.Node("node-a");
         var parameters = new JsonObject { ["compose"] = "webstack", ["content"] = "services: {}" };
         var factory = new FakePanelClientFactory().Map("containers/compose", "{}");
@@ -395,11 +363,9 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeUpdate_DetailPathOutsideProjectDirectory_IsRejected()
-    {
+    public async Task ComposeUpdate_DetailPathOutsideProjectDirectory_IsRejected() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["compose"] = "webstack",
             ["path"] = "/opt/webstack",
             ["detailPath"] = "/etc/docker-compose.yml",
@@ -414,11 +380,9 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeUpdate_ExecutePostsUpdateRequestWithDetailPath()
-    {
+    public async Task ComposeUpdate_ExecutePostsUpdateRequestWithDetailPath() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["compose"] = "webstack",
             ["path"] = "/opt/webstack",
             ["detailPath"] = "/opt/webstack/docker-compose.yml",
@@ -440,11 +404,9 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeDelete_IsCritical_AndRequiresProjectNameTypedConfirmation()
-    {
+    public async Task ComposeDelete_IsCritical_AndRequiresProjectNameTypedConfirmation() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["compose"] = "webstack",
             ["path"] = "/opt/webstack",
             ["withFile"] = true
@@ -460,11 +422,9 @@ public sealed class ContainerOperationPlanTests
     }
 
     [Fact]
-    public async Task ComposeDelete_ExecutePostsDeleteOperationWithFileAndForce()
-    {
+    public async Task ComposeDelete_ExecutePostsDeleteOperationWithFileAndForce() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["compose"] = "webstack",
             ["path"] = "/opt/webstack",
             ["withFile"] = true,
@@ -488,17 +448,15 @@ public sealed class ContainerOperationPlanTests
 
     private static ContainerOptions Options(
         int maxBatchContainers = 20,
-        int verifyTimeoutSeconds = 1) => new()
-    {
-        MaxBatchContainers = maxBatchContainers,
-        VerifyTimeoutSeconds = verifyTimeoutSeconds
-    };
+        int verifyTimeoutSeconds = 1) => new() {
+            MaxBatchContainers = maxBatchContainers,
+            VerifyTimeoutSeconds = verifyTimeoutSeconds
+        };
 
     private static OperationPlanContext PlanContext(
         string kind,
         IReadOnlyList<NodeRecord> nodes,
-        JsonObject parameters)
-    {
+        JsonObject parameters) {
         var invocation = new OperationInvocation(kind, nodes.Select(node => node.Id).ToArray(), parameters);
         return new OperationPlanContext(invocation, nodes, OperationParameters.From(parameters));
     }

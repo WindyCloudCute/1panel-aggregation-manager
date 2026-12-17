@@ -1,53 +1,147 @@
+@using System.Globalization
+@using System.Text.RegularExpressions
+@using Microsoft.JSInterop
 @using PanelFleet.Application.AppStore
 @implements IAsyncDisposable
 @inject AppStoreService Store
+@inject IJSRuntime JS
 
 @if (NodeId is not null && !string.IsNullOrWhiteSpace(TaskId))
 {
     <div class="task-progress">
         <div class="task-progress-head">
             <span class="badge @StatusClass">@StatusText</span>
-            <strong>1Panel 任务</strong>
+            <strong>@HeaderTitle</strong>
             <code class="task-id">@TaskId</code>
+            @if (_lastUpdated is { } updated)
+            {
+                <span class="muted small task-updated">更新于 @updated.ToLocalTime().ToString("HH:mm:ss")</span>
+            }
         </div>
+
         @if (_status is not null)
         {
-            <div class="muted small">
-                @_status.Name
+            <div class="task-progress-meta muted small">
+                @if (!string.IsNullOrWhiteSpace(_status.Name))
+                {
+                    <span>@_status.Name</span>
+                }
+                @if (_status.CreatedAt is { } createdAt)
+                {
+                    <span>开始 @createdAt.ToLocalTime().ToString("HH:mm:ss")</span>
+                }
                 @if (_status.FinishedAt is { } finishedAt)
                 {
-                    <span> · 结束于 @finishedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+                    <span>结束 @finishedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+                }
+                @if (_status.CreatedAt is { } beganAt)
+                {
+                    <span>耗时 @FormatElapsed((_status.FinishedAt ?? DateTimeOffset.Now) - beganAt)</span>
                 }
             </div>
+            @if (!string.IsNullOrWhiteSpace(_status.CurrentStep))
+            {
+                <div class="task-progress-step muted small">当前步骤：<span>@_status.CurrentStep</span></div>
+            }
             @if (!string.IsNullOrWhiteSpace(_status.ErrorMessage))
             {
                 <div class="task-progress-error">@_status.ErrorMessage</div>
             }
         }
-        else if (_error is null)
+        else if (string.IsNullOrWhiteSpace(_statusError))
         {
             <div class="muted small">正在查询任务状态…</div>
         }
 
-        @if (!string.IsNullOrWhiteSpace(_error))
+        @if (!string.IsNullOrWhiteSpace(_statusError))
         {
-            <div class="muted small">任务状态查询失败：@_error（将每 5 秒重试，任务本身不受影响）</div>
+            <div class="muted small">任务状态查询失败：@_statusError（将每 3 秒重试，任务本身不受影响）</div>
         }
 
-        @if (_status is { IsExecuting: true })
+        @if (_progressPercent is { } percent)
         {
-            <div class="muted small">任务执行中，页面每 3 秒自动刷新状态；也可手动刷新已安装列表。</div>
+            <div class="task-progress-progress">
+                <div class="task-progress-bar" role="progressbar" aria-label="任务进度"
+                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="@percent">
+                    <span class="task-progress-fill" style="width: @PercentWidth(percent)"></span>
+                </div>
+                <span class="task-progress-percent">@(percent.ToString("0.##", CultureInfo.InvariantCulture))%</span>
+            </div>
         }
+        else if (_status is { IsExecuting: true })
+        {
+            <div class="task-progress-progress">
+                <div class="task-progress-bar is-indeterminate" role="progressbar"
+                     aria-label="任务执行中，1Panel 暂未输出数字进度">
+                    <span class="task-progress-fill"></span>
+                </div>
+                <span class="task-progress-percent muted small">执行中</span>
+            </div>
+        }
+
+        <div class="task-log">
+            <div class="task-log-head">
+                <strong>实时日志</strong>
+                @if (_log is not null)
+                {
+                    var lineCount = _log.Lines.Count;
+                    <span class="muted small">
+                        共 @_log.TotalLines 行@(lineCount > 0 && lineCount < _log.TotalLines ? $"，显示最近 {lineCount} 行" : "")
+                    </span>
+                }
+                <label class="task-log-auto muted small">
+                    <input type="checkbox" @bind="_autoScroll" @bind:after="QueueScroll" /> 自动滚动
+                </label>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_logError))
+            {
+                <div class="muted small">日志查询失败：@_logError（将每 3 秒重试，任务本身不受影响）</div>
+            }
+            @if (_log is null)
+            {
+                @if (string.IsNullOrWhiteSpace(_logError))
+                {
+                    <div class="muted small">正在读取任务日志…</div>
+                }
+            }
+            else if (_log.Lines.Count == 0)
+            {
+                <div class="muted small">暂无日志输出。</div>
+            }
+            else
+            {
+                <div class="task-log-body" @ref="_logBody" role="log" aria-label="任务实时日志">
+                    @foreach (var line in _log.Lines)
+                    {
+                        <div class="task-log-line">@line</div>
+                    }
+                </div>
+            }
+        </div>
     </div>
 }
 
 @code {
+    private const int MaxAttempts = 400;
+    private const int LogPageSize = 500;
+
+    private static readonly Regex ProgressRegex = new(
+        @"\[[=\-]{10}\]\s*(\d+(?:\.\d+)?)\s*%",
+        RegexOptions.Compiled);
+
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private AppTaskStatus? _status;
-    private string? _error;
+    private AppTaskLogPage? _log;
+    private string? _statusError;
+    private string? _logError;
+    private double? _progressPercent;
+    private DateTimeOffset? _lastUpdated;
     private NodeId? _lastNodeId;
     private string? _lastTaskId;
+    private ElementReference _logBody;
+    private bool _autoScroll = true;
+    private bool _scrollPending;
 
     [Parameter]
     public NodeId? NodeId { get; set; }
@@ -55,9 +149,16 @@
     [Parameter]
     public string? TaskId { get; set; }
 
+    /// <summary>任务所属节点名称（可选，仅用于在进度卡片上区分节点）。</summary>
+    [Parameter]
+    public string? NodeName { get; set; }
+
     /// <summary>任务进入终态（成功/失败）后触发一次，供页面刷新已安装列表。</summary>
     [Parameter]
     public EventCallback OnFinished { get; set; }
+
+    private string HeaderTitle =>
+        string.IsNullOrWhiteSpace(NodeName) ? "1Panel 任务" : $"{NodeName} · 1Panel 任务";
 
     private string StatusClass => _status switch
     {
@@ -88,13 +189,36 @@
         Restart();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_scrollPending)
+        {
+            return;
+        }
+
+        _scrollPending = false;
+        try
+        {
+            await JS.InvokeVoidAsync("panelFleetTaskLog.scrollToBottom", _logBody);
+        } catch (JSException) {
+            // 浏览器已断开或组件正在销毁时无需影响任务轮询。
+        } catch (InvalidOperationException) {
+            // 预渲染阶段尚无 JS 运行时，或组件正在销毁。
+        }
+    }
+
     private void Restart()
     {
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
         _status = null;
-        _error = null;
+        _log = null;
+        _statusError = null;
+        _logError = null;
+        _progressPercent = null;
+        _lastUpdated = null;
+        _scrollPending = false;
 
         if (NodeId is not { } nodeId || string.IsNullOrWhiteSpace(TaskId))
         {
@@ -109,36 +233,78 @@
     {
         try
         {
-            for (var attempt = 0; attempt < 400; attempt++)
+            for (var attempt = 0; attempt < MaxAttempts; attempt++)
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
                     return;
                 }
 
-                AppTaskStatus? status = null;
-                string? error = null;
+                AppTaskStatus? fetchedStatus = null;
+                string? statusError = null;
+                AppTaskLogPage? fetchedLog = null;
+                string? logError = null;
+
                 try
                 {
-                    status = await Store.GetTaskStatusAsync(nodeId, taskId, cancellationToken).ConfigureAwait(false);
+                    fetchedStatus = await Store
+                        .GetTaskStatusAsync(nodeId, taskId, cancellationToken)
+                        .ConfigureAwait(false);
+                } catch (OperationCanceledException) {
+                    return;
+                } catch (Exception exception) {
+                    statusError = exception.Message;
                 }
-                catch (OperationCanceledException)
+
+                if (cancellationToken.IsCancellationRequested)
                 {
                     return;
                 }
-                catch (Exception exception)
+
+                try
                 {
-                    error = exception.Message;
+                    fetchedLog = await Store
+                        .GetTaskLogAsync(nodeId, taskId, cancellationToken, pageSize: LogPageSize)
+                        .ConfigureAwait(false);
+                } catch (OperationCanceledException) {
+                    return;
+                } catch (Exception exception) {
+                    logError = exception.Message;
                 }
 
-                await InvokeAsync(() =>
+                if (cancellationToken.IsCancellationRequested)
                 {
-                    _status = status;
-                    _error = error;
+                    return;
+                }
+
+                var finished = fetchedStatus is { IsExecuting: false };
+                await InvokeAsync(() => {
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    if (fetchedStatus is not null)
+                    {
+                        _status = fetchedStatus;
+                    }
+
+                    _statusError = statusError;
+                    if (fetchedLog is not null)
+                    {
+                        _log = fetchedLog;
+                        _progressPercent = ExtractProgress(fetchedLog.Lines);
+                        _logError = logError;
+                    } else {
+                        _logError = logError;
+                    }
+
+                    _lastUpdated = DateTimeOffset.Now;
+                    _scrollPending = fetchedLog is not null && fetchedLog.Lines.Count > 0 && _autoScroll;
                     StateHasChanged();
                 });
 
-                if (status is { IsExecuting: false })
+                if (finished)
                 {
                     await InvokeAsync(() => OnFinished.InvokeAsync());
                     return;
@@ -146,10 +312,58 @@
 
                 await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
             }
+        } catch (OperationCanceledException) {
         }
-        catch (OperationCanceledException)
+    }
+
+    private void QueueScroll()
+    {
+        if (_autoScroll)
         {
+            _scrollPending = true;
         }
+    }
+
+    private static double? ExtractProgress(IReadOnlyList<string> lines)
+    {
+        for (var index = lines.Count - 1; index >= 0; index--)
+        {
+            var match = ProgressRegex.Match(lines[index]);
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            if (double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            {
+                return Math.Clamp(value, 0, 100);
+            }
+        }
+
+        return null;
+    }
+
+    private static string PercentWidth(double percent) =>
+        percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+
+    private static string FormatElapsed(TimeSpan elapsed)
+    {
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed = TimeSpan.Zero;
+        }
+
+        if (elapsed.TotalHours >= 1)
+        {
+            return $"{(int)elapsed.TotalHours} 小时 {elapsed.Minutes} 分";
+        }
+
+        if (elapsed.TotalMinutes >= 1)
+        {
+            return $"{elapsed.Minutes} 分 {elapsed.Seconds} 秒";
+        }
+
+        return $"{elapsed.Seconds} 秒";
     }
 
     public async ValueTask DisposeAsync()
@@ -161,9 +375,7 @@
             try
             {
                 await _loop.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
             }
         }
 

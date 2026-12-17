@@ -6,8 +6,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.UnitTests.AppStore;
 
 /// <summary>应用商店只读服务单元测试（假 IPanelClientFactory + 假 INodeStore，不访问网络）。</summary>
-public sealed class AppStoreServiceTests
-{
+public sealed class AppStoreServiceTests {
     private const string SearchJson = """
         {"total":2,"items":[
           {"id":221,"name":"MySQL","key":"mysql","description":"Open Source Relational Database","type":"runtime","status":"","installed":false,"limit":0,"recommend":5,"gpuSupport":false,"batchInstallSupport":true,"tags":["Database"]},
@@ -45,9 +44,12 @@ public sealed class AppStoreServiceTests
         {"total":1,"items":[{"id":"task-1","name":"安装应用 [mysql]","type":"App","operate":"TaskInstall","status":"Success","errorMsg":"","resourceID":5,"currentStep":"","createdAt":"2026-11-16T02:51:00Z","endAt":"2026-11-16T02:53:00Z"}]}
         """;
 
+    private const string TaskLogJson = """
+        {"end":true,"path":"/opt/1panel/task.log","total":5,"taskStatus":"Executing","lines":["2026/12/18 03:00:00 starting","2026/12/18 03:00:01 [==========] 100.00%"],"scope":"tail","totalLines":2}
+        """;
+
     [Fact]
-    public async Task SearchAsync_MapsPage_AndSendsFilters()
-    {
+    public async Task SearchAsync_MapsPage_AndSendsFilters() {
         var factory = new RecordingPanelClientFactory().Respond("apps/search", SearchJson);
         var (service, node) = CreateService(factory);
 
@@ -81,8 +83,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetTagsAsync_MapsTags()
-    {
+    public async Task GetTagsAsync_MapsTags() {
         var factory = new RecordingPanelClientFactory().Respond("apps/tags", TagsJson);
         var (service, node) = CreateService(factory);
 
@@ -95,8 +96,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetDetailAsync_UsesAppInfoThenVersionDetail_AndMapsFormFields()
-    {
+    public async Task GetDetailAsync_UsesAppInfoThenVersionDetail_AndMapsFormFields() {
         var factory = new RecordingPanelClientFactory()
             .Respond("apps/detail/221/8.4.13/app", AppDetailJson)
             .Respond("apps/mysql", AppInfoJson);
@@ -133,8 +133,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task SearchInstalledAsync_MapsItems_AndSendsPaging()
-    {
+    public async Task SearchInstalledAsync_MapsItems_AndSendsPaging() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/search", InstalledSearchJson);
         var (service, node) = CreateService(factory);
 
@@ -161,8 +160,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetInstalledParamsAsync_MapsParams_AndFlagsSensitive()
-    {
+    public async Task GetInstalledParamsAsync_MapsParams_AndFlagsSensitive() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/params/1", InstalledParamsJson);
         var (service, node) = CreateService(factory);
 
@@ -178,8 +176,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetUpdateVersionsAsync_NullData_ReturnsEmpty()
-    {
+    public async Task GetUpdateVersionsAsync_NullData_ReturnsEmpty() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/update/versions", "null");
         var (service, node) = CreateService(factory);
 
@@ -190,8 +187,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetUpdateVersionsAsync_SortsAscending_NewestIsLast()
-    {
+    public async Task GetUpdateVersionsAsync_SortsAscending_NewestIsLast() {
         const string versionsJson = """
             [{"version":"1.10.0","detailId":31,"dockerCompose":""},{"version":"1.2.0","detailId":12,"dockerCompose":""},{"version":"1.9.1","detailId":19,"dockerCompose":""}]
             """;
@@ -205,8 +201,35 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetDeleteCheckAsync_NullData_ReturnsEmpty()
-    {
+    public async Task GetUpdateVersionsAsync_ForwardsSelectedVersion_AndMapsGeneratedCompose() {
+        const string versionsJson = """
+            [{"version":"1.24.0","detailId":9001,"dockerCompose":"services:\n  uptime-kuma:\n    image: louislam/uptime-kuma:1.24.0"}]
+            """;
+        var factory = new RecordingPanelClientFactory().Respond("apps/installed/update/versions", versionsJson);
+        var (service, node) = CreateService(factory);
+
+        var versions = await service.GetUpdateVersionsAsync(node.Id, 2, CancellationToken.None, "1.24.0");
+
+        var body = Assert.Single(factory.Calls).Body;
+        Assert.Contains("\"appInstallID\":2", body, StringComparison.Ordinal);
+        Assert.Contains("\"updateVersion\":\"1.24.0\"", body, StringComparison.Ordinal);
+        Assert.Equal(
+            "services:\n  uptime-kuma:\n    image: louislam/uptime-kuma:1.24.0",
+            Assert.Single(versions).DockerCompose);
+    }
+
+    [Fact]
+    public async Task GetUpdateVersionsAsync_WithoutSelectedVersion_DoesNotSendUpdateVersion() {
+        var factory = new RecordingPanelClientFactory().Respond("apps/installed/update/versions", "[]");
+        var (service, node) = CreateService(factory);
+
+        await service.GetUpdateVersionsAsync(node.Id, 2, CancellationToken.None);
+
+        Assert.DoesNotContain("updateVersion", Assert.Single(factory.Calls).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetDeleteCheckAsync_NullData_ReturnsEmpty() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/delete/check/2", "null");
         var (service, node) = CreateService(factory);
 
@@ -216,8 +239,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetTaskStatusAsync_MapsTask_AndReturnsNullWhenMissing()
-    {
+    public async Task GetTaskStatusAsync_MapsTask_AndReturnsNullWhenMissing() {
         var factory = new RecordingPanelClientFactory().Respond("logs/tasks/search", TaskSearchJson);
         var (service, node) = CreateService(factory);
 
@@ -234,8 +256,48 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task UnknownNode_ThrowsNodeNotFound()
-    {
+    public async Task GetTaskLogAsync_PostsTailRequest_AndMapsResponse() {
+        var factory = new RecordingPanelClientFactory().Respond("logs/tasks/read", TaskLogJson);
+        var (service, node) = CreateService(factory);
+
+        var page = await service.GetTaskLogAsync(
+            node.Id, " task-1 ", CancellationToken.None, page: 2, pageSize: 100, latest: false);
+
+        Assert.Equal(2, page.Lines.Count);
+        Assert.Equal("2026/12/18 03:00:00 starting", page.Lines[0]);
+        Assert.Contains("[==========] 100.00%", page.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("Executing", page.TaskStatus);
+        Assert.Equal("tail", page.Scope);
+        Assert.True(page.End);
+        Assert.Equal(2, page.TotalLines);
+        Assert.Equal(5, page.TotalPages);
+
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal("POST", call.Method);
+        Assert.Equal(AppStoreRoutes.TaskLogRead, call.Path);
+        Assert.NotNull(call.Body);
+        Assert.Contains("\"page\":2", call.Body, StringComparison.Ordinal);
+        Assert.Contains("\"pageSize\":100", call.Body, StringComparison.Ordinal);
+        Assert.Contains("\"latest\":false", call.Body, StringComparison.Ordinal);
+        Assert.Contains("\"taskID\":\"task-1\"", call.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetTaskLogAsync_BlankTaskId_ReturnsEmptyWithoutCall() {
+        var factory = new RecordingPanelClientFactory();
+        var (service, node) = CreateService(factory);
+
+        var page = await service.GetTaskLogAsync(node.Id, "  ", CancellationToken.None);
+
+        Assert.Empty(page.Lines);
+        Assert.True(page.End);
+        Assert.Equal(0, page.TotalLines);
+        Assert.Equal(0, page.TotalPages);
+        Assert.Empty(factory.Calls);
+    }
+
+    [Fact]
+    public async Task UnknownNode_ThrowsNodeNotFound() {
         var (service, _) = CreateService(new RecordingPanelClientFactory());
 
         await Assert.ThrowsAsync<NodeNotFoundException>(
@@ -243,8 +305,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task DisabledNode_ThrowsAppStoreException()
-    {
+    public async Task DisabledNode_ThrowsAppStoreException() {
         var node = AppStoreTestData.Node("disabled", enabled: false);
         var store = new AppStoreFakeNodeStore(node);
         var service = new AppStoreService(
@@ -259,8 +320,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task PanelError_ThrowsAppStoreExceptionWithKind()
-    {
+    public async Task PanelError_ThrowsAppStoreExceptionWithKind() {
         var factory = new RecordingPanelClientFactory().Fail("apps/search", PanelErrorKind.Unauthorized);
         var (service, node) = CreateService(factory);
 
@@ -270,8 +330,7 @@ public sealed class AppStoreServiceTests
         Assert.Equal(PanelErrorKind.Unauthorized, exception.Error.Kind);
     }
 
-    private static (AppStoreService Service, Application.Models.NodeRecord Node) CreateService(RecordingPanelClientFactory factory)
-    {
+    private static (AppStoreService Service, Application.Models.NodeRecord Node) CreateService(RecordingPanelClientFactory factory) {
         var node = AppStoreTestData.Node();
         var service = new AppStoreService(
             new AppStoreFakeNodeStore(node),

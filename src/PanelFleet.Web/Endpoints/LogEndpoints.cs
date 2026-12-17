@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using PanelFleet.Application.Logs;
 using PanelFleet.Web.Auth;
 
@@ -14,10 +11,8 @@ namespace PanelFleet.Web.Endpoints;
 /// </list>
 /// 不提供清空/下载/实时跟随等写操作。
 /// </summary>
-public static class LogEndpoints
-{
-    public static IEndpointRouteBuilder MapLogEndpoints(this IEndpointRouteBuilder app)
-    {
+public static class LogEndpoints {
+    public static IEndpointRouteBuilder MapLogEndpoints(this IEndpointRouteBuilder app) {
         var logs = app.MapGroup("/api/logs").RequireAuthorization(AuthSetup.AdminPolicy);
 
         logs.MapGet(
@@ -37,63 +32,49 @@ public static class LogEndpoints
                 string? priority,
                 string? cursor,
                 ILogService logService,
-                CancellationToken cancellationToken) =>
-            {
-                if (!LogScopes.TryParse(type, out var scope))
-                {
-                    return Results.BadRequest(new
-                    {
-                        message = "未知日志范围 type，支持 panel/system/container/website。"
-                    });
-                }
+                CancellationToken cancellationToken) => {
+                    if (!LogScopes.TryParse(type, out var scope)) {
+                        return Results.BadRequest(new {
+                            message = "未知日志范围 type，支持 panel/system/container/website。"
+                        });
+                    }
 
-                var query = new LogQuery(
-                    scope,
-                    nodeId,
-                    container,
-                    website,
-                    panelLog ?? "operation",
-                    logType ?? "access",
-                    start,
-                    end,
-                    keyword,
-                    limit,
-                    service,
-                    priority,
-                    cursor);
+                    var query = new LogQuery(
+                        scope,
+                        nodeId,
+                        container,
+                        website,
+                        panelLog ?? "operation",
+                        logType ?? "access",
+                        start,
+                        end,
+                        keyword,
+                        limit,
+                        service,
+                        priority,
+                        cursor);
 
-                try
-                {
-                    return Results.Ok(await logService
-                        .QueryAsync(query, cancellationToken)
-                        .ConfigureAwait(false));
-                }
-                catch (LogValidationException exception)
-                {
-                    return Results.BadRequest(new { message = exception.Message });
-                }
-                catch (LogNodeNotFoundException exception)
-                {
-                    return Results.NotFound(new { message = exception.Message });
-                }
-            });
+                    try {
+                        return Results.Ok(await logService
+                            .QueryAsync(query, cancellationToken)
+                            .ConfigureAwait(false));
+                    } catch (LogValidationException exception) {
+                        return Results.BadRequest(new { message = exception.Message });
+                    } catch (LogNodeNotFoundException exception) {
+                        return Results.NotFound(new { message = exception.Message });
+                    }
+                });
 
         logs.MapGet(
             "/filters",
-            async (Guid? nodeId, ILogService logService, CancellationToken cancellationToken) =>
-            {
-                try
-                {
+            async (Guid? nodeId, ILogService logService, CancellationToken cancellationToken) => {
+                try {
                     return Results.Ok(await logService
                         .GetFilterOptionsAsync(nodeId, cancellationToken)
                         .ConfigureAwait(false));
-                }
-                catch (LogValidationException exception)
-                {
+                } catch (LogValidationException exception) {
                     return Results.BadRequest(new { message = exception.Message });
-                }
-                catch (LogNodeNotFoundException exception)
-                {
+                } catch (LogNodeNotFoundException exception) {
                     return Results.NotFound(new { message = exception.Message });
                 }
             });

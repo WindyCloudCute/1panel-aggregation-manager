@@ -5,8 +5,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests;
 
-public sealed class PanelErrorMapperTests
-{
+public sealed class PanelErrorMapperTests {
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, PanelErrorKind.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden, PanelErrorKind.Forbidden)]
@@ -14,8 +13,7 @@ public sealed class PanelErrorMapperTests
     [InlineData(HttpStatusCode.BadRequest, PanelErrorKind.Validation)]
     [InlineData(HttpStatusCode.InternalServerError, PanelErrorKind.PanelServerError)]
     [InlineData(HttpStatusCode.Redirect, PanelErrorKind.Protocol)]
-    public void FromHttpStatus_MapsExpectedKind(HttpStatusCode status, PanelErrorKind expected)
-    {
+    public void FromHttpStatus_MapsExpectedKind(HttpStatusCode status, PanelErrorKind expected) {
         var error = PanelErrorMapper.FromHttpStatus(status, "msg", null, "node-1");
 
         Assert.Equal(expected, error.Kind);
@@ -30,8 +28,7 @@ public sealed class PanelErrorMapperTests
     [InlineData(400, PanelErrorKind.Validation)]
     [InlineData(500, PanelErrorKind.PanelServerError)]
     [InlineData(418, PanelErrorKind.Protocol)]
-    public void FromPanelCode_MapsExpectedKind(int code, PanelErrorKind expected)
-    {
+    public void FromPanelCode_MapsExpectedKind(int code, PanelErrorKind expected) {
         var error = PanelErrorMapper.FromPanelCode(code, "boom", "E1", "node-1");
 
         Assert.Equal(expected, error.Kind);
@@ -40,8 +37,7 @@ public sealed class PanelErrorMapperTests
     }
 
     [Fact]
-    public void Transport_AuthenticationException_MapsToTls()
-    {
+    public void Transport_AuthenticationException_MapsToTls() {
         var exception = new HttpRequestException("tls", new AuthenticationException("cert"));
 
         var error = PanelErrorMapper.MapTransport(exception, "node-1");
@@ -50,8 +46,7 @@ public sealed class PanelErrorMapperTests
     }
 
     [Fact]
-    public void Transport_OtherException_MapsToNetwork()
-    {
+    public void Transport_OtherException_MapsToNetwork() {
         var exception = new HttpRequestException("refused");
 
         var error = PanelErrorMapper.MapTransport(exception, "node-1");

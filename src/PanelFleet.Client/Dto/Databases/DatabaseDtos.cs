@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace PanelFleet.Client.Dto.Databases;
@@ -7,8 +7,7 @@ namespace PanelFleet.Client.Dto.Databases;
 // 但该字段可能包含敏感值，本项目有意不接收、不序列化）。
 
 /// <summary>数据库实例（GET api/v2/databases/db/list/{engine}）。</summary>
-public sealed class DatabaseInstanceDto
-{
+public sealed class DatabaseInstanceDto {
     public long Id { get; set; }
 
     public string? Type { get; set; }
@@ -26,8 +25,7 @@ public sealed class DatabaseInstanceDto
 }
 
 /// <summary>库列表项（MySQL/PG/Mongo 统一宽松映射）。</summary>
-public sealed class DatabaseDbDto
-{
+public sealed class DatabaseDbDto {
     public long Id { get; set; }
 
     public DateTimeOffset? CreatedAt { get; set; }
@@ -68,8 +66,7 @@ public sealed class DatabaseDbDto
 }
 
 /// <summary>MySQL 用户（POST api/v2/databases/users/search）。不含密码。</summary>
-public sealed class DatabaseUserDto
-{
+public sealed class DatabaseUserDto {
     public string? Username { get; set; }
 
     public string? Host { get; set; }
@@ -80,8 +77,7 @@ public sealed class DatabaseUserDto
 }
 
 /// <summary>MySQL 授权（POST api/v2/databases/grants/search）。</summary>
-public sealed class DatabaseGrantDto
-{
+public sealed class DatabaseGrantDto {
     public string? Database { get; set; }
 
     public string? Username { get; set; }
@@ -93,8 +89,7 @@ public sealed class DatabaseGrantDto
 }
 
 /// <summary>字符集与排序规则（POST api/v2/databases/format/options）。</summary>
-public sealed class DatabaseFormatOptionDto
-{
+public sealed class DatabaseFormatOptionDto {
     public string? Format { get; set; }
 
     public List<string>? Collations { get; set; }
@@ -104,8 +99,7 @@ public sealed class DatabaseFormatOptionDto
 }
 
 /// <summary>MySQL 运行状态（POST api/v2/databases/status，仅本地实例支持）。</summary>
-public sealed class DatabaseStatusDto
-{
+public sealed class DatabaseStatusDto {
     [JsonPropertyName("Threads_connected")]
     public string? ThreadsConnected { get; set; }
 
@@ -141,8 +135,7 @@ public sealed class DatabaseStatusDto
 }
 
 /// <summary>实例基础信息（POST api/v2/databases/common/info，仅本地实例支持；不映射密码）。</summary>
-public sealed class DatabaseBaseInfoDto
-{
+public sealed class DatabaseBaseInfoDto {
     public string? Name { get; set; }
 
     public int Port { get; set; }
@@ -155,8 +148,7 @@ public sealed class DatabaseBaseInfoDto
 }
 
 /// <summary>删除前关联资源检查（POST /databases/*/del/check）。</summary>
-public sealed class DatabaseLinkedResourceDto
-{
+public sealed class DatabaseLinkedResourceDto {
     public string? Type { get; set; }
 
     public string? Name { get; set; }
@@ -168,8 +160,7 @@ public sealed class DatabaseLinkedResourceDto
 // ---- Redis ----
 
 /// <summary>Redis 状态（POST api/v2/databases/redis/status）。</summary>
-public sealed class RedisStatusDto
-{
+public sealed class RedisStatusDto {
     [JsonPropertyName("tcp_port")]
     public string? TcpPort { get; set; }
 
@@ -211,8 +202,7 @@ public sealed class RedisStatusDto
 }
 
 /// <summary>Redis 配置（POST api/v2/databases/redis/conf）。不映射 requirepass。</summary>
-public sealed class RedisConfDto
-{
+public sealed class RedisConfDto {
     public string? Database { get; set; }
 
     public string? Name { get; set; }
@@ -229,8 +219,7 @@ public sealed class RedisConfDto
 }
 
 /// <summary>Redis 持久化配置（POST api/v2/databases/redis/persistence/conf）。</summary>
-public sealed class RedisPersistenceDto
-{
+public sealed class RedisPersistenceDto {
     public string? Appendonly { get; set; }
 
     public string? Appendfsync { get; set; }

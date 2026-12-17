@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Operations;
 
 /// <summary>写操作守卫：节点写锁 + 相同操作指纹去重。</summary>
-public sealed class OperationGuards
-{
+public sealed class OperationGuards {
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _locks = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _recent = new(StringComparer.Ordinal);
 
@@ -13,33 +12,27 @@ public sealed class OperationGuards
     public async Task<NodeOperationLease?> TryAcquireNodeAsync(
         NodeId nodeId,
         TimeSpan timeout,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var semaphore = _locks.GetOrAdd(nodeId.Value, static _ => new SemaphoreSlim(1, 1));
         var acquired = await semaphore.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
         return acquired ? new NodeOperationLease(semaphore) : null;
     }
 
     /// <summary>判断相同操作指纹是否在去重窗口内已提交。</summary>
-    public bool IsDuplicate(string fingerprint, DateTimeOffset now, TimeSpan window)
-    {
+    public bool IsDuplicate(string fingerprint, DateTimeOffset now, TimeSpan window) {
         Prune(now, window);
         return _recent.TryGetValue(fingerprint, out var executedAt) && now - executedAt < window;
     }
 
     public void MarkExecuted(string fingerprint, DateTimeOffset now) => _recent[fingerprint] = now;
 
-    private void Prune(DateTimeOffset now, TimeSpan window)
-    {
-        if (_recent.Count < 512)
-        {
+    private void Prune(DateTimeOffset now, TimeSpan window) {
+        if (_recent.Count < 512) {
             return;
         }
 
-        foreach (var pair in _recent)
-        {
-            if (now - pair.Value >= window)
-            {
+        foreach (var pair in _recent) {
+            if (now - pair.Value >= window) {
                 _recent.TryRemove(pair.Key, out _);
             }
         }
@@ -47,26 +40,20 @@ public sealed class OperationGuards
 }
 
 /// <summary>节点写锁租约，释放时归还信号量。</summary>
-public sealed class NodeOperationLease : IDisposable
-{
+public sealed class NodeOperationLease : IDisposable {
     private SemaphoreSlim? _semaphore;
 
     internal NodeOperationLease(SemaphoreSlim semaphore) => _semaphore = semaphore;
 
-    public void Dispose()
-    {
+    public void Dispose() {
         var semaphore = Interlocked.Exchange(ref _semaphore, null);
-        if (semaphore is null)
-        {
+        if (semaphore is null) {
             return;
         }
 
-        try
-        {
+        try {
             semaphore.Release();
-        }
-        catch (ObjectDisposedException)
-        {
+        } catch (ObjectDisposedException) {
             // 节点锁对象被回收（进程退出路径），忽略。
         }
     }

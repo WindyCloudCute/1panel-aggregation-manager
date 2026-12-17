@@ -6,8 +6,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用商店写操作处理器的公共逻辑（目标、风险、结果映射）。</summary>
-internal static class AppStoreOperationSupport
-{
+internal static class AppStoreOperationSupport {
     /// <summary>批量（&gt;1 节点）统一提升为 Critical，与内核策略一致。</summary>
     public static OperationRisk BatchRisk(int nodeCount, OperationRisk singleNodeRisk) =>
         nodeCount > 1 ? OperationRisk.Critical : singleNodeRisk;
@@ -22,10 +21,8 @@ internal static class AppStoreOperationSupport
         string successMessage,
         string? taskId,
         string? detailJson,
-        string? targetId)
-    {
-        if (!result.IsSuccess)
-        {
+        string? targetId) {
+        if (!result.IsSuccess) {
             var error = result.Error ?? new PanelError(PanelErrorKind.Protocol, "1Panel 未返回错误信息。");
             return new OperationStepResult(
                 context.Node.Id,

@@ -1,8 +1,7 @@
 namespace PanelFleet.Web.Components.Navigation;
 
 /// <summary>导航树节点类型：分支（可展开）或叶子（可选中执行/查看）。</summary>
-public enum NavTreeNodeKind
-{
+public enum NavTreeNodeKind {
     Branch,
     Leaf
 }
@@ -11,8 +10,7 @@ public enum NavTreeNodeKind
 /// 管理页左侧导航树的通用节点模型。
 /// 页面负责把业务数据（节点/分组/资源）映射为树，NavTree 只负责渲染与交互。
 /// </summary>
-public sealed record NavTreeNode
-{
+public sealed record NavTreeNode {
     /// <summary>树内唯一 id（建议 "node:{guid}"、"resource:{nodeId}:{name}" 等；选中态以此为键）。</summary>
     public required string Id { get; init; }
 
@@ -56,10 +54,8 @@ public sealed record NavTreeNode
         string.Join(' ', new[] { Label, Hint, BadgeText }.Where(static part => !string.IsNullOrWhiteSpace(part)));
 
     /// <summary>递归匹配过滤文本（自身或任一后代命中）。</summary>
-    public bool Matches(string? filter)
-    {
-        if (string.IsNullOrWhiteSpace(filter))
-        {
+    public bool Matches(string? filter) {
+        if (string.IsNullOrWhiteSpace(filter)) {
             return true;
         }
 

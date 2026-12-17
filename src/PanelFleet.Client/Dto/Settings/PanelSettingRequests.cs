@@ -3,8 +3,7 @@ using System.Text.Json.Serialization;
 namespace PanelFleet.Client.Dto.Settings;
 
 /// <summary>通用面板设置更新请求：POST /api/v2/core/settings/update。</summary>
-public sealed class PanelSettingUpdateRequest
-{
+public sealed class PanelSettingUpdateRequest {
     [JsonPropertyName("key")]
     public string Key { get; init; } = string.Empty;
 
@@ -13,8 +12,7 @@ public sealed class PanelSettingUpdateRequest
 }
 
 /// <summary>终端设置更新请求：POST /api/v2/core/settings/terminal/update（未赋值字段不发送）。</summary>
-public sealed class PanelTerminalUpdateRequest
-{
+public sealed class PanelTerminalUpdateRequest {
     [JsonPropertyName("showTerminalButton")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ShowTerminalButton { get; init; }
@@ -61,8 +59,7 @@ public sealed class PanelTerminalUpdateRequest
 }
 
 /// <summary>当前用户更新请求：POST /api/v2/core/auth/current/update（改用户名/密码）。</summary>
-public sealed class PanelCurrentUserUpdateRequest
-{
+public sealed class PanelCurrentUserUpdateRequest {
     [JsonPropertyName("name")]
     public string Name { get; init; } = string.Empty;
 
@@ -76,8 +73,7 @@ public sealed class PanelCurrentUserUpdateRequest
 }
 
 /// <summary>API 接口配置更新请求：POST /api/v2/core/auth/api/update。</summary>
-public sealed class PanelApiConfigUpdateRequest
-{
+public sealed class PanelApiConfigUpdateRequest {
     [JsonPropertyName("apiInterfaceStatus")]
     public string ApiInterfaceStatus { get; init; } = string.Empty;
 

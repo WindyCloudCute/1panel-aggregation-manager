@@ -3,18 +3,15 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client;
 
 /// <summary>通过最轻量的 dashboard 接口验证节点可达性与鉴权。</summary>
-public sealed class CapabilityProbe
-{
+public sealed class CapabilityProbe {
     public async Task<CapabilityProbeResult> ProbeAsync(
         IPanelClient client,
-        CancellationToken cancellationToken = default)
-    {
+        CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(client);
 
         var result = await client.GetOsInfoAsync(cancellationToken).ConfigureAwait(false);
 
-        if (result.IsSuccess)
-        {
+        if (result.IsSuccess) {
             var data = result.Data;
             var os = data?.Os ?? data?.Platform;
             var version = await TryGetVersionAsync(client, cancellationToken).ConfigureAwait(false);
@@ -43,18 +40,14 @@ public sealed class CapabilityProbe
             Elapsed: result.Elapsed);
     }
 
-    private static async Task<string?> TryGetVersionAsync(IPanelClient client, CancellationToken cancellationToken)
-    {
-        try
-        {
+    private static async Task<string?> TryGetVersionAsync(IPanelClient client, CancellationToken cancellationToken) {
+        try {
             var versionResult = await client
                 .PostAsync<Dto.SettingsSearchDto>(PanelRoutes.SettingsSearch, new { }, cancellationToken)
                 .ConfigureAwait(false);
 
             return versionResult.IsSuccess ? versionResult.Data?.SystemVersion : null;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
+        } catch (Exception exception) when (exception is not OperationCanceledException) {
             return null;
         }
     }

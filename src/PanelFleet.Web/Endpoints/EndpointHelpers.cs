@@ -1,50 +1,33 @@
 using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Http;
 using PanelFleet.Application;
 
 namespace PanelFleet.Web.Endpoints;
 
-internal static class EndpointHelpers
-{
-    public static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action)
-    {
-        try
-        {
+internal static class EndpointHelpers {
+    public static async Task<IResult> ExecuteAsync(Func<Task<IResult>> action) {
+        try {
             return await action().ConfigureAwait(false);
-        }
-        catch (NodeValidationException exception)
-        {
+        } catch (NodeValidationException exception) {
             return Results.ValidationProblem(exception.Errors.ToDictionary(pair => pair.Key, pair => pair.Value));
-        }
-        catch (NodeConflictException exception)
-        {
+        } catch (NodeConflictException exception) {
             return Results.Problem(
                 title: "资源冲突",
                 detail: exception.Message,
                 statusCode: StatusCodes.Status409Conflict);
-        }
-        catch (NodeNotFoundException exception)
-        {
+        } catch (NodeNotFoundException exception) {
             return Results.NotFound(new { message = exception.Message });
-        }
-        catch (NodeGroupNotFoundException exception)
-        {
+        } catch (NodeGroupNotFoundException exception) {
             return Results.NotFound(new { message = exception.Message });
         }
     }
 }
 
-internal static class Csrf
-{
-    public static async Task<bool> ValidateAsync(HttpContext context, IAntiforgery antiforgery)
-    {
-        try
-        {
+internal static class Csrf {
+    public static async Task<bool> ValidateAsync(HttpContext context, IAntiforgery antiforgery) {
+        try {
             await antiforgery.ValidateRequestAsync(context).ConfigureAwait(false);
             return true;
-        }
-        catch (AntiforgeryValidationException)
-        {
+        } catch (AntiforgeryValidationException) {
             return false;
         }
     }

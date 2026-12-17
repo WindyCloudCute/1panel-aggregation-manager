@@ -2,15 +2,12 @@ using System.Threading.Channels;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Terminal;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
-using PanelFleet.Client.Dto.Resources;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-internal sealed class FakeNodeStore : INodeStore
-{
+internal sealed class FakeNodeStore : INodeStore {
     public List<NodeRecord> Nodes { get; } = [];
 
     public Task<IReadOnlyList<NodeRecord>> ListAsync(CancellationToken cancellationToken) =>
@@ -28,8 +25,7 @@ internal sealed class FakeNodeStore : INodeStore
     public Task<bool> BaseUrlExistsAsync(Uri baseUrl, NodeId? exceptId, CancellationToken cancellationToken) =>
         Task.FromResult(Nodes.Any(node => node.BaseUrl == baseUrl && node.Id != exceptId));
 
-    public Task AddAsync(NodeRecord node, CancellationToken cancellationToken)
-    {
+    public Task AddAsync(NodeRecord node, CancellationToken cancellationToken) {
         Nodes.Add(node);
         return Task.CompletedTask;
     }
@@ -38,8 +34,7 @@ internal sealed class FakeNodeStore : INodeStore
 
     public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public static NodeRecord CreateNode(string name = "node-a", bool enabled = true, NodeId? id = null)
-    {
+    public static NodeRecord CreateNode(string name = "node-a", bool enabled = true, NodeId? id = null) {
         var now = DateTimeOffset.UtcNow;
         return new NodeRecord(
             id ?? NodeId.New(),
@@ -67,8 +62,7 @@ internal sealed class FakeNodeStore : INodeStore
     }
 }
 
-internal sealed class FakeSecretProtector : INodeSecretProtector
-{
+internal sealed class FakeSecretProtector : INodeSecretProtector {
     public const string ApiKey = "unit-test-api-key";
 
     public ProtectedSecret Protect(string apiKey) => new("protected", "hint");
@@ -76,14 +70,11 @@ internal sealed class FakeSecretProtector : INodeSecretProtector
     public string Unprotect(string cipherText) => ApiKey;
 }
 
-internal sealed class FakeAuditStore : IAuditStore
-{
+internal sealed class FakeAuditStore : IAuditStore {
     public List<AuditEntry> Entries { get; } = [];
 
-    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken)
-    {
-        lock (Entries)
-        {
+    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken) {
+        lock (Entries) {
             Entries.Add(entry);
         }
 
@@ -94,29 +85,24 @@ internal sealed class FakeAuditStore : IAuditStore
         int take,
         string? action,
         NodeId? nodeId,
-        CancellationToken cancellationToken)
-    {
-        lock (Entries)
-        {
+        CancellationToken cancellationToken) {
+        lock (Entries) {
             return Task.FromResult<IReadOnlyList<AuditEntry>>(
                 Entries.Where(entry => action is null || entry.Action == action).Take(take).ToArray());
         }
     }
 }
 
-internal sealed class FakePanelFailure
-{
+internal sealed class FakePanelFailure {
     public FakePanelFailure(PanelError error) => Error = error;
 
     public PanelError Error { get; }
 }
 
-internal sealed class FakePanelClient : IPanelClient
-{
+internal sealed class FakePanelClient : IPanelClient {
     private readonly Dictionary<string, Func<object?, object?>> _handlers = new(StringComparer.Ordinal);
 
-    public FakePanelClient(NodeDescriptor node)
-    {
+    public FakePanelClient(NodeDescriptor node) {
         Node = node;
         AuthState = new PanelAuthState(AuthMode.Md5, TimeSpan.Zero, true);
     }
@@ -127,20 +113,17 @@ internal sealed class FakePanelClient : IPanelClient
 
     public List<string> Calls { get; } = [];
 
-    public FakePanelClient OnGet<T>(string path, T data)
-    {
+    public FakePanelClient OnGet<T>(string path, T data) {
         _handlers[path] = _ => data;
         return this;
     }
 
-    public FakePanelClient OnPost<T>(string path, T data)
-    {
+    public FakePanelClient OnPost<T>(string path, T data) {
         _handlers[path] = _ => data;
         return this;
     }
 
-    public FakePanelClient OnGetError(string path, PanelErrorKind kind = PanelErrorKind.Network)
-    {
+    public FakePanelClient OnGetError(string path, PanelErrorKind kind = PanelErrorKind.Network) {
         _handlers[path] = _ => new FakePanelFailure(
             new PanelError(kind, "fake panel error"));
         return this;
@@ -164,30 +147,25 @@ internal sealed class FakePanelClient : IPanelClient
         CancellationToken cancellationToken = default) =>
         Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-    public void Dispose()
-    {
+    public void Dispose() {
     }
 
-    private PanelCallResult<T> Build<T>(string path, object? body)
-    {
+    private PanelCallResult<T> Build<T>(string path, object? body) {
         Calls.Add(path);
-        if (!_handlers.TryGetValue(path, out var handler))
-        {
+        if (!_handlers.TryGetValue(path, out var handler)) {
             return new PanelCallResult<T>(default, null, TimeSpan.Zero);
         }
 
         var value = handler(body);
-        if (value is FakePanelFailure failure)
-        {
+        if (value is FakePanelFailure failure) {
             return new PanelCallResult<T>(default, failure.Error, TimeSpan.Zero);
         }
 
-        return new PanelCallResult<T>(value is null ? default : (T)value, null, TimeSpan.Zero);
+        return new PanelCallResult<T>(value is null ? default : (T) value, null, TimeSpan.Zero);
     }
 }
 
-internal sealed class FakePanelClientFactory : IPanelClientFactory
-{
+internal sealed class FakePanelClientFactory : IPanelClientFactory {
     public FakePanelClient Client { get; set; } = new(new NodeDescriptor(
         NodeId.New(),
         "fake",
@@ -197,22 +175,19 @@ internal sealed class FakePanelClientFactory : IPanelClientFactory
     public IPanelClient Create(NodeDescriptor node) => Client;
 }
 
-internal sealed class FakeTerminalBackend : ITerminalBackend
-{
+internal sealed class FakeTerminalBackend : ITerminalBackend {
     private readonly Queue<Func<TerminalConnectContext, string?, bool, ITerminalConnection>> _connections = new();
 
     public List<(string? SessionId, bool Revalidate)> Calls { get; } = [];
 
     public TerminalException? Failure { get; set; }
 
-    public FakeTerminalBackend Enqueue(FakeTerminalConnection connection)
-    {
+    public FakeTerminalBackend Enqueue(FakeTerminalConnection connection) {
         _connections.Enqueue((_, _, _) => connection);
         return this;
     }
 
-    public FakeTerminalBackend EnqueueFactory(Func<string?, bool, ITerminalConnection> factory)
-    {
+    public FakeTerminalBackend EnqueueFactory(Func<string?, bool, ITerminalConnection> factory) {
         _connections.Enqueue((_, sessionId, revalidate) => factory(sessionId, revalidate));
         return this;
     }
@@ -221,16 +196,13 @@ internal sealed class FakeTerminalBackend : ITerminalBackend
         TerminalConnectContext context,
         string? sessionId,
         bool revalidate,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         Calls.Add((sessionId, revalidate));
-        if (Failure is not null)
-        {
+        if (Failure is not null) {
             throw Failure;
         }
 
-        if (_connections.Count == 0)
-        {
+        if (_connections.Count == 0) {
             throw new InvalidOperationException("FakeTerminalBackend 没有可用的连接。");
         }
 
@@ -238,12 +210,10 @@ internal sealed class FakeTerminalBackend : ITerminalBackend
     }
 }
 
-internal sealed class FakeTerminalConnection : ITerminalConnection
-{
+internal sealed class FakeTerminalConnection : ITerminalConnection {
     private readonly Channel<TerminalServerFrame> _frames = Channel.CreateUnbounded<TerminalServerFrame>();
 
-    public FakeTerminalConnection(string? sessionId = "1panel-session-1")
-    {
+    public FakeTerminalConnection(string? sessionId = "1panel-session-1") {
         SessionId = sessionId;
     }
 
@@ -271,42 +241,35 @@ internal sealed class FakeTerminalConnection : ITerminalConnection
     public async Task<TerminalServerFrame> ReceiveAsync(CancellationToken cancellationToken) =>
         await _frames.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-    public Task SendInputAsync(byte[] data, CancellationToken cancellationToken)
-    {
-        lock (Inputs)
-        {
+    public Task SendInputAsync(byte[] data, CancellationToken cancellationToken) {
+        lock (Inputs) {
             Inputs.Add(data);
         }
 
         return Task.CompletedTask;
     }
 
-    public Task SendResizeAsync(int cols, int rows, CancellationToken cancellationToken)
-    {
-        lock (Resizes)
-        {
+    public Task SendResizeAsync(int cols, int rows, CancellationToken cancellationToken) {
+        lock (Resizes) {
             Resizes.Add((cols, rows));
         }
 
         return Task.CompletedTask;
     }
 
-    public Task CloseAsync(CancellationToken cancellationToken)
-    {
+    public Task CloseAsync(CancellationToken cancellationToken) {
         Closed = true;
         _frames.Writer.TryComplete();
         return Task.CompletedTask;
     }
 
-    public ValueTask DisposeAsync()
-    {
+    public ValueTask DisposeAsync() {
         Disposed = true;
         return ValueTask.CompletedTask;
     }
 }
 
-internal sealed class FakeTerminalChannel : ITerminalChannel
-{
+internal sealed class FakeTerminalChannel : ITerminalChannel {
     private readonly Channel<TerminalChannelMessage> _incoming = Channel.CreateUnbounded<TerminalChannelMessage>();
 
     public List<string> Sent { get; } = [];
@@ -330,8 +293,7 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
             + timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture)
             + "}");
 
-    public void PushClosed()
-    {
+    public void PushClosed() {
         _incoming.Writer.TryWrite(new TerminalChannelMessage(TerminalChannelMessageKind.Closed));
         _incoming.Writer.TryComplete();
     }
@@ -339,46 +301,38 @@ internal sealed class FakeTerminalChannel : ITerminalChannel
     public async Task<TerminalChannelMessage> ReceiveAsync(CancellationToken cancellationToken) =>
         await _incoming.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-    public Task SendTextAsync(string payload, CancellationToken cancellationToken)
-    {
-        lock (Sent)
-        {
+    public Task SendTextAsync(string payload, CancellationToken cancellationToken) {
+        lock (Sent) {
             Sent.Add(payload);
         }
 
         return Task.CompletedTask;
     }
 
-    public Task CloseAsync(int statusCode, string reason, CancellationToken cancellationToken)
-    {
+    public Task CloseAsync(int statusCode, string reason, CancellationToken cancellationToken) {
         Closed = true;
         CloseCode = statusCode;
         return Task.CompletedTask;
     }
 
-    public IReadOnlyList<string> MessagesOfType(string type)
-    {
-        lock (Sent)
-        {
+    public IReadOnlyList<string> MessagesOfType(string type) {
+        lock (Sent) {
             return Sent.Where(payload => payload.Contains($"\"type\":\"{type}\"", StringComparison.Ordinal)).ToArray();
         }
     }
 
-    public static byte[] DecodeOutput(string payload)
-    {
+    public static byte[] DecodeOutput(string payload) {
         using var document = System.Text.Json.JsonDocument.Parse(payload);
         var data = document.RootElement.GetProperty("data").GetString();
         return Convert.FromBase64String(data ?? string.Empty);
     }
 }
 
-internal static class TerminalTestHelpers
-{
+internal static class TerminalTestHelpers {
     public static TerminalSessionInfo CreateInfo(
         TerminalMode mode = TerminalMode.Host,
         string? container = null,
-        NodeId? nodeId = null)
-    {
+        NodeId? nodeId = null) {
         return new TerminalSessionInfo(
             "session-1",
             nodeId ?? NodeId.New(),
@@ -393,8 +347,7 @@ internal static class TerminalTestHelpers
     public static TerminalConnectContext CreateContext(
         TerminalMode mode = TerminalMode.Host,
         string? container = null,
-        NodeId? nodeId = null)
-    {
+        NodeId? nodeId = null) {
         var id = nodeId ?? NodeId.New();
         return new TerminalConnectContext(
             new NodeDescriptor(id, "node-a", new Uri("http://198.51.100.10:1000"), FakeSecretProtector.ApiKey),
@@ -411,8 +364,7 @@ internal static class TerminalTestHelpers
         TimeSpan? maxDuration = null,
         int maxFrameBytes = 65536,
         int maxFramesPerSecond = 1000,
-        int maxBytesPerSecond = 10 * 1024 * 1024)
-    {
+        int maxBytesPerSecond = 10 * 1024 * 1024) {
         return new TerminalLimits(
             idle ?? TimeSpan.FromMinutes(30),
             maxDuration ?? TimeSpan.FromMinutes(240),
@@ -422,13 +374,10 @@ internal static class TerminalTestHelpers
             RevalidationDelayMs: 5);
     }
 
-    public static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 3000)
-    {
+    public static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 3000) {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (condition())
-            {
+        while (DateTime.UtcNow < deadline) {
+            if (condition()) {
                 return;
             }
 
@@ -438,11 +387,9 @@ internal static class TerminalTestHelpers
         throw new TimeoutException("等待条件超时。");
     }
 
-    public static async Task<T> WithTimeoutAsync<T>(Task<T> task, int timeoutMs = 5000)
-    {
+    public static async Task<T> WithTimeoutAsync<T>(Task<T> task, int timeoutMs = 5000) {
         var completed = await Task.WhenAny(task, Task.Delay(timeoutMs)).ConfigureAwait(false);
-        if (completed != task)
-        {
+        if (completed != task) {
             throw new TimeoutException("等待任务超时。");
         }
 

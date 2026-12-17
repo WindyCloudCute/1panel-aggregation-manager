@@ -2,16 +2,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PanelFleet.Application.Operations;
 using PanelFleet.Client;
+using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用升级写操作（<c>app.update</c>）：单节点 High、批量 Critical；调用 <c>POST apps/installed/op</c>（operate=upgrade）。</summary>
-public sealed class AppUpdateOperationHandler : IOperationHandler
-{
+public sealed class AppUpdateOperationHandler : IOperationHandler {
     public string Kind => "app.update";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadUpdate(context.Parameters);
         var display = arguments.Name ?? $"应用 #{AppStoreOperationSupport.FormatInstallId(arguments.InstallId)}";
@@ -27,9 +26,8 @@ public sealed class AppUpdateOperationHandler : IOperationHandler
             "不支持自动回滚；升级后请检查应用状态与业务可用性。"
         };
 
-        if (!string.IsNullOrWhiteSpace(arguments.DockerCompose))
-        {
-            warnings.Add("已提供自定义 docker-compose，将覆盖目标版本编排文件。");
+        if (!string.IsNullOrWhiteSpace(arguments.DockerCompose)) {
+            warnings.Add("已提供自定义 docker-compose，本次升级将使用该内容覆盖目标版本编排文件。");
         }
 
         var summary =
@@ -45,14 +43,15 @@ public sealed class AppUpdateOperationHandler : IOperationHandler
             TargetType: "app"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadUpdate(context.Parameters);
+        var display = arguments.Name ?? $"应用 #{AppStoreOperationSupport.FormatInstallId(arguments.InstallId)}";
+        var targetId = AppStoreOperationSupport.FormatInstallId(arguments.InstallId);
+
         var taskId = Guid.NewGuid().ToString();
 
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["operate"] = "upgrade",
             ["installId"] = arguments.InstallId,
             ["detailId"] = arguments.DetailId,
@@ -62,8 +61,7 @@ public sealed class AppUpdateOperationHandler : IOperationHandler
             ["taskID"] = taskId
         };
 
-        if (!string.IsNullOrWhiteSpace(arguments.DockerCompose))
-        {
+        if (!string.IsNullOrWhiteSpace(arguments.DockerCompose)) {
             body["dockerCompose"] = arguments.DockerCompose;
         }
 
@@ -71,9 +69,7 @@ public sealed class AppUpdateOperationHandler : IOperationHandler
             .PostAsync<JsonElement>(AppStoreRoutes.InstalledOperate, body, cancellationToken)
             .ConfigureAwait(false);
 
-        var targetId = AppStoreOperationSupport.FormatInstallId(arguments.InstallId);
-        var detail = new JsonObject
-        {
+        var detail = new JsonObject {
             ["installId"] = arguments.InstallId,
             ["detailId"] = arguments.DetailId,
             ["version"] = arguments.Version,

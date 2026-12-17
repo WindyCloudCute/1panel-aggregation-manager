@@ -1,9 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
-using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Containers;
 using PanelFleet.Application.Models;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
 
@@ -13,8 +11,7 @@ namespace PanelFleet.Client.UnitTests.Containers;
 /// ComposeContentService 单元测试：验证只按项目名定位 configFile、路径必须位于 workdir 且为 .yml/.yaml、
 /// 1MiB 截断、1Panel 错误映射，以及只发起 compose/search + files/content 两次请求。
 /// </summary>
-public sealed class ComposeContentServiceTests
-{
+public sealed class ComposeContentServiceTests {
     private const string SearchJson = """
         {"total":1,"items":[
           {"name":"webstack","configFile":"/opt/webstack/docker-compose.yml","workdir":"/opt/webstack","path":"/opt/webstack/docker-compose.yml","composeFileExists":true}
@@ -22,8 +19,7 @@ public sealed class ComposeContentServiceTests
         """;
 
     [Fact]
-    public async Task ReadsContentFromProjectConfigFile()
-    {
+    public async Task ReadsContentFromProjectConfigFile() {
         var node = ContainerTestData.Node("node-a");
         var factory = new ScriptedPanelClientFactory()
             .On("containers/compose/search", SearchJson)
@@ -42,8 +38,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task ProjectNotFound_Throws()
-    {
+    public async Task ProjectNotFound_Throws() {
         var node = ContainerTestData.Node("node-a");
         var factory = new ScriptedPanelClientFactory()
             .On("containers/compose/search", """{"total":0,"items":[]}""");
@@ -56,8 +51,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task ConfigFileOutsideWorkdir_IsRejectedWithoutReading()
-    {
+    public async Task ConfigFileOutsideWorkdir_IsRejectedWithoutReading() {
         var node = ContainerTestData.Node("node-a");
         var factory = new ScriptedPanelClientFactory()
             .On("containers/compose/search", """
@@ -75,8 +69,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task NonYamlConfigFile_IsRejectedWithoutReading()
-    {
+    public async Task NonYamlConfigFile_IsRejectedWithoutReading() {
         var node = ContainerTestData.Node("node-a");
         var factory = new ScriptedPanelClientFactory()
             .On("containers/compose/search", """
@@ -94,8 +87,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task BinaryPreviewError_IsMapped()
-    {
+    public async Task BinaryPreviewError_IsMapped() {
         var node = ContainerTestData.Node("node-a");
         var factory = new ScriptedPanelClientFactory()
             .On("containers/compose/search", SearchJson)
@@ -109,8 +101,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task OversizeError_IsMapped()
-    {
+    public async Task OversizeError_IsMapped() {
         var node = ContainerTestData.Node("node-a");
         var factory = new ScriptedPanelClientFactory()
             .On("containers/compose/search", SearchJson)
@@ -124,8 +115,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task TooLargeContent_IsTruncatedToEditableLimit()
-    {
+    public async Task TooLargeContent_IsTruncatedToEditableLimit() {
         var node = ContainerTestData.Node("node-a");
         var big = new string('a', ComposeContentService.MaxEditableContentChars + 128);
         var factory = new ScriptedPanelClientFactory()
@@ -140,8 +130,7 @@ public sealed class ComposeContentServiceTests
     }
 
     [Fact]
-    public async Task DisabledNode_IsNotFound()
-    {
+    public async Task DisabledNode_IsNotFound() {
         var node = ContainerTestData.Node("node-a", enabled: false);
         var service = CreateService(node, new ScriptedPanelClientFactory());
 
@@ -157,8 +146,7 @@ public sealed class ComposeContentServiceTests
         NullLogger<ComposeContentService>.Instance);
 
     private static string FileInfoJson(string content, string path = "/opt/webstack/docker-compose.yml") =>
-        JsonSerializer.Serialize(new
-        {
+        JsonSerializer.Serialize(new {
             content,
             size = content.Length,
             path,
@@ -169,10 +157,8 @@ public sealed class ComposeContentServiceTests
         });
 
     /// <summary>按路径子串脚本化返回 JSON 或 PanelError 的假 1Panel 客户端工厂。</summary>
-    private sealed class ScriptedPanelClientFactory : IPanelClientFactory
-    {
-        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-        {
+    private sealed class ScriptedPanelClientFactory : IPanelClientFactory {
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
             PropertyNameCaseInsensitive = true
         };
 
@@ -180,33 +166,27 @@ public sealed class ComposeContentServiceTests
 
         public List<FakeCall> Calls { get; } = [];
 
-        public ScriptedPanelClientFactory On(string pathContains, string json)
-        {
+        public ScriptedPanelClientFactory On(string pathContains, string json) {
             _routes.Add((pathContains, json, null));
             return this;
         }
 
-        public ScriptedPanelClientFactory Fail(string pathContains, string message)
-        {
+        public ScriptedPanelClientFactory Fail(string pathContains, string message) {
             _routes.Add((pathContains, null, new PanelError(PanelErrorKind.PanelServerError, message)));
             return this;
         }
 
         public IPanelClient Create(NodeDescriptor node) => new ScriptedClient(this, node);
 
-        private PanelCallResult<T> Respond<T>(string nodeName, string relativePath, string method, object? body)
-        {
+        private PanelCallResult<T> Respond<T>(string nodeName, string relativePath, string method, object? body) {
             Calls.Add(new FakeCall(nodeName, relativePath, method, body is null ? null : JsonSerializer.Serialize(body, JsonOptions)));
 
-            foreach (var route in _routes)
-            {
-                if (!relativePath.Contains(route.PathContains, StringComparison.OrdinalIgnoreCase))
-                {
+            foreach (var route in _routes) {
+                if (!relativePath.Contains(route.PathContains, StringComparison.OrdinalIgnoreCase)) {
                     continue;
                 }
 
-                if (route.Error is not null)
-                {
+                if (route.Error is not null) {
                     return new PanelCallResult<T>(default, route.Error, TimeSpan.FromMilliseconds(1));
                 }
 
@@ -220,12 +200,10 @@ public sealed class ComposeContentServiceTests
                 TimeSpan.FromMilliseconds(1));
         }
 
-        private sealed class ScriptedClient : IPanelClient
-        {
+        private sealed class ScriptedClient : IPanelClient {
             private readonly ScriptedPanelClientFactory _factory;
 
-            public ScriptedClient(ScriptedPanelClientFactory factory, NodeDescriptor node)
-            {
+            public ScriptedClient(ScriptedPanelClientFactory factory, NodeDescriptor node) {
                 _factory = factory;
                 Node = node;
             }
@@ -256,8 +234,7 @@ public sealed class ComposeContentServiceTests
                 CancellationToken cancellationToken = default) =>
                 throw new NotSupportedException();
 
-            public void Dispose()
-            {
+            public void Dispose() {
             }
         }
     }

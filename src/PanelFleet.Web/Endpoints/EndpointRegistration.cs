@@ -1,11 +1,7 @@
-using Microsoft.AspNetCore.Builder;
-
 namespace PanelFleet.Web.Endpoints;
 
-public static class EndpointRegistration
-{
-    public static IEndpointRouteBuilder MapPanelFleetEndpoints(this IEndpointRouteBuilder app)
-    {
+public static class EndpointRegistration {
+    public static IEndpointRouteBuilder MapPanelFleetEndpoints(this IEndpointRouteBuilder app) {
         app.MapAuthEndpoints();
         app.MapNodeEndpoints();
         app.MapOverviewEndpoints();

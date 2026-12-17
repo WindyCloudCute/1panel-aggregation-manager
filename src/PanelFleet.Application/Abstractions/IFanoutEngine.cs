@@ -6,8 +6,7 @@ namespace PanelFleet.Application.Abstractions;
 public sealed record FanoutTarget<T>(NodeId NodeId, string NodeName, Func<CancellationToken, Task<T>> Call);
 
 /// <summary>单个节点的执行结果状态。</summary>
-public enum FanoutStatus
-{
+public enum FanoutStatus {
     Success = 0,
 
     /// <summary>调用返回错误或抛出异常。</summary>
@@ -33,8 +32,7 @@ public sealed record FanoutResult<T>(
     DateTimeOffset CompletedAt);
 
 /// <summary>FanoutEngine 参数。</summary>
-public sealed class FanoutOptions
-{
+public sealed class FanoutOptions {
     public int MaxConcurrency { get; init; } = 6;
 
     public TimeSpan PerTargetTimeout { get; init; } = TimeSpan.FromSeconds(6);
@@ -45,8 +43,7 @@ public sealed class FanoutOptions
 }
 
 /// <summary>带并发上限、单节点超时、整轮预算的流式并发执行引擎。</summary>
-public interface IFanoutEngine
-{
+public interface IFanoutEngine {
     /// <summary>
     /// 按完成顺序流式产出结果。除调用方取消外，每个 target 恰好产出 1 条结果
     /// （预算耗尽时未开始的 target 补 <see cref="FanoutStatus.BudgetExceeded"/>）。

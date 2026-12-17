@@ -7,8 +7,7 @@ namespace PanelFleet.Client.Dto.Cronjobs;
 // 注意：列表/详情 DTO 不映射 secret（备份压缩密码），避免敏感字段进入应用模型。
 
 /// <summary>计划任务列表项（1Panel <c>cronjobs/search</c>）。</summary>
-public sealed class CronjobInfoDto
-{
+public sealed class CronjobInfoDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -74,8 +73,7 @@ public sealed class CronjobInfoDto
 }
 
 /// <summary>执行记录项（1Panel <c>cronjobs/search/records</c>）。</summary>
-public sealed class CronjobRecordDto
-{
+public sealed class CronjobRecordDto {
     public long Id { get; set; }
 
     public long CronjobID { get; set; }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using PanelFleet.Application.Operations;
 using PanelFleet.Client;
+using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.AppStore;
 
@@ -10,19 +11,16 @@ namespace PanelFleet.Application.AppStore;
 /// 1Panel 没有批量升级接口，这里按节点、按应用顺序串行调用 <c>POST apps/installed/op</c>（operate=upgrade）；
 /// 同一个节点内任一应用升级失败会立即返回失败，由内核停止后续节点，不自动重试、不回滚。
 /// </summary>
-public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
-{
+public sealed class AppBatchUpgradeOperationHandler : IOperationHandler {
     public string Kind => "app.batch_upgrade";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadBatchUpgrade(context.Parameters);
 
         var allowedNodes = context.Nodes.Select(node => node.Id.Value).ToHashSet();
         var unknownNode = arguments.Targets.FirstOrDefault(target => !allowedNodes.Contains(target.NodeId));
-        if (unknownNode is not null)
-        {
+        if (unknownNode is not null) {
             throw new OperationValidationException(
                 $"升级目标节点 {unknownNode.NodeId:D} 不在本次操作范围内。");
         }
@@ -34,8 +32,7 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
         var nodeNames = context.Nodes.ToDictionary(node => node.Id.Value, node => node.Name);
         var summaryLines = arguments.Targets
             .GroupBy(target => target.NodeId)
-            .Select(group =>
-            {
+            .Select(group => {
                 nodeNames.TryGetValue(group.Key, out var nodeName);
                 var apps = string.Join(
                     "、",
@@ -53,7 +50,6 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
             "不支持自动回滚；升级后请检查应用状态与业务可用性。",
             "批量升级按节点顺序串行执行，任一应用失败会停止后续所有升级。"
         };
-
         var title = distinctApps > 1
             ? $"批量升级应用（{distinctApps} 个）"
             : $"升级应用 {Display(arguments.Targets[0])}";
@@ -74,16 +70,14 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
             TargetType: "app"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadBatchUpgrade(context.Parameters);
         var targets = arguments.Targets
             .Where(target => target.NodeId == context.Node.Id.Value)
             .ToArray();
 
-        if (targets.Length == 0)
-        {
+        if (targets.Length == 0) {
             return new OperationStepResult(
                 context.Node.Id,
                 context.Node.Name,
@@ -96,16 +90,48 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
                 context.Node.Id.Value.ToString("D"));
         }
 
+        // 同一节点所有目标先完成只读预检，再提交第一个升级请求；
+        // 任一默认升级目标检测到自定义 Compose（或无法验证）时，整批不产生任何写操作。
+        // 批量界面不提供直接覆盖的旁路：自定义 Compose 需要进入单应用升级查看对比并编辑后提交。
+        foreach (var target in targets) {
+            if (!string.IsNullOrWhiteSpace(target.DockerCompose)) {
+                continue;
+            }
+
+            var check = await AppUpgradeComposeGuard
+                .InspectAsync(context.Client, target.InstallId, cancellationToken)
+                .ConfigureAwait(false);
+            if (check.IsSafeToUpgrade) {
+                continue;
+            }
+
+            var blockedMessage = AppUpgradeComposeGuard.DescribeBlocked(Display(target), check);
+            var blockedDetail = new JsonObject {
+                ["installId"] = target.InstallId,
+                ["version"] = target.Version,
+                ["detailId"] = target.DetailId,
+                ["blocked"] = "compose_review_required"
+            };
+            return new OperationStepResult(
+                context.Node.Id,
+                context.Node.Name,
+                false,
+                blockedMessage,
+                null,
+                blockedDetail.ToJsonString(),
+                new PanelError(PanelErrorKind.Protocol, blockedMessage),
+                TimeSpan.Zero,
+                AppStoreOperationSupport.FormatInstallId(target.InstallId));
+        }
+
         var taskIds = new List<string>(targets.Length);
         var apps = new JsonArray();
         var summaryParts = new List<string>(targets.Length);
 
         // 串行升级：同一节点内任一应用失败立即返回失败，避免后续应用在失败状态下继续执行。
-        foreach (var target in targets)
-        {
+        foreach (var target in targets) {
             var taskId = Guid.NewGuid().ToString();
-            var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
+            var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
                 ["operate"] = "upgrade",
                 ["installId"] = target.InstallId,
                 ["detailId"] = target.DetailId,
@@ -115,8 +141,7 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
                 ["taskID"] = taskId
             };
 
-            if (!string.IsNullOrWhiteSpace(target.DockerCompose))
-            {
+            if (!string.IsNullOrWhiteSpace(target.DockerCompose)) {
                 body["dockerCompose"] = target.DockerCompose;
             }
 
@@ -124,18 +149,19 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
                 .PostAsync<JsonElement>(AppStoreRoutes.InstalledOperate, body, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (!result.IsSuccess)
-            {
+            if (!result.IsSuccess) {
                 var error = result.Error;
                 var message = $"升级 {Display(target)} 失败：{error?.Message ?? "未知错误"}";
-                var detail = new JsonObject
-                {
+                var detail = new JsonObject {
                     ["installId"] = target.InstallId,
                     ["version"] = target.Version,
                     ["detailId"] = target.DetailId,
                     ["taskId"] = taskId,
                     ["succeededInstallIds"] = new JsonArray(taskIds
-                        .Select((id, index) => (JsonNode?)JsonValue.Create(targets[index].InstallId))
+                        .Select((id, index) => (JsonNode?) JsonValue.Create(targets[index].InstallId))
+                        .ToArray()),
+                    ["succeededTaskIds"] = new JsonArray(taskIds
+                        .Select(id => (JsonNode?) JsonValue.Create(id))
                         .ToArray())
                 };
 
@@ -153,8 +179,7 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
 
             taskIds.Add(taskId);
             summaryParts.Add($"{Display(target)} {target.Version}");
-            apps.Add(new JsonObject
-            {
+            apps.Add(new JsonObject {
                 ["installId"] = target.InstallId,
                 ["version"] = target.Version,
                 ["taskId"] = taskId
@@ -166,10 +191,9 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler
             + string.Join("，", summaryParts)
             + $"；任务号 {string.Join("，", taskIds)}。";
 
-        var successDetail = new JsonObject
-        {
+        var successDetail = new JsonObject {
             ["apps"] = apps,
-            ["taskIds"] = new JsonArray(taskIds.Select(id => (JsonNode?)JsonValue.Create(id)).ToArray())
+            ["taskIds"] = new JsonArray(taskIds.Select(id => (JsonNode?) JsonValue.Create(id)).ToArray())
         };
 
         return new OperationStepResult(

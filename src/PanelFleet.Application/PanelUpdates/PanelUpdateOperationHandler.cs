@@ -16,8 +16,7 @@ namespace PanelFleet.Application.PanelUpdates;
 /// <para>执行流程：预检 → 提交升级（面板异步执行并重启）→ 轮询健康检查 + 版本回读 → 逐节点结果。
 /// 无自动重试、无自动回滚；失败即停止由写操作内核保证。</para>
 /// </summary>
-public sealed class PanelUpdateOperationHandler : IOperationHandler
-{
+public sealed class PanelUpdateOperationHandler : IOperationHandler {
     /// <summary>写内核中该操作的 Kind。</summary>
     public const string HandlerKind = "panel.update";
 
@@ -28,8 +27,7 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
     public PanelUpdateOperationHandler(
         IPanelUpdateService updates,
         PanelUpdateOptions options,
-        ILogger<PanelUpdateOperationHandler> logger)
-    {
+        ILogger<PanelUpdateOperationHandler> logger) {
         _updates = updates;
         _options = options;
         _logger = logger;
@@ -37,16 +35,14 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
 
     public string Kind => HandlerKind;
 
-    public async Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         var nodes = context.Nodes;
         var precheck = await _updates
             .PrecheckAsync(nodes.Select(node => node.Id).ToArray(), cancellationToken)
             .ConfigureAwait(false);
 
         var blocked = precheck.Items.Where(item => !item.CanUpgrade).ToArray();
-        if (blocked.Length > 0)
-        {
+        if (blocked.Length > 0) {
             throw new OperationValidationException(
                 "以下节点不满足升级条件，已取消预览：" + string.Join(
                     "；",
@@ -61,26 +57,21 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
             .Select(target => target!.Trim())
             .ToArray();
 
-        if (requestedTarget is { Length: > 0 })
-        {
-            if (!PanelVersionComparer.TryParse(requestedTarget, out _))
-            {
+        if (requestedTarget is { Length: > 0 }) {
+            if (!PanelVersionComparer.TryParse(requestedTarget, out _)) {
                 throw new OperationValidationException($"目标版本格式不合法：{requestedTarget}。");
             }
 
-            foreach (var item in precheck.Items)
-            {
+            foreach (var item in precheck.Items) {
                 if (item.CurrentVersion is { } current
-                    && PanelVersionComparer.Compare(requestedTarget, current) <= 0)
-                {
+                    && PanelVersionComparer.Compare(requestedTarget, current) <= 0) {
                     throw new OperationValidationException(
                         $"目标版本 {requestedTarget} 不高于节点 {item.NodeName} 的当前版本 {current}，无法升级。");
                 }
             }
         }
 
-        var targetText = targets.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() switch
-        {
+        var targetText = targets.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() switch {
             [] => "各节点最新可用版本",
             [var single] => single,
             var many => string.Join("、", many)
@@ -94,8 +85,7 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
             "面板升级程序要求安装目录可用空间 ≥ 500 MiB，请在升级前确认磁盘余量。"
         };
 
-        if (nodes.Count > 1)
-        {
+        if (nodes.Count > 1) {
             warnings.Add("批量升级按所选顺序逐节点执行；任一节点失败立即停止后续节点，已升级节点不会回滚。");
         }
 
@@ -116,20 +106,17 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var node = context.Node;
         var stopwatch = Stopwatch.StartNew();
 
         var precheck = await _updates.PrecheckAsync([node.Id], cancellationToken).ConfigureAwait(false);
         var item = precheck.Items.FirstOrDefault();
-        if (item is null)
-        {
+        if (item is null) {
             return Failure(node, "预检未返回该节点信息，已停止升级。", stopwatch.Elapsed, null);
         }
 
-        if (!item.CanUpgrade)
-        {
+        if (!item.CanUpgrade) {
             return Failure(
                 node,
                 "节点不满足升级条件：" + string.Join("、", item.BlockingReasons) + "。",
@@ -138,19 +125,16 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
         }
 
         var target = context.Parameters.GetString("targetVersion")?.Trim() ?? item.TargetVersion;
-        if (string.IsNullOrWhiteSpace(target))
-        {
+        if (string.IsNullOrWhiteSpace(target)) {
             return Failure(node, "无法确定目标版本，已停止升级。", stopwatch.Elapsed, item.CurrentVersion);
         }
 
-        if (!PanelVersionComparer.TryParse(target, out _))
-        {
+        if (!PanelVersionComparer.TryParse(target, out _)) {
             return Failure(node, $"目标版本格式不合法：{target}。", stopwatch.Elapsed, item.CurrentVersion);
         }
 
         if (item.CurrentVersion is { } current
-            && PanelVersionComparer.Compare(target, current) <= 0)
-        {
+            && PanelVersionComparer.Compare(target, current) <= 0) {
             return Failure(
                 node,
                 $"目标版本 {target} 不高于当前版本 {current}，已停止升级。",
@@ -163,8 +147,7 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
             .PostAsync<PanelUpdateAckDto>(UpdateRoutes.UpgradeExecute, new { version = target }, cancellationToken)
             .ConfigureAwait(false);
 
-        if (submit.Error is not null)
-        {
+        if (submit.Error is not null) {
             _logger.LogWarning(
                 "面板升级命令提交失败 节点 {NodeId} 目标版本 {TargetVersion}",
                 node.Id,
@@ -181,8 +164,7 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
         var probe = await WaitForHealthyAsync(context.Client, target, cancellationToken).ConfigureAwait(false);
         var detail = BuildDetail(item.CurrentVersion, target, probe);
 
-        if (probe.VersionReached)
-        {
+        if (probe.VersionReached) {
             var elapsedSeconds = probe.Duration.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture);
             _logger.LogInformation(
                 "面板升级成功 节点 {NodeId} {FromVersion} -> {TargetVersion} 健康检查耗时 {ElapsedSeconds}s",
@@ -206,15 +188,12 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
         var timeoutSeconds = _options.HealthCheckTimeoutSeconds;
         string message;
         PanelError error;
-        if (probe.Reachable)
-        {
+        if (probe.Reachable) {
             message = $"升级命令已提交，但 {timeoutSeconds} 秒内未回读到目标版本 {target}"
                 + $"（最近回读：{probe.ObservedVersion ?? probe.VersionError ?? "未知"}）。"
                 + "升级可能仍在进行或已失败，请人工登录节点确认；PanelFleet 不会自动回滚或重试。";
             error = new PanelError(PanelErrorKind.Protocol, message);
-        }
-        else
-        {
+        } else {
             message = $"升级命令已提交，但 {timeoutSeconds} 秒内面板不可达"
                 + $"（{probe.LastError?.Message ?? "无响应"}）。面板可能仍在重启，请稍后用版本检查确认；PanelFleet 不会自动回滚或重试。";
             error = probe.LastError ?? new PanelError(PanelErrorKind.Timeout, message);
@@ -241,8 +220,7 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
     private async Task<HealthProbeResult> WaitForHealthyAsync(
         IPanelClient client,
         string targetVersion,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var timeout = TimeSpan.FromSeconds(_options.HealthCheckTimeoutSeconds);
         var interval = TimeSpan.FromSeconds(Math.Max(1, _options.HealthCheckIntervalSeconds));
@@ -252,15 +230,13 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
         string? versionError = null;
         PanelError? lastError = null;
 
-        while (stopwatch.Elapsed < timeout)
-        {
+        while (stopwatch.Elapsed < timeout) {
             await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             checks++;
 
             var health = await client.GetDashboardBaseAsync("all", "all", cancellationToken).ConfigureAwait(false);
-            if (health.Error is not null)
-            {
+            if (health.Error is not null) {
                 lastError = health.Error;
                 continue;
             }
@@ -270,16 +246,14 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
             var version = await client
                 .PostAsync<PanelSettingBaseDto>(UpdateRoutes.PanelSettingBase, new { }, cancellationToken)
                 .ConfigureAwait(false);
-            if (version.Error is not null)
-            {
+            if (version.Error is not null) {
                 versionError = version.Error.Message;
                 continue;
             }
 
             observedVersion = version.Data?.SystemVersion?.Trim();
             if (!string.IsNullOrWhiteSpace(observedVersion)
-                && PanelVersionComparer.Compare(observedVersion, targetVersion) >= 0)
-            {
+                && PanelVersionComparer.Compare(observedVersion, targetVersion) >= 0) {
                 return new HealthProbeResult(
                     VersionReached: true,
                     Reachable: true,
@@ -301,27 +275,23 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
             Duration: stopwatch.Elapsed);
     }
 
-    private static JsonObject BuildDetail(string? currentVersion, string targetVersion, HealthProbeResult probe)
-    {
+    private static JsonObject BuildDetail(string? currentVersion, string targetVersion, HealthProbeResult probe) {
         var phases = new JsonArray { "submitted" };
-        if (probe.Reachable)
-        {
+        if (probe.Reachable) {
             phases.Add("restarted");
         }
 
-        if (probe.VersionReached)
-        {
+        if (probe.VersionReached) {
             phases.Add("healthy");
         }
 
-        return new JsonObject
-        {
+        return new JsonObject {
             ["currentVersion"] = currentVersion,
             ["targetVersion"] = targetVersion,
             ["observedVersion"] = probe.ObservedVersion,
             ["panelReachable"] = probe.Reachable,
             ["healthChecks"] = probe.Checks,
-            ["healthDurationMs"] = (long)probe.Duration.TotalMilliseconds,
+            ["healthDurationMs"] = (long) probe.Duration.TotalMilliseconds,
             ["phases"] = phases
         };
     }
@@ -332,10 +302,8 @@ public sealed class PanelUpdateOperationHandler : IOperationHandler
         TimeSpan duration,
         string? currentVersion,
         PanelError? error = null,
-        string? targetVersion = null)
-    {
-        var detail = new JsonObject
-        {
+        string? targetVersion = null) {
+        var detail = new JsonObject {
             ["currentVersion"] = currentVersion,
             ["targetVersion"] = targetVersion,
             ["phases"] = new JsonArray { "precheck" }

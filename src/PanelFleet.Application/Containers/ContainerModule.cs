@@ -5,19 +5,16 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.Containers;
 
 /// <summary>P6 容器模块 DI 扩展：只读服务 + 容器/Compose 写操作处理器。</summary>
-public static class ContainerModule
-{
+public static class ContainerModule {
     /// <summary>
     /// 注册容器模块。由组合根（Program.cs）调用一次；测试可重复调用前先 RemoveAll 相关服务。
     /// </summary>
-    public static IServiceCollection AddContainerModule(this IServiceCollection services)
-    {
+    public static IServiceCollection AddContainerModule(this IServiceCollection services) {
         ArgumentNullException.ThrowIfNull(services);
 
         // 幂等：生产组合根与集成测试 ConfigureTestServices 都可能调用本扩展；
         // 已经注册过容器模块时直接返回，避免 OperationHandlerRegistry 因重复 Kind 启动失败。
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(ContainerOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(ContainerOptions))) {
             return services;
         }
 

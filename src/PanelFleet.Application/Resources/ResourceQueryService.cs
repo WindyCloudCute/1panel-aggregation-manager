@@ -7,8 +7,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Resources;
 
 /// <summary>P4 资源清单查询/刷新/详情（scoped）。</summary>
-public sealed class ResourceQueryService : IResourceQueryService
-{
+public sealed class ResourceQueryService : IResourceQueryService {
     private readonly INodeStore _nodes;
     private readonly INodeSecretProtector _protector;
     private readonly IPanelClientFactory _clientFactory;
@@ -32,8 +31,7 @@ public sealed class ResourceQueryService : IResourceQueryService
         ResourceGates gates,
         ResourceOptions options,
         TimeProvider time,
-        ILogger<ResourceQueryService> logger)
-    {
+        ILogger<ResourceQueryService> logger) {
         _nodes = nodes;
         _protector = protector;
         _clientFactory = clientFactory;
@@ -51,28 +49,23 @@ public sealed class ResourceQueryService : IResourceQueryService
         ResourceKind kind,
         ResourceQuery query,
         ResourceQueryMode mode,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         _accessTracker.MarkAccessed(kind);
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         var now = _time.GetUtcNow();
         var toLoad = new List<NodeRecord>();
 
-        if (mode == ResourceQueryMode.EnsureFresh)
-        {
-            foreach (var record in records.Where(record => record.IsEnabled))
-            {
+        if (mode == ResourceQueryMode.EnsureFresh) {
+            foreach (var record in records.Where(record => record.IsEnabled)) {
                 if (!_cache.TryGet(record.Id, kind, out var cached)
                     || cached.AttemptedAt is null
-                    || now - cached.AttemptedAt.Value > _options.CacheTtl)
-                {
+                    || now - cached.AttemptedAt.Value > _options.CacheTtl) {
                     toLoad.Add(record);
                 }
             }
         }
 
-        if (toLoad.Count > 0)
-        {
+        if (toLoad.Count > 0) {
             await LoadNodesAsync(kind, toLoad, cancellationToken).ConfigureAwait(false);
         }
 
@@ -82,8 +75,7 @@ public sealed class ResourceQueryService : IResourceQueryService
         return page;
     }
 
-    public async Task<ResourcePage> RefreshAsync(ResourceKind kind, ResourceQuery query, CancellationToken cancellationToken)
-    {
+    public async Task<ResourcePage> RefreshAsync(ResourceKind kind, ResourceQuery query, CancellationToken cancellationToken) {
         _accessTracker.MarkAccessed(kind);
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         var enabled = records.Where(record => record.IsEnabled).ToArray();
@@ -99,8 +91,7 @@ public sealed class ResourceQueryService : IResourceQueryService
         ResourceKind kind,
         NodeId nodeId,
         ResourceQuery query,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         _accessTracker.MarkAccessed(kind);
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         var record = records.FirstOrDefault(item => item.Id == nodeId)
@@ -116,8 +107,7 @@ public sealed class ResourceQueryService : IResourceQueryService
         ResourceKind kind,
         NodeId nodeId,
         string sourceId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         _accessTracker.MarkAccessed(kind);
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         var record = records.FirstOrDefault(item => item.Id == nodeId)
@@ -125,13 +115,11 @@ public sealed class ResourceQueryService : IResourceQueryService
 
         var now = _time.GetUtcNow();
         if (_cache.TryGetDetail(nodeId, kind, sourceId, out var cached)
-            && now - cached.FetchedAt <= _options.DetailCacheTtl)
-        {
+            && now - cached.FetchedAt <= _options.DetailCacheTtl) {
             return cached;
         }
 
-        if (!_loaders.TryGetValue(kind, out var loader))
-        {
+        if (!_loaders.TryGetValue(kind, out var loader)) {
             return new ResourceDetail(
                 nodeId,
                 record.Name,
@@ -145,8 +133,7 @@ public sealed class ResourceQueryService : IResourceQueryService
 
         using var client = _clientFactory.Create(BuildDescriptor(record));
         var detail = await loader.LoadDetailAsync(client, record, sourceId, cancellationToken).ConfigureAwait(false);
-        if (detail.Error is null)
-        {
+        if (detail.Error is null) {
             _cache.SetDetail(detail);
         }
 
@@ -156,10 +143,8 @@ public sealed class ResourceQueryService : IResourceQueryService
     private async Task LoadNodesAsync(
         ResourceKind kind,
         IReadOnlyList<NodeRecord> records,
-        CancellationToken cancellationToken)
-    {
-        if (!_loaders.TryGetValue(kind, out var loader))
-        {
+        CancellationToken cancellationToken) {
+        if (!_loaders.TryGetValue(kind, out var loader)) {
             _logger.LogWarning("资源类型 {Kind} 没有加载器。", kind);
             return;
         }
@@ -169,32 +154,29 @@ public sealed class ResourceQueryService : IResourceQueryService
             record.Name,
             token => LoadNodeAsync(loader, kind, record, token))).ToArray();
 
-        var options = new FanoutOptions
-        {
+        var options = new FanoutOptions {
             MaxConcurrency = _options.MaxConcurrency,
             PerTargetTimeout = _options.NodeTimeout,
             Budget = _options.Budget
         };
 
-        await foreach (var result in _fanout.RunAsync(targets, options, cancellationToken).ConfigureAwait(false))
-        {
+        await foreach (var result in _fanout.RunAsync(targets, options, cancellationToken).ConfigureAwait(false)) {
             NodeResourceResult nodeResult;
-            if (result.Status == FanoutStatus.Success && result.Data is not null)
-            {
+            if (result.Status == FanoutStatus.Success && result.Data is not null) {
                 nodeResult = result.Data;
-            }
-            else
-            {
+            } else {
                 var error = result.Error
                     ?? new PanelError(PanelErrorKind.Timeout, "资源采集失败。");
                 _cache.TryGet(result.NodeId, kind, out var previous);
                 nodeResult = MergeFailure(kind, result.NodeId, records, previous, error, result.Elapsed);
-                _logger.LogWarning(
-                    "资源采集失败：节点 {NodeId} 类型 {Kind} 状态 {Status} 错误 {Error}",
-                    result.NodeId,
-                    kind,
-                    result.Status,
-                    error.Kind);
+                if (!PanelFleet.Application.Nodes.NodeSecretErrors.IsUnreadableError(error)) {
+                    _logger.LogWarning(
+                        "资源采集失败：节点 {NodeId} 类型 {Kind} 状态 {Status} 错误 {Error}",
+                        result.NodeId,
+                        kind,
+                        result.Status,
+                        error.Kind);
+                }
             }
 
             _cache.Apply(nodeResult);
@@ -205,22 +187,17 @@ public sealed class ResourceQueryService : IResourceQueryService
         IResourceLoader loader,
         ResourceKind kind,
         NodeRecord record,
-        CancellationToken cancellationToken)
-    {
-        if (!_gates.TryEnter(record.Id, kind))
-        {
+        CancellationToken cancellationToken) {
+        if (!_gates.TryEnter(record.Id, kind)) {
             return _cache.TryGet(record.Id, kind, out var cached)
                 ? cached
                 : Pending(record, kind);
         }
 
-        try
-        {
+        try {
             using var client = _clientFactory.Create(BuildDescriptor(record));
             return await loader.LoadAsync(client, record, _options, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
+        } finally {
             _gates.Exit(record.Id, kind);
         }
     }
@@ -231,8 +208,7 @@ public sealed class ResourceQueryService : IResourceQueryService
         IReadOnlyList<NodeRecord> records,
         NodeResourceResult? previous,
         PanelError error,
-        TimeSpan elapsed)
-    {
+        TimeSpan elapsed) {
         var record = records.FirstOrDefault(item => item.Id == nodeId);
         var name = record?.Name ?? previous?.NodeName ?? nodeId.ToString();
         var rows = previous?.Rows ?? [];
@@ -252,13 +228,10 @@ public sealed class ResourceQueryService : IResourceQueryService
             elapsed);
     }
 
-    private IReadOnlyList<NodeResourceResult> BuildNodeResults(ResourceKind kind, IReadOnlyList<NodeRecord> records)
-    {
+    private IReadOnlyList<NodeResourceResult> BuildNodeResults(ResourceKind kind, IReadOnlyList<NodeRecord> records) {
         var results = new List<NodeResourceResult>(records.Count);
-        foreach (var record in records)
-        {
-            if (!record.IsEnabled)
-            {
+        foreach (var record in records) {
+            if (!record.IsEnabled) {
                 results.Add(Skipped(record, kind));
                 continue;
             }
@@ -300,16 +273,14 @@ public sealed class ResourceQueryService : IResourceQueryService
     private ResourcePage BuildPage(
         ResourceKind kind,
         ResourceQuery query,
-        IReadOnlyList<NodeResourceResult> results)
-    {
+        IReadOnlyList<NodeResourceResult> results) {
         var now = _time.GetUtcNow();
         var rows = results
             .SelectMany(result => result.Rows)
             .Where(row => query.NodeId is not { } nodeId || row.NodeId == nodeId)
             .ToList();
 
-        if (!string.IsNullOrWhiteSpace(query.Filter))
-        {
+        if (!string.IsNullOrWhiteSpace(query.Filter)) {
             var filter = query.Filter.Trim();
             rows = rows
                 .Where(row =>
@@ -321,14 +292,13 @@ public sealed class ResourceQueryService : IResourceQueryService
         }
 
         rows = SortRows(rows, query.Sort, query.Descending);
-        if (rows.Count > _options.MergeLimit)
-        {
+        if (rows.Count > _options.MergeLimit) {
             rows = rows.Take(_options.MergeLimit).ToList();
         }
 
         var totalMatched = rows.Count;
         var pageSize = Math.Clamp(query.PageSize <= 0 ? 50 : query.PageSize, 1, 200);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize));
+        var totalPages = Math.Max(1, (int) Math.Ceiling(totalMatched / (double) pageSize));
         var page = Math.Clamp(query.Page <= 0 ? 1 : query.Page, 1, totalPages);
         var pageRows = rows.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
 
@@ -346,11 +316,9 @@ public sealed class ResourceQueryService : IResourceQueryService
             results.OrderBy(result => result.NodeName, StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
-    private static List<ResourceRow> SortRows(List<ResourceRow> rows, string? sort, bool descending)
-    {
+    private static List<ResourceRow> SortRows(List<ResourceRow> rows, string? sort, bool descending) {
         var key = string.IsNullOrWhiteSpace(sort) ? "name" : sort.Trim();
-        Func<ResourceRow, string?> selector = key.ToLowerInvariant() switch
-        {
+        Func<ResourceRow, string?> selector = key.ToLowerInvariant() switch {
             "name" => row => row.Name,
             "status" => row => row.Status,
             "node" => row => row.NodeName,
@@ -363,12 +331,6 @@ public sealed class ResourceQueryService : IResourceQueryService
         return ordered.ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        PanelFleet.Application.Nodes.NodeSecretErrors.CreateDescriptor(record, _protector);
 }

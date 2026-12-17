@@ -14,35 +14,28 @@ namespace PanelFleet.Application.Cronjobs;
 /// JSON 节点数值/字符串读取（兼容 int/long/double/string 等不同写入方式，
 /// 因为前端 JSON 的整数在不同路径可能是 int 或 long）。
 /// </summary>
-internal static class CronjobJson
-{
-    public static long? ToLong(JsonNode? node)
-    {
-        if (node is not JsonValue value)
-        {
+internal static class CronjobJson {
+    public static long? ToLong(JsonNode? node) {
+        if (node is not JsonValue value) {
             return null;
         }
 
-        if (value.TryGetValue<long>(out var number))
-        {
+        if (value.TryGetValue<long>(out var number)) {
             return number;
         }
 
-        if (value.TryGetValue<int>(out var intNumber))
-        {
+        if (value.TryGetValue<int>(out var intNumber)) {
             return intNumber;
         }
 
         if (value.TryGetValue<double>(out var doubleNumber)
             && doubleNumber <= long.MaxValue
-            && doubleNumber >= long.MinValue)
-        {
-            return (long)doubleNumber;
+            && doubleNumber >= long.MinValue) {
+            return (long) doubleNumber;
         }
 
         if (value.TryGetValue<string>(out var text)
-            && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fromText))
-        {
+            && long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var fromText)) {
             return fromText;
         }
 
@@ -54,15 +47,12 @@ internal static class CronjobJson
     public static string? ToStringValue(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    public static bool ToBool(JsonNode? node)
-    {
-        if (node is not JsonValue value)
-        {
+    public static bool ToBool(JsonNode? node) {
+        if (node is not JsonValue value) {
             return false;
         }
 
-        if (value.TryGetValue<bool>(out var boolean))
-        {
+        if (value.TryGetValue<bool>(out var boolean)) {
             return boolean;
         }
 
@@ -74,8 +64,7 @@ internal static class CronjobJson
 /// 批量目标解析：<c>cronjobsByNode</c>（节点 guid → 任务 id 数组）、<c>ids</c>（id 数组）、<c>cronjob</c>（单个 id）。
 /// 与 P6 容器模块的 targets 解析同构。
 /// </summary>
-public static class CronjobTargets
-{
+public static class CronjobTargets {
     public const string ByNodeKey = "cronjobsByNode";
 
     public const string IdsKey = "ids";
@@ -87,27 +76,21 @@ public static class CronjobTargets
         OperationParameters parameters,
         IReadOnlyList<NodeRecord> nodes,
         int maxBatch,
-        bool ignoreUnknownNodes = false)
-    {
+        bool ignoreUnknownNodes = false) {
         ArgumentNullException.ThrowIfNull(parameters);
         ArgumentNullException.ThrowIfNull(nodes);
 
-        if (nodes.Count == 0)
-        {
+        if (nodes.Count == 0) {
             throw new OperationValidationException("至少选择一个节点。");
         }
 
         var nodeIds = nodes.Select(node => node.Id.Value).ToHashSet();
         var map = new Dictionary<Guid, IReadOnlyList<long>>();
 
-        if (parameters.GetObject(ByNodeKey) is { } byNode)
-        {
-            foreach (var pair in byNode)
-            {
-                if (!Guid.TryParse(pair.Key, out var nodeId) || !nodeIds.Contains(nodeId))
-                {
-                    if (ignoreUnknownNodes)
-                    {
+        if (parameters.GetObject(ByNodeKey) is { } byNode) {
+            foreach (var pair in byNode) {
+                if (!Guid.TryParse(pair.Key, out var nodeId) || !nodeIds.Contains(nodeId)) {
+                    if (ignoreUnknownNodes) {
                         continue;
                     }
 
@@ -115,58 +98,47 @@ public static class CronjobTargets
                 }
 
                 var ids = ReadIds(pair.Value);
-                if (ids.Count == 0)
-                {
+                if (ids.Count == 0) {
                     throw new OperationValidationException($"节点 {pair.Key} 未指定计划任务。");
                 }
 
                 map[nodeId] = ids;
             }
 
-            foreach (var node in nodes)
-            {
-                if (!map.ContainsKey(node.Id.Value))
-                {
+            foreach (var node in nodes) {
+                if (!map.ContainsKey(node.Id.Value)) {
                     throw new OperationValidationException($"节点 {node.Name} 未指定计划任务。");
                 }
             }
-        }
-        else
-        {
+        } else {
             var single = parameters.Raw.TryGetPropertyValue(SingleKey, out var singleNode)
                 ? CronjobJson.ToLong(singleNode)
                 : null;
             var ids = single is > 0
                 ? [single.Value]
                 : ReadIds(parameters.GetArray(IdsKey));
-            if (ids.Count == 0)
-            {
+            if (ids.Count == 0) {
                 throw OperationValidationException.Missing("计划任务（cronjob 或 cronjobsByNode）");
             }
 
-            foreach (var node in nodes)
-            {
+            foreach (var node in nodes) {
                 map[node.Id.Value] = ids;
             }
         }
 
         var total = map.Values.Sum(ids => ids.Count);
-        if (total > maxBatch)
-        {
+        if (total > maxBatch) {
             throw new OperationValidationException($"单次最多操作 {maxBatch} 个计划任务。");
         }
 
         return map;
     }
 
-    private static IReadOnlyList<long> ReadIds(JsonNode? node)
-    {
+    private static IReadOnlyList<long> ReadIds(JsonNode? node) {
         var ids = new List<long>();
-        switch (node)
-        {
+        switch (node) {
             case JsonArray array:
-                foreach (var item in array)
-                {
+                foreach (var item in array) {
                     AddId(ids, item);
                 }
 
@@ -179,60 +151,50 @@ public static class CronjobTargets
         return ids;
     }
 
-    private static void AddId(List<long> ids, JsonNode? node)
-    {
-        if (node is null)
-        {
+    private static void AddId(List<long> ids, JsonNode? node) {
+        if (node is null) {
             return;
         }
 
         var parsed = CronjobJson.ToLong(node);
-        if (parsed is null or <= 0)
-        {
+        if (parsed is null or <= 0) {
             throw new OperationValidationException("计划任务 id 不合法。");
         }
 
-        if (!ids.Contains(parsed.Value))
-        {
+        if (!ids.Contains(parsed.Value)) {
             ids.Add(parsed.Value);
         }
     }
 }
 
 /// <summary>计划任务创建/更新载荷的解析与校验。</summary>
-public static partial class CronjobPayload
-{
+public static partial class CronjobPayload {
     public const string PayloadKey = "payload";
 
     private static readonly string[] DatabaseTypes =
         ["mysql", "mariadb", "mysql-cluster", "postgresql", "postgresql-cluster", "mongodb"];
 
     /// <summary>读取 <c>payload</c> 对象（缺失报错）。</summary>
-    public static JsonObject Require(OperationParameters parameters)
-    {
+    public static JsonObject Require(OperationParameters parameters) {
         var payload = parameters.GetObject(PayloadKey);
-        if (payload is null || payload.Count == 0)
-        {
+        if (payload is null || payload.Count == 0) {
             throw OperationValidationException.Missing("任务内容（payload）");
         }
 
-        return (JsonObject)payload.DeepClone();
+        return (JsonObject) payload.DeepClone();
     }
 
     /// <summary>创建：校验并补齐默认值；返回可提交给 1Panel 的完整载荷。</summary>
-    public static JsonObject NormalizeCreate(OperationParameters parameters)
-    {
+    public static JsonObject NormalizeCreate(OperationParameters parameters) {
         var payload = Require(parameters);
 
         var name = RequireString(payload, "name", "任务名称");
         var type = RequireString(payload, "type", "任务类型");
-        if (!CronjobTypes.IsKnown(type))
-        {
+        if (!CronjobTypes.IsKnown(type)) {
             throw new OperationValidationException($"未知任务类型：{type}。");
         }
 
-        if (!CronjobTypes.IsCreateSupported(type))
-        {
+        if (!CronjobTypes.IsCreateSupported(type)) {
             throw new OperationValidationException($"创建表单暂不支持类型「{CronjobTypes.Label(type)}」，请在 1Panel 中创建。");
         }
 
@@ -246,8 +208,7 @@ public static partial class CronjobPayload
     }
 
     /// <summary>更新：校验 name/spec 与数值；type 由调用方保留（不信任前端提交的 type）。</summary>
-    public static JsonObject NormalizeUpdate(OperationParameters parameters)
-    {
+    public static JsonObject NormalizeUpdate(OperationParameters parameters) {
         var payload = Require(parameters);
         var name = RequireString(payload, "name", "任务名称");
         var spec = RequireString(payload, "spec", "周期表达式");
@@ -258,26 +219,21 @@ public static partial class CronjobPayload
     }
 
     /// <summary>把前端提交的字段合并回 1Panel 当前载荷（保留未展示字段与 secret）。</summary>
-    public static JsonObject Merge(JsonElement current, JsonObject payload)
-    {
+    public static JsonObject Merge(JsonElement current, JsonObject payload) {
         var merged = JsonNode.Parse(current.GetRawText()) as JsonObject ?? new JsonObject();
-        foreach (var pair in payload)
-        {
+        foreach (var pair in payload) {
             merged[pair.Key] = pair.Value?.DeepClone();
         }
 
         return merged;
     }
 
-    private static void NormalizeCommon(JsonObject payload, string name, string spec)
-    {
-        if (name.Length > 128 || !NamePattern().IsMatch(name))
-        {
+    private static void NormalizeCommon(JsonObject payload, string name, string spec) {
+        if (name.Length > 128 || !NamePattern().IsMatch(name)) {
             throw new OperationValidationException("任务名称只能包含字母、数字、下划线、点和短横线，且不超过 128 字符。");
         }
 
-        if (!CronjobSpec.IsValid(spec))
-        {
+        if (!CronjobSpec.IsValid(spec)) {
             throw new OperationValidationException($"周期表达式不合法：{spec}。");
         }
 
@@ -292,164 +248,134 @@ public static partial class CronjobPayload
         payload["args"] = Trim(payload["args"]);
     }
 
-    private static void ValidateTypeFields(JsonObject payload, string type, bool isCreate)
-    {
-        switch (type)
-        {
-            case CronjobTypes.Shell:
-            {
-                var scriptMode = GetString(payload, "scriptMode") ?? "input";
-                if (scriptMode is not ("input" or "library" or "select"))
-                {
-                    throw new OperationValidationException("Shell 脚本模式不合法。");
-                }
-
-                payload["scriptMode"] = scriptMode;
-                var executor = Trim(GetString(payload, "executor"));
-                if (isCreate && string.IsNullOrEmpty(executor))
-                {
-                    executor = "bash";
-                }
-
-                if (!string.IsNullOrEmpty(executor) && executor is not ("bash" or "sh" or "python" or "python3"))
-                {
-                    throw new OperationValidationException("执行器只支持 bash/sh/python/python3。");
-                }
-
-                payload["executor"] = executor;
-                payload["command"] = Trim(GetString(payload, "command"));
-                payload["containerName"] = Trim(GetString(payload, "containerName"));
-                payload["user"] = Trim(GetString(payload, "user"));
-
-                if (scriptMode == "library")
-                {
-                    if (GetLong(payload, "scriptID") <= 0)
-                    {
-                        throw new OperationValidationException("脚本库模式必须选择脚本（scriptID）。");
-                    }
-                }
-                else
-                {
-                    var script = GetString(payload, "script") ?? string.Empty;
-                    if (string.IsNullOrWhiteSpace(script))
-                    {
-                        throw new OperationValidationException("Shell 脚本内容不能为空。");
+    private static void ValidateTypeFields(JsonObject payload, string type, bool isCreate) {
+        switch (type) {
+            case CronjobTypes.Shell: {
+                    var scriptMode = GetString(payload, "scriptMode") ?? "input";
+                    if (scriptMode is not ("input" or "library" or "select")) {
+                        throw new OperationValidationException("Shell 脚本模式不合法。");
                     }
 
-                    if (script.Length > 262144)
-                    {
-                        throw new OperationValidationException("Shell 脚本内容超过 256 KiB 上限。");
+                    payload["scriptMode"] = scriptMode;
+                    var executor = Trim(GetString(payload, "executor"));
+                    if (isCreate && string.IsNullOrEmpty(executor)) {
+                        executor = "bash";
                     }
 
-                    payload["script"] = script;
-                }
-
-                break;
-            }
-
-            case CronjobTypes.Curl:
-            {
-                var url = Trim(GetString(payload, "url"));
-                if (string.IsNullOrEmpty(url))
-                {
-                    throw new OperationValidationException("URL 访问任务必须填写 URL。");
-                }
-
-                foreach (var item in url.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (!Uri.TryCreate(item, UriKind.Absolute, out var uri)
-                        || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                    {
-                        throw new OperationValidationException($"URL 不合法：{item}。");
+                    if (!string.IsNullOrEmpty(executor) && executor is not ("bash" or "sh" or "python" or "python3")) {
+                        throw new OperationValidationException("执行器只支持 bash/sh/python/python3。");
                     }
+
+                    payload["executor"] = executor;
+                    payload["command"] = Trim(GetString(payload, "command"));
+                    payload["containerName"] = Trim(GetString(payload, "containerName"));
+                    payload["user"] = Trim(GetString(payload, "user"));
+
+                    if (scriptMode == "library") {
+                        if (GetLong(payload, "scriptID") <= 0) {
+                            throw new OperationValidationException("脚本库模式必须选择脚本（scriptID）。");
+                        }
+                    } else {
+                        var script = GetString(payload, "script") ?? string.Empty;
+                        if (string.IsNullOrWhiteSpace(script)) {
+                            throw new OperationValidationException("Shell 脚本内容不能为空。");
+                        }
+
+                        if (script.Length > 262144) {
+                            throw new OperationValidationException("Shell 脚本内容超过 256 KiB 上限。");
+                        }
+
+                        payload["script"] = script;
+                    }
+
+                    break;
                 }
 
-                payload["url"] = url;
-                break;
-            }
+            case CronjobTypes.Curl: {
+                    var url = Trim(GetString(payload, "url"));
+                    if (string.IsNullOrEmpty(url)) {
+                        throw new OperationValidationException("URL 访问任务必须填写 URL。");
+                    }
 
-            case CronjobTypes.Directory:
-            {
-                var sourceDir = Trim(GetString(payload, "sourceDir"));
-                if (string.IsNullOrEmpty(sourceDir))
-                {
-                    throw new OperationValidationException("备份目录任务必须填写源目录。");
+                    foreach (var item in url.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) {
+                        if (!Uri.TryCreate(item, UriKind.Absolute, out var uri)
+                            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) {
+                            throw new OperationValidationException($"URL 不合法：{item}。");
+                        }
+                    }
+
+                    payload["url"] = url;
+                    break;
                 }
 
-                if (sourceDir.Length > 4096 || sourceDir.Any(char.IsControl))
-                {
-                    throw new OperationValidationException("源目录不合法。");
+            case CronjobTypes.Directory: {
+                    var sourceDir = Trim(GetString(payload, "sourceDir"));
+                    if (string.IsNullOrEmpty(sourceDir)) {
+                        throw new OperationValidationException("备份目录任务必须填写源目录。");
+                    }
+
+                    if (sourceDir.Length > 4096 || sourceDir.Any(char.IsControl)) {
+                        throw new OperationValidationException("源目录不合法。");
+                    }
+
+                    payload["sourceDir"] = sourceDir;
+                    payload["isDir"] = payload.ContainsKey("isDir") ? GetBool(payload, "isDir") : true;
+                    payload["exclusionRules"] = Trim(GetString(payload, "exclusionRules"));
+                    break;
                 }
 
-                payload["sourceDir"] = sourceDir;
-                payload["isDir"] = payload.ContainsKey("isDir") ? GetBool(payload, "isDir") : true;
-                payload["exclusionRules"] = Trim(GetString(payload, "exclusionRules"));
-                break;
-            }
+            case CronjobTypes.Website: {
+                    var website = Trim(GetString(payload, "website"));
+                    if (string.IsNullOrEmpty(website)) {
+                        throw new OperationValidationException("备份网站任务必须填写网站域名。");
+                    }
 
-            case CronjobTypes.Website:
-            {
-                var website = Trim(GetString(payload, "website"));
-                if (string.IsNullOrEmpty(website))
-                {
-                    throw new OperationValidationException("备份网站任务必须填写网站域名。");
+                    if (website.Length > 1024 || website.Any(char.IsControl)) {
+                        throw new OperationValidationException("网站域名不合法。");
+                    }
+
+                    payload["website"] = website;
+                    break;
                 }
 
-                if (website.Length > 1024 || website.Any(char.IsControl))
-                {
-                    throw new OperationValidationException("网站域名不合法。");
+            case CronjobTypes.App: {
+                    var appId = Trim(GetString(payload, "appID"));
+                    if (string.IsNullOrEmpty(appId)) {
+                        throw new OperationValidationException("备份应用任务必须填写应用 key（如 jenkins）。");
+                    }
+
+                    if (appId.Length > 128 || !AppKeyPattern().IsMatch(appId)) {
+                        throw new OperationValidationException("应用 key 不合法。");
+                    }
+
+                    payload["appID"] = appId;
+                    break;
                 }
 
-                payload["website"] = website;
-                break;
-            }
+            case CronjobTypes.Database: {
+                    var dbType = Trim(GetString(payload, "dbType"));
+                    if (!DatabaseTypes.Contains(dbType, StringComparer.OrdinalIgnoreCase)) {
+                        throw new OperationValidationException("数据库类型不合法（mysql/mariadb/mysql-cluster/postgresql/postgresql-cluster/mongodb）。");
+                    }
 
-            case CronjobTypes.App:
-            {
-                var appId = Trim(GetString(payload, "appID"));
-                if (string.IsNullOrEmpty(appId))
-                {
-                    throw new OperationValidationException("备份应用任务必须填写应用 key（如 jenkins）。");
+                    var dbName = Trim(GetString(payload, "dbName"));
+                    if (string.IsNullOrEmpty(dbName) || !long.TryParse(dbName, NumberStyles.Integer, CultureInfo.InvariantCulture, out var dbId) || dbId <= 0) {
+                        throw new OperationValidationException("数据库任务必须填写有效的数据库记录 ID。");
+                    }
+
+                    payload["dbType"] = dbType;
+                    payload["dbName"] = dbName;
+                    break;
                 }
-
-                if (appId.Length > 128 || !AppKeyPattern().IsMatch(appId))
-                {
-                    throw new OperationValidationException("应用 key 不合法。");
-                }
-
-                payload["appID"] = appId;
-                break;
-            }
-
-            case CronjobTypes.Database:
-            {
-                var dbType = Trim(GetString(payload, "dbType"));
-                if (!DatabaseTypes.Contains(dbType, StringComparer.OrdinalIgnoreCase))
-                {
-                    throw new OperationValidationException("数据库类型不合法（mysql/mariadb/mysql-cluster/postgresql/postgresql-cluster/mongodb）。");
-                }
-
-                var dbName = Trim(GetString(payload, "dbName"));
-                if (string.IsNullOrEmpty(dbName) || !long.TryParse(dbName, NumberStyles.Integer, CultureInfo.InvariantCulture, out var dbId) || dbId <= 0)
-                {
-                    throw new OperationValidationException("数据库任务必须填写有效的数据库记录 ID。");
-                }
-
-                payload["dbType"] = dbType;
-                payload["dbName"] = dbName;
-                break;
-            }
 
             default:
                 throw new OperationValidationException($"创建表单暂不支持类型「{CronjobTypes.Label(type)}」。");
         }
     }
 
-    private static string RequireString(JsonObject payload, string name, string label)
-    {
+    private static string RequireString(JsonObject payload, string name, string label) {
         var value = Trim(GetString(payload, name));
-        if (string.IsNullOrEmpty(value))
-        {
+        if (string.IsNullOrEmpty(value)) {
             throw OperationValidationException.Missing(label);
         }
 
@@ -467,11 +393,10 @@ public static partial class CronjobPayload
     private static bool GetBool(JsonObject payload, string name) =>
         payload.TryGetPropertyValue(name, out var node) && CronjobJson.ToBool(node);
 
-    private static int ClampNumber(JsonObject payload, string name, int min, int max, int fallback)
-    {
+    private static int ClampNumber(JsonObject payload, string name, int min, int max, int fallback) {
         var raw = GetLong(payload, name);
         var value = raw <= 0 && !payload.ContainsKey(name) ? fallback : raw;
-        return (int)Math.Clamp(value, min, max);
+        return (int) Math.Clamp(value, min, max);
     }
 
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$", RegexOptions.CultureInvariant)]
@@ -482,8 +407,7 @@ public static partial class CronjobPayload
 }
 
 /// <summary>基于任务 id 的批量操作基类（删除/启停/立即执行）。</summary>
-public abstract class CronjobTargetHandlerBase : IOperationHandler
-{
+public abstract class CronjobTargetHandlerBase : IOperationHandler {
     protected CronjobTargetHandlerBase(CronjobOptions options) => Options = options;
 
     public abstract string Kind { get; }
@@ -500,8 +424,7 @@ public abstract class CronjobTargetHandlerBase : IOperationHandler
 
     protected CronjobOptions Options { get; }
 
-    public virtual Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public virtual Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
 
         var map = CronjobTargets.Parse(context.Parameters, context.Nodes, Options.MaxBatchJobs);
@@ -513,13 +436,11 @@ public abstract class CronjobTargetHandlerBase : IOperationHandler
         {
             "写操作不会自动回滚；执行结果以 1Panel 实际状态为准。"
         };
-        if (isBatch)
-        {
+        if (isBatch) {
             warnings.Add("批量操作按节点顺序执行，某节点失败后停止后续节点与剩余任务；已执行的操作不回滚。");
         }
 
-        if (IsDestructive)
-        {
+        if (IsDestructive) {
             warnings.Add("删除计划任务不可恢复；勾选清理备份数据时会同时删除 1Panel 备份记录。");
         }
 
@@ -540,8 +461,7 @@ public abstract class CronjobTargetHandlerBase : IOperationHandler
             "cronjob"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
 
         var map = CronjobTargets.Parse(
@@ -550,21 +470,17 @@ public abstract class CronjobTargetHandlerBase : IOperationHandler
             Options.MaxBatchJobs,
             ignoreUnknownNodes: true);
         var ids = map[context.Node.Id.Value];
-        if (ids.Count == 0)
-        {
+        if (ids.Count == 0) {
             return Failure(context.Node, "没有可操作的计划任务。", null, null);
         }
 
         var applied = new List<long>();
         var started = DateTimeOffset.UtcNow;
-        foreach (var id in ids)
-        {
+        foreach (var id in ids) {
             cancellationToken.ThrowIfCancellationRequested();
             var step = await ExecuteOneAsync(context, id, cancellationToken).ConfigureAwait(false);
-            if (!step.Success)
-            {
-                return step with
-                {
+            if (!step.Success) {
+                return step with {
                     Message = applied.Count == 0
                         ? step.Message
                         : $"已成功处理 {applied.Count} 个任务后失败：{step.Message}",
@@ -595,15 +511,13 @@ public abstract class CronjobTargetHandlerBase : IOperationHandler
         long id,
         CancellationToken cancellationToken);
 
-    protected virtual void AppendWarnings(List<string> warnings, OperationPlanContext context)
-    {
+    protected virtual void AppendWarnings(List<string> warnings, OperationPlanContext context) {
     }
 
     protected static string? BuildDetail(IReadOnlyList<long> ids, IReadOnlyList<long> applied) =>
-        new JsonObject
-        {
-            ["ids"] = new JsonArray(ids.Select(id => (JsonNode?)id).ToArray()),
-            ["applied"] = new JsonArray(applied.Select(id => (JsonNode?)id).ToArray())
+        new JsonObject {
+            ["ids"] = new JsonArray(ids.Select(id => (JsonNode?) id).ToArray()),
+            ["applied"] = new JsonArray(applied.Select(id => (JsonNode?) id).ToArray())
         }.ToJsonString();
 
     protected OperationStepResult Failure(NodeRecord node, string message, PanelError? error, string? detail) =>
@@ -611,8 +525,7 @@ public abstract class CronjobTargetHandlerBase : IOperationHandler
 }
 
 /// <summary>基于表单载荷的操作基类（创建/编辑，仅单节点单任务）。</summary>
-public abstract class CronjobFormHandlerBase : IOperationHandler
-{
+public abstract class CronjobFormHandlerBase : IOperationHandler {
     protected CronjobFormHandlerBase(CronjobOptions options) => Options = options;
 
     public abstract string Kind { get; }
@@ -623,11 +536,9 @@ public abstract class CronjobFormHandlerBase : IOperationHandler
 
     protected CronjobOptions Options { get; }
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
-        if (context.Nodes.Count != 1)
-        {
+        if (context.Nodes.Count != 1) {
             throw new OperationValidationException("创建/编辑计划任务只能选择一个节点。");
         }
 
@@ -652,17 +563,13 @@ public abstract class CronjobFormHandlerBase : IOperationHandler
             "cronjob"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var started = DateTimeOffset.UtcNow;
 
-        try
-        {
+        try {
             return await ExecuteCoreAsync(context, started, cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationValidationException exception)
-        {
+        } catch (OperationValidationException exception) {
             return new OperationStepResult(
                 context.Node.Id,
                 context.Node.Name,
@@ -719,11 +626,9 @@ public abstract class CronjobFormHandlerBase : IOperationHandler
 }
 
 /// <summary>创建计划任务（cronjob.create，Medium；仅单节点）。</summary>
-public sealed class CronjobCreateHandler : CronjobFormHandlerBase
-{
+public sealed class CronjobCreateHandler : CronjobFormHandlerBase {
     public CronjobCreateHandler(CronjobOptions options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public override string Kind => "cronjob.create";
@@ -737,16 +642,14 @@ public sealed class CronjobCreateHandler : CronjobFormHandlerBase
     protected override async Task<OperationStepResult> ExecuteCoreAsync(
         OperationNodeContext context,
         DateTimeOffset started,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var payload = CronjobPayload.NormalizeCreate(context.Parameters);
         var result = await context.Client
             .PostAsync<JsonElement>(CronjobRoutes.Create, payload, cancellationToken)
             .ConfigureAwait(false);
 
         var name = CronjobJson.ToStringValue(payload["name"]) ?? string.Empty;
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return Failure(context, started, "1Panel 拒绝创建：" + result.Error.Message, result.Error, name);
         }
 
@@ -755,8 +658,7 @@ public sealed class CronjobCreateHandler : CronjobFormHandlerBase
             started,
             $"已创建计划任务「{name}」（{CronjobTypes.Label(CronjobJson.ToStringValue(payload["type"]))}），默认启用；请刷新列表确认。",
             name,
-            new JsonObject
-            {
+            new JsonObject {
                 ["name"] = name,
                 ["type"] = CronjobJson.ToStringValue(payload["type"]),
                 ["groupID"] = CronjobJson.ToLong(payload["groupID"]) ?? 0
@@ -765,11 +667,9 @@ public sealed class CronjobCreateHandler : CronjobFormHandlerBase
 }
 
 /// <summary>编辑计划任务（cronjob.update，Medium；仅单节点，保留未展示字段与 secret）。</summary>
-public sealed class CronjobUpdateHandler : CronjobFormHandlerBase
-{
+public sealed class CronjobUpdateHandler : CronjobFormHandlerBase {
     public CronjobUpdateHandler(CronjobOptions options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public override string Kind => "cronjob.update";
@@ -783,12 +683,10 @@ public sealed class CronjobUpdateHandler : CronjobFormHandlerBase
     protected override async Task<OperationStepResult> ExecuteCoreAsync(
         OperationNodeContext context,
         DateTimeOffset started,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var payload = CronjobPayload.NormalizeUpdate(context.Parameters);
         var id = context.Parameters.GetInt64("id") ?? CronjobJson.ToLong(payload["id"]) ?? 0;
-        if (id <= 0)
-        {
+        if (id <= 0) {
             return Failure(
                 context,
                 started,
@@ -799,8 +697,7 @@ public sealed class CronjobUpdateHandler : CronjobFormHandlerBase
         var current = await context.Client
             .PostAsync<JsonElement>(CronjobRoutes.Info, new CronjobIdRequest(id), cancellationToken)
             .ConfigureAwait(false);
-        if (current.Error is not null || current.Data.ValueKind != JsonValueKind.Object)
-        {
+        if (current.Error is not null || current.Data.ValueKind != JsonValueKind.Object) {
             var error = current.Error ?? new PanelError(PanelErrorKind.NotFound, "计划任务不存在。");
             return Failure(context, started, "读取计划任务失败：" + error.Message, error, id.ToString(CultureInfo.InvariantCulture));
         }
@@ -813,8 +710,7 @@ public sealed class CronjobUpdateHandler : CronjobFormHandlerBase
             .ConfigureAwait(false);
 
         var name = CronjobJson.ToStringValue(payload["name"]) ?? $"#{id}";
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return Failure(context, started, "1Panel 拒绝更新：" + result.Error.Message, result.Error, name);
         }
 
@@ -823,8 +719,7 @@ public sealed class CronjobUpdateHandler : CronjobFormHandlerBase
             started,
             $"已更新计划任务「{name}」；请刷新列表确认。",
             name,
-            new JsonObject
-            {
+            new JsonObject {
                 ["id"] = id,
                 ["name"] = name,
                 ["type"] = CronjobJson.ToStringValue(merged["type"])
@@ -833,11 +728,9 @@ public sealed class CronjobUpdateHandler : CronjobFormHandlerBase
 }
 
 /// <summary>删除计划任务（cronjob.delete，High；批量 Critical；不可回滚）。</summary>
-public sealed class CronjobDeleteHandler : CronjobTargetHandlerBase
-{
+public sealed class CronjobDeleteHandler : CronjobTargetHandlerBase {
     public CronjobDeleteHandler(CronjobOptions options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public override string Kind => "cronjob.delete";
@@ -853,10 +746,8 @@ public sealed class CronjobDeleteHandler : CronjobTargetHandlerBase
     protected override string? TypedConfirmationText(OperationPlanContext context, int nodes, int total) =>
         $"确认删除{nodes}个节点共{total}个计划任务";
 
-    protected override void AppendWarnings(List<string> warnings, OperationPlanContext context)
-    {
-        if (context.Parameters.GetBoolean("cleanData"))
-        {
+    protected override void AppendWarnings(List<string> warnings, OperationPlanContext context) {
+        if (context.Parameters.GetBoolean("cleanData")) {
             warnings.Add("已勾选「同时清理备份数据」：会删除该任务产生的 1Panel 备份记录，不可恢复。");
         }
     }
@@ -864,8 +755,7 @@ public sealed class CronjobDeleteHandler : CronjobTargetHandlerBase
     protected override async Task<OperationStepResult> ExecuteOneAsync(
         OperationNodeContext context,
         long id,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var cleanData = context.Parameters.GetBoolean("cleanData");
         var cleanRemoteData = context.Parameters.GetBoolean("cleanRemoteData");
         var result = await context.Client
@@ -900,11 +790,9 @@ public sealed class CronjobDeleteHandler : CronjobTargetHandlerBase
 }
 
 /// <summary>启用计划任务（cronjob.enable，Medium；批量 Critical）。</summary>
-public sealed class CronjobEnableHandler : CronjobTargetHandlerBase
-{
+public sealed class CronjobEnableHandler : CronjobTargetHandlerBase {
     public CronjobEnableHandler(CronjobOptions options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public override string Kind => "cronjob.enable";
@@ -928,11 +816,9 @@ public sealed class CronjobEnableHandler : CronjobTargetHandlerBase
 }
 
 /// <summary>停用计划任务（cronjob.disable，Medium；批量 Critical）。</summary>
-public sealed class CronjobDisableHandler : CronjobTargetHandlerBase
-{
+public sealed class CronjobDisableHandler : CronjobTargetHandlerBase {
     public CronjobDisableHandler(CronjobOptions options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public override string Kind => "cronjob.disable";
@@ -956,11 +842,9 @@ public sealed class CronjobDisableHandler : CronjobTargetHandlerBase
 }
 
 /// <summary>立即执行计划任务（cronjob.run_now，Medium；批量 Critical）。</summary>
-public sealed class CronjobRunNowHandler : CronjobTargetHandlerBase
-{
+public sealed class CronjobRunNowHandler : CronjobTargetHandlerBase {
     public CronjobRunNowHandler(CronjobOptions options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public override string Kind => "cronjob.run_now";
@@ -971,16 +855,14 @@ public sealed class CronjobRunNowHandler : CronjobTargetHandlerBase
 
     protected override OperationRisk SingleTargetRisk => OperationRisk.Medium;
 
-    protected override void AppendWarnings(List<string> warnings, OperationPlanContext context)
-    {
+    protected override void AppendWarnings(List<string> warnings, OperationPlanContext context) {
         warnings.Add("立即执行会真实运行任务（可能产生备份/清理/系统变更），执行记录可在任务详情中查看。");
     }
 
     protected override async Task<OperationStepResult> ExecuteOneAsync(
         OperationNodeContext context,
         long id,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var result = await context.Client
             .PostAsync<JsonElement>(CronjobRoutes.Handle, new CronjobIdRequest(id), cancellationToken)
             .ConfigureAwait(false);
@@ -1010,15 +892,13 @@ public sealed class CronjobRunNowHandler : CronjobTargetHandlerBase
 }
 
 /// <summary>启停共用的状态提交逻辑。</summary>
-internal static class CronjobStatusOperations
-{
+internal static class CronjobStatusOperations {
     public static async Task<OperationStepResult> ChangeStatusAsync(
         OperationNodeContext context,
         long id,
         string status,
         string verb,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var result = await context.Client
             .PostAsync<JsonElement>(CronjobRoutes.Status, new CronjobStatusRequest(id, status), cancellationToken)
             .ConfigureAwait(false);

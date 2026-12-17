@@ -14,8 +14,7 @@ public sealed record NodeDescriptor(
     string? ApiKeyHint = null,
     string? Remark = null,
     IReadOnlyList<string>? Tags = null,
-    TimeSpan ClockOffset = default)
-{
+    TimeSpan ClockOffset = default) {
     public override string ToString() =>
         $"Node({Id}, {Name}, {BaseUri}, auth={AuthMode}, tls={TlsPolicy})";
 }

@@ -10,8 +10,7 @@ namespace PanelFleet.Application.Terminal;
 /// 真实的 1Panel 终端后端：使用 BCL <see cref="ClientWebSocket"/>，
 /// 自行拼装 1Panel 的 API Key 签名头（REST 与 WS 共用）。
 /// </summary>
-public sealed class PanelTerminalBackend : ITerminalBackend
-{
+public sealed class PanelTerminalBackend : ITerminalBackend {
     private const int MaxServerMessageBytes = 4 * 1024 * 1024;
     private const string TokenHeader = "1Panel-Token";
     private const string TimestampHeader = "1Panel-Timestamp";
@@ -25,8 +24,7 @@ public sealed class PanelTerminalBackend : ITerminalBackend
     public PanelTerminalBackend(
         TerminalAuthCache authCache,
         TimeProvider time,
-        ILogger<PanelTerminalBackend> logger)
-    {
+        ILogger<PanelTerminalBackend> logger) {
         _authCache = authCache;
         _time = time;
         _logger = logger;
@@ -36,25 +34,20 @@ public sealed class PanelTerminalBackend : ITerminalBackend
         TerminalConnectContext context,
         string? sessionId,
         bool revalidate,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
 
         var candidates = ResolveCandidates(context);
         TerminalException? lastAuthError = null;
 
-        foreach (var mode in candidates)
-        {
+        foreach (var mode in candidates) {
             cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
+            try {
                 var connection = await ConnectOnceAsync(context, mode, sessionId, revalidate, cancellationToken)
                     .ConfigureAwait(false);
                 _authCache.Remember(context.Node.Id, mode);
                 return connection;
-            }
-            catch (TerminalAuthHandshakeException exception)
-            {
+            } catch (TerminalAuthHandshakeException exception) {
                 lastAuthError = new TerminalUpstreamException(
                     "upstream_auth_failed",
                     "1Panel 终端鉴权失败：请检查 API Key、接口状态与 IP 白名单。",
@@ -71,35 +64,28 @@ public sealed class PanelTerminalBackend : ITerminalBackend
             "1Panel 终端鉴权失败，请检查节点配置。");
     }
 
-    private List<AuthMode> ResolveCandidates(TerminalConnectContext context)
-    {
+    private List<AuthMode> ResolveCandidates(TerminalConnectContext context) {
         var visited = new HashSet<AuthMode>();
         var candidates = new List<AuthMode>(2);
         var node = context.Node;
 
-        if (node.AuthMode is AuthMode.HmacSha256 or AuthMode.Md5)
-        {
+        if (node.AuthMode is AuthMode.HmacSha256 or AuthMode.Md5) {
             candidates.Add(node.AuthMode);
             return candidates;
         }
 
-        if (context.ResolvedAuthMode is AuthMode resolved && candidates.Count == 0)
-        {
-            if (visited.Add(resolved))
-            {
+        if (context.ResolvedAuthMode is AuthMode resolved && candidates.Count == 0) {
+            if (visited.Add(resolved)) {
                 candidates.Add(resolved);
             }
         }
 
-        if (_authCache.TryGet(node.Id) is { } cached && visited.Add(cached))
-        {
+        if (_authCache.TryGet(node.Id) is { } cached && visited.Add(cached)) {
             candidates.Add(cached);
         }
 
-        foreach (var fallback in new[] { AuthMode.HmacSha256, AuthMode.Md5 })
-        {
-            if (visited.Add(fallback))
-            {
+        foreach (var fallback in new[] { AuthMode.HmacSha256, AuthMode.Md5 }) {
+            if (visited.Add(fallback)) {
                 candidates.Add(fallback);
             }
         }
@@ -112,11 +98,9 @@ public sealed class PanelTerminalBackend : ITerminalBackend
         AuthMode mode,
         string? sessionId,
         bool revalidate,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var socket = new ClientWebSocket();
-        try
-        {
+        try {
             ConfigureTls(socket, context.Node.TlsPolicy);
 
             var unixSeconds = GetUnixSeconds(context.Node);
@@ -129,22 +113,15 @@ public sealed class PanelTerminalBackend : ITerminalBackend
             timeoutCts.CancelAfter(ConnectTimeout);
 
             var uri = TerminalRoutes.BuildTerminalUri(context, sessionId, revalidate);
-            try
-            {
+            try {
                 await socket.ConnectAsync(uri, timeoutCts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
                 throw new TerminalUpstreamException(
                     "upstream_unreachable",
                     "连接 1Panel 终端超时，请检查节点地址与网络。");
-            }
-            catch (WebSocketException exception) when (IsHandshakeFailure(exception))
-            {
+            } catch (WebSocketException exception) when (IsHandshakeFailure(exception)) {
                 throw new TerminalAuthHandshakeException("1Panel 终端握手鉴权失败。", exception);
-            }
-            catch (WebSocketException exception)
-            {
+            } catch (WebSocketException exception) {
                 throw new TerminalUpstreamException(
                     "upstream_unreachable",
                     "无法连接 1Panel 终端，请检查节点地址、TLS 与网络。",
@@ -158,24 +135,19 @@ public sealed class PanelTerminalBackend : ITerminalBackend
                 mode);
 
             return new PanelTerminalConnection(socket, context.Node.Id);
-        }
-        catch
-        {
+        } catch {
             socket.Dispose();
             throw;
         }
     }
 
-    private static void ConfigureTls(ClientWebSocket socket, TlsPolicy tlsPolicy)
-    {
-        if (tlsPolicy == TlsPolicy.AllowSelfSigned)
-        {
+    private static void ConfigureTls(ClientWebSocket socket, TlsPolicy tlsPolicy) {
+        if (tlsPolicy == TlsPolicy.AllowSelfSigned) {
             socket.Options.RemoteCertificateValidationCallback = static (_, _, _, _) => true;
         }
     }
 
-    private long GetUnixSeconds(NodeDescriptor node)
-    {
+    private long GetUnixSeconds(NodeDescriptor node) {
         var now = _time.GetUtcNow();
         var adjusted = node.ClockOffset == default ? now : now + node.ClockOffset;
         return adjusted.ToUnixTimeSeconds();
@@ -185,17 +157,14 @@ public sealed class PanelTerminalBackend : ITerminalBackend
     private static bool IsHandshakeFailure(WebSocketException exception) =>
         exception.WebSocketErrorCode is WebSocketError.Success or WebSocketError.NotAWebSocket;
 
-    private sealed class TerminalAuthHandshakeException : Exception
-    {
+    private sealed class TerminalAuthHandshakeException : Exception {
         public TerminalAuthHandshakeException(string message, Exception innerException)
-            : base(message, innerException)
-        {
+            : base(message, innerException) {
         }
     }
 
     /// <summary>真实 WS 连接：文本 JSON 帧收发。</summary>
-    private sealed class PanelTerminalConnection : ITerminalConnection
-    {
+    private sealed class PanelTerminalConnection : ITerminalConnection {
         private readonly ClientWebSocket _socket;
         private readonly NodeId _nodeId;
         private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -203,8 +172,7 @@ public sealed class PanelTerminalBackend : ITerminalBackend
         private string? _sessionId;
         private bool _disposed;
 
-        public PanelTerminalConnection(ClientWebSocket socket, NodeId nodeId)
-        {
+        public PanelTerminalConnection(ClientWebSocket socket, NodeId nodeId) {
             _socket = socket;
             _nodeId = nodeId;
         }
@@ -213,49 +181,41 @@ public sealed class PanelTerminalBackend : ITerminalBackend
 
         public string? SessionId => _sessionId;
 
-        public async Task<TerminalServerFrame> ReceiveAsync(CancellationToken cancellationToken)
-        {
+        public async Task<TerminalServerFrame> ReceiveAsync(CancellationToken cancellationToken) {
             using var buffer = new MemoryStream();
-            while (true)
-            {
+            while (true) {
                 var result = await _socket.ReceiveAsync(_receiveBuffer.AsMemory(), cancellationToken).ConfigureAwait(false);
-                if (result.MessageType == WebSocketMessageType.Close)
-                {
+                if (result.MessageType == WebSocketMessageType.Close) {
                     return new TerminalServerFrame(
                         TerminalServerFrameKind.Closed,
-                        CloseCode: (int?)_socket.CloseStatus,
+                        CloseCode: (int?) _socket.CloseStatus,
                         CloseReason: _socket.CloseStatusDescription);
                 }
 
-                if (result.Count > 0)
-                {
+                if (result.Count > 0) {
                     buffer.Write(_receiveBuffer, 0, result.Count);
-                    if (buffer.Length > MaxServerMessageBytes)
-                    {
+                    if (buffer.Length > MaxServerMessageBytes) {
                         throw new TerminalUpstreamException(
                             "upstream_error",
                             "1Panel 终端返回的消息过大，已断开连接。");
                     }
                 }
 
-                if (result.EndOfMessage)
-                {
+                if (result.EndOfMessage) {
                     break;
                 }
             }
 
-            var payload = Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+            var payload = Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int) buffer.Length);
             var frame = TerminalProtocol.ParseServerFrame(payload);
-            if (frame.Kind == TerminalServerFrameKind.Session && !string.IsNullOrEmpty(frame.SessionId))
-            {
+            if (frame.Kind == TerminalServerFrameKind.Session && !string.IsNullOrEmpty(frame.SessionId)) {
                 _sessionId = frame.SessionId;
             }
 
             return frame;
         }
 
-        public Task SendInputAsync(byte[] data, CancellationToken cancellationToken)
-        {
+        public Task SendInputAsync(byte[] data, CancellationToken cancellationToken) {
             ArgumentNullException.ThrowIfNull(data);
             return SendTextAsync(TerminalProtocol.EncodeInput(data), cancellationToken);
         }
@@ -263,44 +223,33 @@ public sealed class PanelTerminalBackend : ITerminalBackend
         public Task SendResizeAsync(int cols, int rows, CancellationToken cancellationToken) =>
             SendTextAsync(TerminalProtocol.EncodeResize(cols, rows), cancellationToken);
 
-        public async Task CloseAsync(CancellationToken cancellationToken)
-        {
-            if (_disposed)
-            {
+        public async Task CloseAsync(CancellationToken cancellationToken) {
+            if (_disposed) {
                 return;
             }
 
-            try
-            {
+            try {
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
-                if (_socket.State == WebSocketState.Open)
-                {
+                if (_socket.State == WebSocketState.Open) {
                     await _socket
                         .CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "panel-fleet-close", timeoutCts.Token)
                         .ConfigureAwait(false);
                 }
-            }
-            catch (Exception exception) when (exception is WebSocketException or OperationCanceledException)
-            {
+            } catch (Exception exception) when (exception is WebSocketException or OperationCanceledException) {
                 // 关闭失败不影响后续释放。
-            }
-            finally
-            {
+            } finally {
                 Dispose();
             }
         }
 
-        public async ValueTask DisposeAsync()
-        {
+        public async ValueTask DisposeAsync() {
             await Task.CompletedTask.ConfigureAwait(false);
             Dispose();
         }
 
-        public void Dispose()
-        {
-            if (_disposed)
-            {
+        public void Dispose() {
+            if (_disposed) {
                 return;
             }
 
@@ -309,20 +258,16 @@ public sealed class PanelTerminalBackend : ITerminalBackend
             _sendLock.Dispose();
         }
 
-        private async Task SendTextAsync(string payload, CancellationToken cancellationToken)
-        {
+        private async Task SendTextAsync(string payload, CancellationToken cancellationToken) {
             var bytes = Encoding.UTF8.GetBytes(payload);
             await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
+            try {
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
                 await _socket
                     .SendAsync(bytes.AsMemory(), WebSocketMessageType.Text, endOfMessage: true, timeoutCts.Token)
                     .ConfigureAwait(false);
-            }
-            finally
-            {
+            } finally {
                 _sendLock.Release();
             }
         }

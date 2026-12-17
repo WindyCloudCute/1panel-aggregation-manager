@@ -4,8 +4,7 @@ namespace PanelFleet.Client;
 /// P6 容器与 Compose 相关 1Panel v2 路由。
 /// <para>全部路径经过真实 1Panel v2.3.2 节点探测确认；请求/响应字段见 docs/11。</para>
 /// </summary>
-public static class ContainerRoutes
-{
+public static class ContainerRoutes {
     public const string Search = "api/v2/containers/search";
 
     public const string Info = "api/v2/containers/info";
@@ -57,15 +56,11 @@ public static class ContainerRoutes
         string since,
         int tail,
         bool follow,
-        bool timestamp)
-    {
+        bool timestamp) {
         var query = new List<string>(6);
-        if (!string.IsNullOrEmpty(compose))
-        {
+        if (!string.IsNullOrEmpty(compose)) {
             query.Add("compose=" + Uri.EscapeDataString(compose));
-        }
-        else
-        {
+        } else {
             query.Add("container=" + Uri.EscapeDataString(container ?? string.Empty));
         }
 

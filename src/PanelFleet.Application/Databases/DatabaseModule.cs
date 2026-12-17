@@ -4,18 +4,15 @@ using PanelFleet.Application.Operations;
 namespace PanelFleet.Application.Databases;
 
 /// <summary>P8 数据库模块 DI 扩展：只读服务 + 9 个写操作处理器（幂等注册）。</summary>
-public static class DatabaseModule
-{
+public static class DatabaseModule {
     /// <summary>
     /// 注册数据库模块。生产组合根与集成测试都可能调用；已注册时直接返回，
     /// 避免 OperationHandlerRegistry 因重复 Kind 启动失败。
     /// </summary>
-    public static IServiceCollection AddDatabaseModule(this IServiceCollection services)
-    {
+    public static IServiceCollection AddDatabaseModule(this IServiceCollection services) {
         ArgumentNullException.ThrowIfNull(services);
 
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(DatabaseOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(DatabaseOptions))) {
             return services;
         }
 

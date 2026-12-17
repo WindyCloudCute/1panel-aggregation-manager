@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Logs;
 using PanelFleet.Domain.Model;
@@ -10,15 +9,11 @@ namespace PanelFleet.Client.ContractTests;
 /// P10 系统日志契约测试：真实 <see cref="PanelClientFactory"/> + 真实 HTTP 打到假面板，
 /// 验证面板/系统/网站日志路由、请求参数与响应映射；系统日志 raw 字段不进入 DTO。
 /// </summary>
-public sealed class LogContractTests
-{
+public sealed class LogContractTests {
     [Fact]
-    public async Task PanelOperation_ParsesPagedItems_AndSendsPaging()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task PanelOperation_ParsesPagedItems_AndSendsPaging() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [LogRoutes.PanelOperation] =
                     """
                     {"total":1,"items":[{"id":1,"source":"settings","user":"admin","ip":"198.51.100.1",
@@ -52,12 +47,9 @@ public sealed class LogContractTests
     }
 
     [Fact]
-    public async Task PanelLogin_ParsesItems()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task PanelLogin_ParsesItems() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [LogRoutes.PanelLogin] =
                     """
                     {"total":1,"items":[{"id":2,"ip":"198.51.100.1","user":"admin","address":"Intranet",
@@ -71,7 +63,7 @@ public sealed class LogContractTests
 
         var result = await client.PostAsync<PagedLogItemsDto<PanelLoginLogDto>>(
             LogRoutes.PanelLogin,
-            new { page = 1, pageSize = 20, info = (string?)null, startTime = (string?)null, endTime = (string?)null });
+            new { page = 1, pageSize = 20, info = (string?) null, startTime = (string?) null, endTime = (string?) null });
 
         Assert.True(result.IsSuccess);
         var item = Assert.Single(result.Data!.Items!);
@@ -82,12 +74,9 @@ public sealed class LogContractTests
     }
 
     [Fact]
-    public async Task SystemRead_ParsesItemsHasMore_AndDropsRawFromDto()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task SystemRead_ParsesItemsHasMore_AndDropsRawFromDto() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [LogRoutes.SystemRead] =
                     """
                     {"source":"journalctl","items":[{"time":"2026-11-16 23:59:35","priority":"6",
@@ -102,7 +91,7 @@ public sealed class LogContractTests
 
         var result = await client.PostAsync<SystemLogPageDto>(
             LogRoutes.SystemRead,
-            new { pageSize = 100, cursor = (string?)null, startTime = (string?)null, endTime = (string?)null, keyword = "GIN", priority = (string?)null, service = (string?)null });
+            new { pageSize = 100, cursor = (string?) null, startTime = (string?) null, endTime = (string?) null, keyword = "GIN", priority = (string?) null, service = (string?) null });
 
         Assert.True(result.IsSuccess);
         Assert.Equal("journalctl", result.Data?.Source);
@@ -123,12 +112,9 @@ public sealed class LogContractTests
     }
 
     [Fact]
-    public async Task SystemStatusServicesAndFiles_Parse()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task SystemStatusServicesAndFiles_Parse() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [LogRoutes.SystemStatus] =
                     """{"source":"journalctl","version":"systemd 257","keywordFilterSupported":true,"message":""}""",
                 [LogRoutes.SystemServices] = """["1panel-agent.service","docker.service"]""",
@@ -154,12 +140,9 @@ public sealed class LogContractTests
     }
 
     [Fact]
-    public async Task WebsiteFlow_ResolvesTargetThenReadsLog()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task WebsiteFlow_ResolvesTargetThenReadsLog() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 // 网站列表复用 FakePanelServer 已内置的 P4 假数据（2 个网站，id=1 为 example.com）。
                 [LogRoutes.WebsiteLog] =
                     """{"enable":true,"content":"127.0.0.1 - GET /a\n127.0.0.1 - GET /b","end":true,"path":"/logs/access.log"}"""
@@ -193,8 +176,7 @@ public sealed class LogContractTests
     }
 
     [Fact]
-    public void Routes_MatchProbedPanelApiRoutes()
-    {
+    public void Routes_MatchProbedPanelApiRoutes() {
         Assert.Equal("api/v2/core/logs/operation", LogRoutes.PanelOperation);
         Assert.Equal("api/v2/core/logs/login", LogRoutes.PanelLogin);
         Assert.Equal("api/v2/logs/system/status", LogRoutes.SystemStatus);
@@ -204,8 +186,7 @@ public sealed class LogContractTests
         Assert.Equal("api/v2/websites/log/search", LogRoutes.WebsiteLog);
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server) {
         var factory = new PanelClientFactory(
             new PanelHttpOptions { RequestTimeout = TimeSpan.FromSeconds(5) },
             TimeProvider.System,

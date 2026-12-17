@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Websites;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Resources;
 using PanelFleet.Client.Dto.Websites;
@@ -15,8 +14,7 @@ namespace PanelFleet.Client.ContractTests;
 /// P7 网站管理契约测试：真实 <see cref="PanelClientFactory"/> 打到进程内假 1Panel，
 /// 验证路由、请求体、DTO 映射（含 SSL 私钥不落 DTO）与业务错误映射。
 /// </summary>
-public sealed class WebsiteContractTests
-{
+public sealed class WebsiteContractTests {
     private const string GroupsJson = """
         [{"id":1,"name":"Default","type":"website","isDefault":true},{"id":2,"name":"项目A","type":"website","isDefault":false}]
         """;
@@ -42,8 +40,7 @@ public sealed class WebsiteContractTests
         """;
 
     [Fact]
-    public async Task Search_UsesRequiredParameters_AndMapsFields()
-    {
+    public async Task Search_UsesRequiredParameters_AndMapsFields() {
         await using var server = new FakePanelServer(new FakePanelOptions());
         await server.StartAsync();
         using var client = CreateClient(server);
@@ -68,10 +65,8 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task Groups_AreMapped()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
+    public async Task Groups_AreMapped() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
             JsonRoutes = new Dictionary<string, string?> { [WebsiteRoutes.GroupsSearch] = GroupsJson }
         });
         await server.StartAsync();
@@ -89,8 +84,7 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task Detail_IsMapped_WithDomains()
-    {
+    public async Task Detail_IsMapped_WithDomains() {
         await using var server = new FakePanelServer(new FakePanelOptions());
         await server.StartAsync();
         using var client = CreateClient(server);
@@ -106,12 +100,9 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task DomainsProxiesHttpsSslRuntimes_AreMapped_WithoutPrivateKeys()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task DomainsProxiesHttpsSslRuntimes_AreMapped_WithoutPrivateKeys() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [WebsiteRoutes.Domains(11)] = DomainsJson,
                 [WebsiteRoutes.Proxies] = ProxiesJson,
                 [WebsiteRoutes.Https(11)] = HttpsJson,
@@ -156,12 +147,9 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task WriteRoutes_AcceptBodies()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task WriteRoutes_AcceptBodies() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [WebsiteRoutes.Operate] = """{}""",
                 [WebsiteRoutes.Update] = """{}""",
                 [WebsiteRoutes.DomainCreate] = """{}""",
@@ -224,12 +212,9 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task CreateHelpers_AreMapped()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CreateHelpers_AreMapped() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [WebsiteRoutes.CreateOptions] = """[{"id":1,"primaryDomain":"a.example.com","alias":"A"},{"id":2,"primaryDomain":"b.example.com"}]""",
                 [WebsiteRoutes.CreateCheck] = """[{"name":"docker","status":"failed","version":"1.0","appName":"Docker"}]""",
                 [WebsiteRoutes.AcmeSearch] = """{"total":1,"items":[{"id":5,"email":"ops@example.com","type":"letsencrypt","status":"valid","isDefault":true}]}"""
@@ -263,12 +248,9 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task CreateAndSslWriteRoutes_AcceptBodies()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task CreateAndSslWriteRoutes_AcceptBodies() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [WebsiteRoutes.Create] = """{}""",
                 [WebsiteRoutes.SslCreate] = """{"id":7}""",
                 [WebsiteRoutes.SslDelete] = """{}"""
@@ -279,8 +261,7 @@ public sealed class WebsiteContractTests
 
         var create = await client.PostAsync<JsonElement>(
             WebsiteRoutes.Create,
-            new
-            {
+            new {
                 type = "runtime",
                 alias = "新站",
                 webSiteGroupID = 2,
@@ -301,8 +282,7 @@ public sealed class WebsiteContractTests
 
         var sslCreate = await client.PostAsync<JsonElement>(
             WebsiteRoutes.SslCreate,
-            new
-            {
+            new {
                 primaryDomain = "cert.example.com",
                 otherDomains = new[] { "www.cert.example.com" },
                 provider = "http",
@@ -320,12 +300,9 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task BusinessError_MapsToValidationError()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            RawJsonRoutes = new Dictionary<string, string>
-            {
+    public async Task BusinessError_MapsToValidationError() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            RawJsonRoutes = new Dictionary<string, string> {
                 [WebsiteRoutes.Operate] = """{"code":400,"message":"网站不存在","data":null}"""
             }
         });
@@ -340,12 +317,9 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public async Task ServiceAgainstFakePanel_ListsWebsites_WithGroupName()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task ServiceAgainstFakePanel_ListsWebsites_WithGroupName() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [WebsiteRoutes.GroupsSearch] = """[{"id":2,"name":"项目A","type":"website","isDefault":false}]"""
             }
         });
@@ -392,8 +366,7 @@ public sealed class WebsiteContractTests
     }
 
     [Fact]
-    public void Routes_AreStable()
-    {
+    public void Routes_AreStable() {
         Assert.Equal("api/v2/websites/search", WebsiteRoutes.Search);
         Assert.Equal("api/v2/websites/list", WebsiteRoutes.List);
         Assert.Equal("api/v2/groups/search", WebsiteRoutes.GroupsSearch);
@@ -421,8 +394,7 @@ public sealed class WebsiteContractTests
         Assert.Equal("api/v2/websites/11/https", WebsiteRoutes.Https(11));
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server) {
         var factory = new PanelClientFactory(
             new PanelHttpOptions { RequestTimeout = TimeSpan.FromSeconds(10), ConnectTimeout = TimeSpan.FromSeconds(3) },
             TimeProvider.System);
@@ -435,8 +407,7 @@ public sealed class WebsiteContractTests
             AuthMode.HmacSha256));
     }
 
-    private sealed class SingleNodeStore : INodeStore
-    {
+    private sealed class SingleNodeStore : INodeStore {
         private readonly NodeRecord _node;
 
         public SingleNodeStore(NodeRecord node) => _node = node;
@@ -463,8 +434,7 @@ public sealed class WebsiteContractTests
         public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class FakeProtector : INodeSecretProtector
-    {
+    private sealed class FakeProtector : INodeSecretProtector {
         public ProtectedSecret Protect(string apiKey) => new("cipher", "hint");
 
         public string Unprotect(string cipherText) => "test-api-key";

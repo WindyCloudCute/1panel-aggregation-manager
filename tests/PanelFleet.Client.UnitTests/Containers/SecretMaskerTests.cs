@@ -2,8 +2,7 @@ using PanelFleet.Application.Containers;
 
 namespace PanelFleet.Client.UnitTests.Containers;
 
-public sealed class SecretMaskerTests
-{
+public sealed class SecretMaskerTests {
     [Theory]
     [InlineData("MYSQL_ROOT_PASSWORD", true)]
     [InlineData("DB_PWD", true)]
@@ -26,8 +25,7 @@ public sealed class SecretMaskerTests
         Assert.Equal(expected, SecretMasker.MaskEntry(entry));
 
     [Fact]
-    public void MaskValue_MasksSensitiveValue()
-    {
+    public void MaskValue_MasksSensitiveValue() {
         Assert.Equal(SecretMasker.Mask, SecretMasker.MaskValue("DB_PASSWORD", "abc"));
         Assert.Equal("/usr/bin", SecretMasker.MaskValue("PATH", "/usr/bin"));
         Assert.Equal(string.Empty, SecretMasker.MaskValue("TZ", null));

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
+using PanelFleet.Application.Nodes;
 using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
@@ -9,8 +10,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Overview;
 
 /// <summary>聚合总览查询与刷新（scoped）：读取节点、解密 Key、并发采集、更新缓存并广播。</summary>
-public sealed class OverviewService : IOverviewService
-{
+public sealed class OverviewService : IOverviewService {
     private readonly INodeStore _nodes;
     private readonly INodeGroupStore _groups;
     private readonly INodeSecretProtector _protector;
@@ -36,8 +36,7 @@ public sealed class OverviewService : IOverviewService
         OverviewRefreshGates gates,
         OverviewOptions options,
         TimeProvider time,
-        ILogger<OverviewService> logger)
-    {
+        ILogger<OverviewService> logger) {
         _nodes = nodes;
         _groups = groups;
         _protector = protector;
@@ -52,14 +51,12 @@ public sealed class OverviewService : IOverviewService
         _logger = logger;
     }
 
-    public async Task<FleetOverview> GetSnapshotAsync(CancellationToken cancellationToken)
-    {
+    public async Task<FleetOverview> GetSnapshotAsync(CancellationToken cancellationToken) {
         var (records, groupNames) = await LoadAsync(cancellationToken).ConfigureAwait(false);
         return BuildOverview(records, groupNames);
     }
 
-    public async Task<FleetOverview> RefreshAllAsync(CancellationToken cancellationToken)
-    {
+    public async Task<FleetOverview> RefreshAllAsync(CancellationToken cancellationToken) {
         var (records, groupNames) = await LoadAsync(cancellationToken).ConfigureAwait(false);
         var enabled = records.Where(record => record.IsEnabled).ToArray();
         var nodeById = records.ToDictionary(record => record.Id);
@@ -74,45 +71,37 @@ public sealed class OverviewService : IOverviewService
         var budgetExceeded = false;
         TimeSpan elapsed;
 
-        try
-        {
+        try {
             // 禁用节点：不采集，直接广播 Disabled 快照。
             var cacheSnapshot = _cache.GetSnapshot();
-            foreach (var record in records.Where(record => !record.IsEnabled))
-            {
+            foreach (var record in records.Where(record => !record.IsEnabled)) {
                 _broadcaster.Publish(new OverviewEvent.NodeUpdated(
                     BuildSnapshot(record, groupNames, cacheSnapshot, startedAt)));
             }
 
             var targets = new List<FanoutTarget<DashboardBaseDto>>();
-            foreach (var record in enabled)
-            {
+            foreach (var record in enabled) {
                 var now = _time.GetUtcNow();
-                if (!_circuit.TryEnter(record.Id, now, force: false))
-                {
+                if (!_circuit.TryEnter(record.Id, now, force: false)) {
                     skipped++;
                     _broadcaster.Publish(new OverviewEvent.NodeUpdated(
                         BuildSnapshot(record, groupNames, cacheSnapshot, now)));
                     continue;
                 }
 
-                var descriptor = BuildDescriptor(record);
                 var nodeId = record.Id;
                 var nodeName = record.Name;
                 targets.Add(new FanoutTarget<DashboardBaseDto>(
                     nodeId,
                     nodeName,
-                    async token =>
-                    {
+                    async token => {
                         using var lease = await _gates.AcquireAsync(nodeId, token).ConfigureAwait(false);
-                        using var client = _clientFactory.Create(descriptor);
+                        using var client = _clientFactory.Create(TryBuildDescriptor(record));
                         var result = await client.GetDashboardBaseAsync("all", "all", token).ConfigureAwait(false);
-                        if (result.Error is not null)
-                        {
+                        if (result.Error is not null) {
                             // 外部取消（单节点超时/整轮预算）时 PanelClient 返回 Canceled；
                             // 转成 OCE，让 FanoutEngine 归类为 TimedOut/BudgetExceeded。
-                            if (result.Error.Kind == PanelErrorKind.Canceled && token.IsCancellationRequested)
-                            {
+                            if (result.Error.Kind == PanelErrorKind.Canceled && token.IsCancellationRequested) {
                                 throw new OperationCanceledException(token);
                             }
 
@@ -127,8 +116,7 @@ public sealed class OverviewService : IOverviewService
 
             await foreach (var result in _fanout
                                .RunAsync(targets, BuildFanoutOptions(), cancellationToken)
-                               .ConfigureAwait(false))
-            {
+                               .ConfigureAwait(false)) {
                 var attemptedAt = _time.GetUtcNow();
                 var previous = FindData(result.NodeId);
 
@@ -136,22 +124,18 @@ public sealed class OverviewService : IOverviewService
                 PanelError? error;
                 var success = result.Status == FanoutStatus.Success;
 
-                if (success)
-                {
+                if (success) {
                     metrics = OverviewMapper.Map(result.Data, attemptedAt);
                     error = null;
                     successes++;
-                }
-                else
-                {
+                } else {
                     metrics = previous?.Metrics;
                     error = result.Error
                         ?? new PanelError(PanelErrorKind.Timeout, $"[{result.NodeId}] 采集失败。");
                     failures++;
                 }
 
-                if (result.Status == FanoutStatus.BudgetExceeded)
-                {
+                if (result.Status == FanoutStatus.BudgetExceeded) {
                     budgetExceeded = true;
                 }
 
@@ -164,18 +148,14 @@ public sealed class OverviewService : IOverviewService
                     success);
                 _cache.ApplyNode(result.NodeId, update);
 
-                if (success)
-                {
+                if (success) {
                     _circuit.RecordSuccess(result.NodeId);
-                }
-                else if (result.Status is FanoutStatus.TimedOut or FanoutStatus.Failed)
-                {
+                } else if (result.Status is FanoutStatus.TimedOut or FanoutStatus.Failed) {
                     // BudgetExceeded 是全局条件，不归咎于单节点，避免误开熔断。
                     _circuit.RecordFailure(result.NodeId, error!.Kind, attemptedAt);
                 }
 
-                if (nodeById.TryGetValue(result.NodeId, out var record))
-                {
+                if (nodeById.TryGetValue(result.NodeId, out var record)) {
                     _broadcaster.Publish(new OverviewEvent.NodeUpdated(
                         BuildSnapshot(record, groupNames, _cache.GetSnapshot(), _time.GetUtcNow())));
                 }
@@ -184,18 +164,12 @@ public sealed class OverviewService : IOverviewService
             _cache.Prune(records.Select(record => record.Id).ToHashSet());
             elapsed = _time.GetUtcNow() - startedAt;
             _cache.MarkRunCompleted(elapsed);
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
+        } catch (Exception exception) when (exception is not OutOfMemoryException) {
             _logger.LogError(exception, "总览整轮刷新失败。");
             elapsed = _time.GetUtcNow() - startedAt;
-        }
-        finally
-        {
+        } finally {
             _cache.SetRefreshing(false);
         }
 
@@ -208,7 +182,7 @@ public sealed class OverviewService : IOverviewService
             successes,
             failures,
             skipped,
-            (int)elapsed.TotalMilliseconds);
+            (int) elapsed.TotalMilliseconds);
 
         return overview;
     }
@@ -216,20 +190,17 @@ public sealed class OverviewService : IOverviewService
     public async Task<NodeOverviewSnapshot> RefreshNodeAsync(
         NodeId nodeId,
         bool force,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var (records, groupNames) = await LoadAsync(cancellationToken).ConfigureAwait(false);
         var record = records.FirstOrDefault(item => item.Id == nodeId)
             ?? throw new NodeNotFoundException(nodeId);
 
         var now = _time.GetUtcNow();
-        if (!record.IsEnabled)
-        {
+        if (!record.IsEnabled) {
             return BuildSnapshot(record, groupNames, _cache.GetSnapshot(), now);
         }
 
-        if (!force && !_circuit.TryEnter(nodeId, now, force: false))
-        {
+        if (!force && !_circuit.TryEnter(nodeId, now, force: false)) {
             return BuildSnapshot(record, groupNames, _cache.GetSnapshot(), _time.GetUtcNow());
         }
 
@@ -242,37 +213,30 @@ public sealed class OverviewService : IOverviewService
         PanelError? error = null;
         var success = false;
 
-        try
-        {
-            using var client = _clientFactory.Create(BuildDescriptor(record));
+        try {
+            using var client = _clientFactory.Create(TryBuildDescriptor(record));
             var result = await client
                 .GetDashboardBaseAsync("all", "all", timeoutCts.Token)
                 .ConfigureAwait(false);
 
             stopwatch.Stop();
 
-            if (result.Error is null)
-            {
+            if (result.Error is null) {
                 metrics = OverviewMapper.Map(result.Data, _time.GetUtcNow());
                 success = true;
-            }
-            else
-            {
+            } else {
                 error = NormalizeError(result.Error, record.Name);
             }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             _circuit.RecordFailure(nodeId, PanelErrorKind.Canceled, _time.GetUtcNow());
             throw;
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             stopwatch.Stop();
             error = TimeoutError(record.Name, _options.NodeTimeout);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
+        } catch (PanelCallException exception) {
+            stopwatch.Stop();
+            error = NormalizeError(exception.Error, record.Name);
+        } catch (Exception exception) when (exception is not OutOfMemoryException) {
             stopwatch.Stop();
             error = new PanelError(
                 PanelErrorKind.Protocol,
@@ -292,12 +256,9 @@ public sealed class OverviewService : IOverviewService
 
         _cache.ApplyNode(nodeId, update);
 
-        if (success)
-        {
+        if (success) {
             _circuit.RecordSuccess(nodeId);
-        }
-        else if (error is not null)
-        {
+        } else if (error is not null) {
             _circuit.RecordFailure(nodeId, error.Kind, attemptedAt);
         }
 
@@ -307,8 +268,7 @@ public sealed class OverviewService : IOverviewService
     }
 
     private async Task<(IReadOnlyList<NodeRecord> Records, IReadOnlyDictionary<Guid, string> GroupNames)> LoadAsync(
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         var groups = await _groups.ListAsync(cancellationToken).ConfigureAwait(false);
         var groupNames = groups.ToDictionary(group => group.Id, group => group.Name);
@@ -317,8 +277,7 @@ public sealed class OverviewService : IOverviewService
 
     private FleetOverview BuildOverview(
         IReadOnlyList<NodeRecord> records,
-        IReadOnlyDictionary<Guid, string> groupNames)
-    {
+        IReadOnlyDictionary<Guid, string> groupNames) {
         var cache = _cache.GetSnapshot();
         var now = _time.GetUtcNow();
         var snapshots = records
@@ -337,8 +296,7 @@ public sealed class OverviewService : IOverviewService
         NodeRecord record,
         IReadOnlyDictionary<Guid, string> groupNames,
         OverviewCacheSnapshot cache,
-        DateTimeOffset now)
-    {
+        DateTimeOffset now) {
         var groupName = record.GroupId is { } groupId && groupNames.TryGetValue(groupId, out var name)
             ? name
             : null;
@@ -348,23 +306,18 @@ public sealed class OverviewService : IOverviewService
         return OverviewSnapshotFactory.Create(record, groupName, data, circuit, now, _options.StaleAfter);
     }
 
-    private NodeOverviewData? FindData(NodeId nodeId)
-    {
+    private NodeOverviewData? FindData(NodeId nodeId) {
         var cache = _cache.GetSnapshot();
         return cache.Nodes.TryGetValue(nodeId, out var data) ? data : null;
     }
 
-    private NodeDescriptor BuildDescriptor(NodeRecord record) => new(
-        record.Id,
-        record.Name,
-        record.BaseUrl,
-        _protector.Unprotect(record.ApiKeyProtected),
-        record.AuthMode,
-        record.TlsPolicy,
-        ClockOffset: record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
+    private NodeDescriptor BuildDescriptor(NodeRecord record) =>
+        NodeSecretErrors.CreateDescriptor(record, _protector);
 
-    private FanoutOptions BuildFanoutOptions() => new()
-    {
+    /// <summary>单节点密钥无法解密时转为该节点的结构化错误，不中断总览整轮刷新。</summary>
+    private NodeDescriptor TryBuildDescriptor(NodeRecord record) => BuildDescriptor(record);
+
+    private FanoutOptions BuildFanoutOptions() => new() {
         MaxConcurrency = _options.MaxConcurrency,
         PerTargetTimeout = _options.NodeTimeout,
         Budget = _options.Budget

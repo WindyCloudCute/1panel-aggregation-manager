@@ -9,8 +9,7 @@ namespace PanelFleet.Client;
 /// <item><description><c>POST settings/upgrade</c>：提交升级（异步执行并重启面板，无任务 ID）。</description></item>
 /// </list>
 /// </summary>
-public static class UpdateRoutes
-{
+public static class UpdateRoutes {
     /// <summary>
     /// 当前面板版本：POST 只读查询，body 为 <c>{}</c>，返回 <c>data.systemVersion</c>。
     /// 该 POST 是查询语义、无副作用（1Panel 官方前端同款调用）；面板没有 GET 版本接口。

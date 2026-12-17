@@ -1,10 +1,8 @@
-﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Databases;
 using PanelFleet.Client;
@@ -18,8 +16,7 @@ namespace PanelFleet.IntegrationTests;
 /// P8 数据库管理集成测试：真实 Web 主机 + 内核写操作端点 + 自建假 IPanelClientFactory，
 /// 覆盖「预览 → 强确认（Critical 删库）→ 执行 → 审计」、创建库（Medium）与只读查询。
 /// </summary>
-public sealed class DatabaseApiTests
-{
+public sealed class DatabaseApiTests {
     private const string DeleteParametersJson = """
         {"engine":"mysql","instance":"MySQL","from":"remote","id":3,"database":"app_data","forceDelete":false,"deleteBackup":false}
         """;
@@ -29,8 +26,7 @@ public sealed class DatabaseApiTests
         """;
 
     [Fact]
-    public async Task DeleteDatabase_PreviewCriticalExecute_WritesAudit()
-    {
+    public async Task DeleteDatabase_PreviewCriticalExecute_WritesAudit() {
         var panel = new DatabaseFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -92,8 +88,7 @@ public sealed class DatabaseApiTests
     }
 
     [Fact]
-    public async Task CreateDatabase_Medium_PreviewExecute_Base64Password()
-    {
+    public async Task CreateDatabase_Medium_PreviewExecute_Base64Password() {
         var panel = new DatabaseFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -114,7 +109,7 @@ public sealed class DatabaseApiTests
         using var execution = await PostJsonAsync(
             client,
             $"/api/operations/{preview.RootElement.GetProperty("tokenId").GetGuid():D}/execute",
-            new { typedConfirmation = (string?)null },
+            new { typedConfirmation = (string?) null },
             token,
             cookie,
             HttpStatusCode.OK);
@@ -135,8 +130,7 @@ public sealed class DatabaseApiTests
     }
 
     [Fact]
-    public async Task ReadEndpoints_ReturnDatabaseTreeUsersAndGrants()
-    {
+    public async Task ReadEndpoints_ReturnDatabaseTreeUsersAndGrants() {
         var panel = new DatabaseFakePanelClientFactory();
         using var factory = CreateFactory(panel);
         using var client = factory.CreateAdminClient();
@@ -166,11 +160,9 @@ public sealed class DatabaseApiTests
         Assert.Contains("远程实例", status.RootElement.GetProperty("unsupportedReason").GetString(), StringComparison.Ordinal);
     }
 
-    private static PanelFleetWebApplicationFactory CreateFactory(DatabaseFakePanelClientFactory panel)
-    {
+    private static PanelFleetWebApplicationFactory CreateFactory(DatabaseFakePanelClientFactory panel) {
         var factory = new PanelFleetWebApplicationFactory();
-        factory.AdditionalServices = services =>
-        {
+        factory.AdditionalServices = services => {
             services.AddDatabaseModule();
             services.RemoveAll<IPanelClientFactory>();
             services.AddSingleton<IPanelClientFactory>(panel);
@@ -183,13 +175,11 @@ public sealed class DatabaseApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -216,8 +206,7 @@ public sealed class DatabaseApiTests
             Assert.True(Guid.TryParse(value, out _), "节点 id 不是合法 GUID：" + (value ?? "<null>"));
     }
 
-    private static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url)
-    {
+    private static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url) {
         var response = await client.GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -229,8 +218,7 @@ public sealed class DatabaseApiTests
         object body,
         string token,
         string cookie,
-        HttpStatusCode expected)
-    {
+        HttpStatusCode expected) {
         var response = await PostAsync(client, url, body, token, cookie);
         Assert.Equal(expected, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -249,11 +237,9 @@ public sealed class DatabaseApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -262,8 +248,7 @@ public sealed class DatabaseApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -283,10 +268,8 @@ public sealed class DatabaseApiTests
 }
 
 /// <summary>集成测试假 1Panel 客户端工厂（数据库相关路由）。</summary>
-public sealed class DatabaseFakePanelClientFactory : IPanelClientFactory
-{
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
+public sealed class DatabaseFakePanelClientFactory : IPanelClientFactory {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
         PropertyNameCaseInsensitive = true
     };
 
@@ -307,12 +290,10 @@ public sealed class DatabaseFakePanelClientFactory : IPanelClientFactory
     private static PanelCallResult<T> Empty<T>() =>
         new(JsonSerializer.Deserialize<T>("{}", JsonOptions), null, TimeSpan.FromMilliseconds(1));
 
-    private sealed class FakeClient : IPanelClient
-    {
+    private sealed class FakeClient : IPanelClient {
         private readonly DatabaseFakePanelClientFactory _factory;
 
-        public FakeClient(DatabaseFakePanelClientFactory factory, NodeDescriptor node)
-        {
+        public FakeClient(DatabaseFakePanelClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -343,16 +324,13 @@ public sealed class DatabaseFakePanelClientFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
 
-        private PanelCallResult<T> Handle<T>(string relativePath, object? body, bool isPost)
-        {
+        private PanelCallResult<T> Handle<T>(string relativePath, object? body, bool isPost) {
             var path = relativePath;
 
-            if (path.Contains("databases/db/list/mysql", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("databases/db/list/mysql", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(new List<DatabaseInstanceDto>
                 {
                     new()
@@ -367,15 +345,12 @@ public sealed class DatabaseFakePanelClientFactory : IPanelClientFactory
                 });
             }
 
-            if (path.Contains("databases/db/list/", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("databases/db/list/", StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(default, null, TimeSpan.FromMilliseconds(1));
             }
 
-            if (path.Contains("databases/search", StringComparison.OrdinalIgnoreCase))
-            {
-                return Json<T>(new PanelFleet.Client.Dto.Resources.PagedItemsDto<DatabaseDbDto>
-                {
+            if (path.Contains("databases/search", StringComparison.OrdinalIgnoreCase)) {
+                return Json<T>(new PanelFleet.Client.Dto.Resources.PagedItemsDto<DatabaseDbDto> {
                     Total = 2,
                     Items =
                     [
@@ -402,57 +377,49 @@ public sealed class DatabaseFakePanelClientFactory : IPanelClientFactory
                 });
             }
 
-            if (path.Contains("databases/users/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("databases/users/search", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(new List<DatabaseUserDto>
                 {
                     new() { Username = "app", Host = "%", Description = "业务账号" }
                 });
             }
 
-            if (path.Contains("databases/grants/search", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("databases/grants/search", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(new List<DatabaseGrantDto>
                 {
                     new() { Database = "app", Username = "app", Host = "%" }
                 });
             }
 
-            if (path.Contains("databases/format/options", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("databases/format/options", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(new List<DatabaseFormatOptionDto>
                 {
                     new() { Format = "utf8mb4", Collations = ["utf8mb4_general_ci", "utf8mb4_0900_ai_ci"] }
                 });
             }
 
-            if (path.Contains("databases/del/check", StringComparison.OrdinalIgnoreCase))
-            {
+            if (path.Contains("databases/del/check", StringComparison.OrdinalIgnoreCase)) {
                 return Json<T>(new List<DatabaseLinkedResourceDto>());
             }
 
             if (path.Contains("/databases/del", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("databases/del", StringComparison.OrdinalIgnoreCase)
                 || path.Contains("pg/del", StringComparison.OrdinalIgnoreCase)
-                || path.Contains("mongodb/del", StringComparison.OrdinalIgnoreCase))
-            {
+                || path.Contains("mongodb/del", StringComparison.OrdinalIgnoreCase)) {
                 Interlocked.Increment(ref _factory._deleteCalls);
                 return Empty<T>();
             }
 
             if (isPost && (path.EndsWith("api/v2/databases", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("/databases/pg", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith("/databases/mongodb", StringComparison.OrdinalIgnoreCase)))
-            {
+                || path.EndsWith("/databases/mongodb", StringComparison.OrdinalIgnoreCase))) {
                 Interlocked.Increment(ref _factory._createCalls);
                 _factory.LastCreateBody = body is null ? null : JsonSerializer.Serialize(body, JsonOptions);
                 return Empty<T>();
             }
 
-            if (path.Contains("databases/status", StringComparison.OrdinalIgnoreCase))
-            {
-                return Json<T>(new DatabaseStatusDto
-                {
+            if (path.Contains("databases/status", StringComparison.OrdinalIgnoreCase)) {
+                return Json<T>(new DatabaseStatusDto {
                     ThreadsConnected = "5",
                     Uptime = "3600"
                 });

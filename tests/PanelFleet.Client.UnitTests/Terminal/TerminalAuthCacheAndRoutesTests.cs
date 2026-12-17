@@ -3,11 +3,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-public sealed class TerminalAuthCacheTests
-{
+public sealed class TerminalAuthCacheTests {
     [Fact]
-    public void Remember_ThenTryGet_ReturnsMode()
-    {
+    public void Remember_ThenTryGet_ReturnsMode() {
         var cache = new TerminalAuthCache();
         var nodeId = NodeId.New();
 
@@ -17,8 +15,7 @@ public sealed class TerminalAuthCacheTests
     }
 
     [Fact]
-    public void AutoMode_IsNotCached()
-    {
+    public void AutoMode_IsNotCached() {
         var cache = new TerminalAuthCache();
         var nodeId = NodeId.New();
 
@@ -28,8 +25,7 @@ public sealed class TerminalAuthCacheTests
     }
 
     [Fact]
-    public void Forget_RemovesEntry()
-    {
+    public void Forget_RemovesEntry() {
         var cache = new TerminalAuthCache();
         var nodeId = NodeId.New();
         cache.Remember(nodeId, AuthMode.HmacSha256);
@@ -40,8 +36,7 @@ public sealed class TerminalAuthCacheTests
     }
 
     [Fact]
-    public void Nodes_AreIsolated()
-    {
+    public void Nodes_AreIsolated() {
         var cache = new TerminalAuthCache();
         var first = NodeId.New();
         var second = NodeId.New();
@@ -54,13 +49,11 @@ public sealed class TerminalAuthCacheTests
     }
 }
 
-public sealed class TerminalRoutesTests
-{
+public sealed class TerminalRoutesTests {
     private static TerminalConnectContext Context(
         TerminalMode mode,
         string baseUrl = "http://198.51.100.10:1000",
-        string? container = null)
-    {
+        string? container = null) {
         return new TerminalConnectContext(
             new NodeDescriptor(NodeId.New(), "node-a", new Uri(baseUrl), "key"),
             mode,
@@ -72,8 +65,7 @@ public sealed class TerminalRoutesTests
     }
 
     [Fact]
-    public void BuildTerminalUri_Host_UsesLocalPathAndWsScheme()
-    {
+    public void BuildTerminalUri_Host_UsesLocalPathAndWsScheme() {
         var uri = TerminalRoutes.BuildTerminalUri(Context(TerminalMode.Host), sessionId: null, revalidate: false);
 
         Assert.Equal("ws", uri.Scheme);
@@ -84,8 +76,7 @@ public sealed class TerminalRoutesTests
     }
 
     [Fact]
-    public void BuildTerminalUri_Container_IncludesExecParameters()
-    {
+    public void BuildTerminalUri_Container_IncludesExecParameters() {
         var uri = TerminalRoutes.BuildTerminalUri(
             Context(TerminalMode.Container, container: "1Panel-uptime-kuma"),
             sessionId: null,
@@ -99,8 +90,7 @@ public sealed class TerminalRoutesTests
     }
 
     [Fact]
-    public void BuildTerminalUri_Revalidate_AppendsSessionAndFlag()
-    {
+    public void BuildTerminalUri_Revalidate_AppendsSessionAndFlag() {
         var uri = TerminalRoutes.BuildTerminalUri(
             Context(TerminalMode.Host),
             sessionId: "sess-1",
@@ -111,8 +101,7 @@ public sealed class TerminalRoutesTests
     }
 
     [Fact]
-    public void BuildTerminalUri_Https_UsesWss()
-    {
+    public void BuildTerminalUri_Https_UsesWss() {
         var uri = TerminalRoutes.BuildTerminalUri(
             Context(TerminalMode.Host, baseUrl: "https://panel.example.com"),
             sessionId: null,
@@ -123,8 +112,7 @@ public sealed class TerminalRoutesTests
     }
 
     [Fact]
-    public void BuildTerminalUri_KeepsReverseProxyBasePath()
-    {
+    public void BuildTerminalUri_KeepsReverseProxyBasePath() {
         var uri = TerminalRoutes.BuildTerminalUri(
             Context(TerminalMode.Host, baseUrl: "http://panel.example.com/1panel"),
             sessionId: null,

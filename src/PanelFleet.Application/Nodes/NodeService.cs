@@ -8,10 +8,8 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Nodes;
 
 /// <summary>节点 CRUD、连接测试与健康巡检的用例实现。</summary>
-public sealed class NodeService : INodeService
-{
-    private static readonly JsonSerializerOptions AuditJson = new()
-    {
+public sealed class NodeService : INodeService {
+    private static readonly JsonSerializerOptions AuditJson = new() {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
@@ -30,8 +28,7 @@ public sealed class NodeService : INodeService
         IConnectionTester tester,
         IAuditStore audit,
         TimeProvider time,
-        ILogger<NodeService> logger)
-    {
+        ILogger<NodeService> logger) {
         _nodes = nodes;
         _groups = groups;
         _protector = protector;
@@ -41,8 +38,7 @@ public sealed class NodeService : INodeService
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<NodeSummary>> ListAsync(CancellationToken cancellationToken)
-    {
+    public async Task<IReadOnlyList<NodeSummary>> ListAsync(CancellationToken cancellationToken) {
         var records = await _nodes.ListAsync(cancellationToken).ConfigureAwait(false);
         var groups = await _groups.ListAsync(cancellationToken).ConfigureAwait(false);
         var groupNames = groups.ToDictionary(group => group.Id, group => group.Name);
@@ -55,8 +51,7 @@ public sealed class NodeService : INodeService
     public async Task<NodeSummary> CreateAsync(
         CreateNodeRequest request,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
 
         EnsureValid(NodeValidator.Validate(request));
@@ -109,8 +104,7 @@ public sealed class NodeService : INodeService
         NodeId id,
         UpdateNodeRequest request,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
 
         var existing = await _nodes.FindAsync(id, cancellationToken).ConfigureAwait(false)
@@ -125,16 +119,14 @@ public sealed class NodeService : INodeService
 
         var apiKeyProtected = existing.ApiKeyProtected;
         var apiKeyHint = existing.ApiKeyHint;
-        if (!string.IsNullOrWhiteSpace(request.ApiKey))
-        {
+        if (!string.IsNullOrWhiteSpace(request.ApiKey)) {
             var secret = _protector.Protect(request.ApiKey.Trim());
             apiKeyProtected = secret.CipherText;
             apiKeyHint = secret.Hint;
         }
 
         var now = _time.GetUtcNow();
-        var updated = existing with
-        {
+        var updated = existing with {
             Name = name,
             BaseUrl = baseUrl,
             SecurityEntrance = securityEntrance,
@@ -163,8 +155,7 @@ public sealed class NodeService : INodeService
         return ToSummary(updated, await GroupNameAsync(updated.GroupId, cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task DeleteAsync(NodeId id, ActorInfo actor, CancellationToken cancellationToken)
-    {
+    public async Task DeleteAsync(NodeId id, ActorInfo actor, CancellationToken cancellationToken) {
         var existing = await _nodes.FindAsync(id, cancellationToken).ConfigureAwait(false)
             ?? throw new NodeNotFoundException(id);
 
@@ -179,12 +170,14 @@ public sealed class NodeService : INodeService
             cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<NodeTestResult> TestSavedAsync(NodeId id, ActorInfo actor, CancellationToken cancellationToken)
-    {
+    public async Task<NodeTestResult> TestSavedAsync(NodeId id, ActorInfo actor, CancellationToken cancellationToken) {
         var existing = await _nodes.FindAsync(id, cancellationToken).ConfigureAwait(false)
             ?? throw new NodeNotFoundException(id);
 
-        var result = await _tester.TestAsync(BuildInput(existing), cancellationToken).ConfigureAwait(false);
+        var input = TryBuildInput(existing);
+        var result = input is null
+            ? UnreadableSecretResult()
+            : await _tester.TestAsync(input, cancellationToken).ConfigureAwait(false);
         var updated = ApplyTestResult(existing, result);
         await _nodes.UpdateAsync(updated, cancellationToken).ConfigureAwait(false);
 
@@ -193,8 +186,7 @@ public sealed class NodeService : INodeService
             "node",
             existing.Id.ToString(),
             existing.Id,
-            new
-            {
+            new {
                 reachable = result.Reachable,
                 authorized = result.Authorized,
                 latencyMs = result.LatencyMs,
@@ -207,8 +199,7 @@ public sealed class NodeService : INodeService
         return result;
     }
 
-    public async Task<NodeTestResult> TestDraftAsync(TestDraftRequest request, CancellationToken cancellationToken)
-    {
+    public async Task<NodeTestResult> TestDraftAsync(TestDraftRequest request, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
 
         EnsureValid(NodeValidator.Validate(request));
@@ -230,8 +221,7 @@ public sealed class NodeService : INodeService
     public async Task<NodeGroupSummary> CreateGroupAsync(
         GroupCreateRequest request,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
         var name = ValidateGroupName(request.Name);
         await EnsureGroupNameUniqueAsync(name, null, cancellationToken).ConfigureAwait(false);
@@ -248,8 +238,7 @@ public sealed class NodeService : INodeService
         Guid id,
         GroupUpdateRequest request,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(request);
 
         var existing = await _groups.FindAsync(id, cancellationToken).ConfigureAwait(false)
@@ -266,8 +255,7 @@ public sealed class NodeService : INodeService
         return updated;
     }
 
-    public async Task DeleteGroupAsync(Guid id, ActorInfo actor, CancellationToken cancellationToken)
-    {
+    public async Task DeleteGroupAsync(Guid id, ActorInfo actor, CancellationToken cancellationToken) {
         var existing = await _groups.FindAsync(id, cancellationToken).ConfigureAwait(false)
             ?? throw new NodeGroupNotFoundException(id);
 
@@ -279,20 +267,31 @@ public sealed class NodeService : INodeService
     public Task<IReadOnlyList<NodeId>> ListEnabledIdsAsync(CancellationToken cancellationToken) =>
         _nodes.ListEnabledIdsAsync(cancellationToken);
 
-    public async Task CheckNodeHealthAsync(NodeId id, CancellationToken cancellationToken)
-    {
+    public async Task CheckNodeHealthAsync(NodeId id, CancellationToken cancellationToken) {
         var existing = await _nodes.FindAsync(id, cancellationToken).ConfigureAwait(false);
-        if (existing is null || !existing.IsEnabled)
-        {
+        if (existing is null || !existing.IsEnabled) {
             return;
         }
 
-        var result = await _tester.TestAsync(BuildInput(existing), cancellationToken).ConfigureAwait(false);
+        var input = TryBuildInput(existing);
+        if (input is null) {
+            var failed = ApplyTestResult(existing, UnreadableSecretResult());
+            await _nodes.UpdateAsync(failed, cancellationToken).ConfigureAwait(false);
+            if (existing.Health != failed.Health || existing.HealthMessage != failed.HealthMessage) {
+                _logger.LogWarning(
+                    "节点「{Name}」({NodeId}) 的 API Key 无法解密，已标记为降级；请在节点编辑页重新录入 API Key。",
+                    existing.Name,
+                    id);
+            }
+
+            return;
+        }
+
+        var result = await _tester.TestAsync(input, cancellationToken).ConfigureAwait(false);
         var updated = ApplyTestResult(existing, result);
         await _nodes.UpdateAsync(updated, cancellationToken).ConfigureAwait(false);
 
-        if (existing.Health != updated.Health)
-        {
+        if (existing.Health != updated.Health) {
             _logger.LogInformation(
                 "节点 {NodeId} 健康状态变化 {OldStatus} -> {NewStatus}",
                 id,
@@ -301,16 +300,14 @@ public sealed class NodeService : INodeService
         }
     }
 
-    private NodeRecord ApplyTestResult(NodeRecord existing, NodeTestResult result)
-    {
+    private NodeRecord ApplyTestResult(NodeRecord existing, NodeTestResult result) {
         var error = result.ErrorKind is { } kind
             ? new PanelError(kind, result.ErrorMessage ?? "连接测试失败。")
             : null;
         var (status, message) = NodeHealthEvaluator.Evaluate(error);
 
         var now = _time.GetUtcNow();
-        var updated = existing with
-        {
+        var updated = existing with {
             Health = status,
             HealthMessage = message,
             LastCheckedAt = now,
@@ -318,10 +315,8 @@ public sealed class NodeService : INodeService
             UpdatedAt = now
         };
 
-        if (result.Authorized)
-        {
-            updated = updated with
-            {
+        if (result.Authorized) {
+            updated = updated with {
                 PanelVersion = result.PanelVersion ?? existing.PanelVersion,
                 DetectedAuthMode = result.DetectedAuthMode,
                 ClockOffsetSeconds = result.ClockOffsetSeconds,
@@ -340,10 +335,28 @@ public sealed class NodeService : INodeService
         record.TlsPolicy,
         record.ClockOffsetSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero);
 
-    private async Task<string?> GroupNameAsync(Guid? groupId, CancellationToken cancellationToken)
-    {
-        if (groupId is not { } id)
-        {
+    private NodeConnectionInput? TryBuildInput(NodeRecord record) {
+        try {
+            return BuildInput(record);
+        } catch (Exception exception) when (NodeSecretErrors.IsUnreadable(exception)) {
+            return null;
+        }
+    }
+
+    /// <summary>已保存节点密钥无法解密时，供连接测试/健康巡检复用的结构化结果。</summary>
+    private static NodeTestResult UnreadableSecretResult() => new(
+        Reachable: false,
+        Authorized: false,
+        LatencyMs: 0,
+        DetectedAuthMode: null,
+        ClockOffsetSeconds: null,
+        PanelVersion: null,
+        Os: null,
+        ErrorKind: PanelErrorKind.Protocol,
+        ErrorMessage: NodeSecretErrors.UnreadableMessage);
+
+    private async Task<string?> GroupNameAsync(Guid? groupId, CancellationToken cancellationToken) {
+        if (groupId is not { } id) {
             return null;
         }
 
@@ -376,48 +389,37 @@ public sealed class NodeService : INodeService
         record.CreatedAt,
         record.UpdatedAt);
 
-    private async Task EnsureUniqueAsync(string name, Uri baseUrl, NodeId? exceptId, CancellationToken cancellationToken)
-    {
-        if (await _nodes.NameExistsAsync(name, exceptId, cancellationToken).ConfigureAwait(false))
-        {
+    private async Task EnsureUniqueAsync(string name, Uri baseUrl, NodeId? exceptId, CancellationToken cancellationToken) {
+        if (await _nodes.NameExistsAsync(name, exceptId, cancellationToken).ConfigureAwait(false)) {
             throw new NodeConflictException("name", "节点名称已存在。");
         }
 
-        if (await _nodes.BaseUrlExistsAsync(baseUrl, exceptId, cancellationToken).ConfigureAwait(false))
-        {
+        if (await _nodes.BaseUrlExistsAsync(baseUrl, exceptId, cancellationToken).ConfigureAwait(false)) {
             throw new NodeConflictException("baseUrl", "节点地址已存在。");
         }
     }
 
-    private async Task EnsureGroupExistsAsync(Guid? groupId, CancellationToken cancellationToken)
-    {
-        if (groupId is { } id && await _groups.FindAsync(id, cancellationToken).ConfigureAwait(false) is null)
-        {
+    private async Task EnsureGroupExistsAsync(Guid? groupId, CancellationToken cancellationToken) {
+        if (groupId is { } id && await _groups.FindAsync(id, cancellationToken).ConfigureAwait(false) is null) {
             throw new NodeValidationException(new Dictionary<string, string[]> { ["groupId"] = ["分组不存在。"] });
         }
     }
 
-    private async Task EnsureGroupNameUniqueAsync(string name, Guid? exceptId, CancellationToken cancellationToken)
-    {
-        if (await _groups.NameExistsAsync(name, exceptId, cancellationToken).ConfigureAwait(false))
-        {
+    private async Task EnsureGroupNameUniqueAsync(string name, Guid? exceptId, CancellationToken cancellationToken) {
+        if (await _groups.NameExistsAsync(name, exceptId, cancellationToken).ConfigureAwait(false)) {
             throw new NodeConflictException("name", "分组名称已存在。");
         }
     }
 
-    private static string ValidateGroupName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
+    private static string ValidateGroupName(string? name) {
+        if (string.IsNullOrWhiteSpace(name)) {
             throw new NodeValidationException(new Dictionary<string, string[]> { ["name"] = ["请填写分组名称。"] });
         }
 
         var trimmed = name.Trim();
-        if (trimmed.Length > NodeValidator.MaxNameLength)
-        {
+        if (trimmed.Length > NodeValidator.MaxNameLength) {
             throw new NodeValidationException(
-                new Dictionary<string, string[]>
-                {
+                new Dictionary<string, string[]> {
                     ["name"] = [$"分组名称不能超过 {NodeValidator.MaxNameLength} 个字符。"]
                 });
         }
@@ -425,10 +427,8 @@ public sealed class NodeService : INodeService
         return trimmed;
     }
 
-    private static void EnsureValid(IReadOnlyDictionary<string, string[]> errors)
-    {
-        if (errors.Count > 0)
-        {
+    private static void EnsureValid(IReadOnlyDictionary<string, string[]> errors) {
+        if (errors.Count > 0) {
             throw new NodeValidationException(errors);
         }
     }
@@ -444,8 +444,7 @@ public sealed class NodeService : INodeService
     private static string? NormalizeRemark(string? remark) =>
         string.IsNullOrWhiteSpace(remark) ? null : remark.Trim();
 
-    private static List<string> ChangedFields(NodeRecord before, NodeRecord after)
-    {
+    private static List<string> ChangedFields(NodeRecord before, NodeRecord after) {
         var changed = new List<string>();
         if (before.Name != after.Name) changed.Add("name");
         if (before.BaseUrl != after.BaseUrl) changed.Add("baseUrl");
@@ -467,8 +466,7 @@ public sealed class NodeService : INodeService
         NodeId? nodeId,
         object? detail,
         ActorInfo actor,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var entry = new AuditEntry(
             Guid.NewGuid(),
             _time.GetUtcNow(),
@@ -479,12 +477,9 @@ public sealed class NodeService : INodeService
             nodeId,
             detail is null ? null : JsonSerializer.Serialize(detail, AuditJson));
 
-        try
-        {
+        try {
             await _audit.AddAsync(entry, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
+        } catch (Exception exception) when (exception is not OperationCanceledException) {
             _logger.LogError(exception, "写入审计失败：{Action}", action);
         }
     }
