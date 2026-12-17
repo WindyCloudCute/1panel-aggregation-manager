@@ -4,7 +4,7 @@
 
 本项目由 AI 辅助开发（DeepSeek），作者为 WindyCloudCute。代码按“尽力而为”提供，**不保证生产环境可用**，请先在测试节点验证后再用于生产；为降低攻击面，本项目仅支持 OIDC 登录，不提供本地账号密码登录。
 
-- **版本**：v0.0.1（2026-11-17）
+- **版本**：v0.0.2（2026-12-18）
 - **技术栈**：.NET 10 / ASP.NET Core Minimal API + Blazor Server / EF Core + SQLite / OpenID Connect（Pocket ID 等）
 - **形态**：单进程 Web 应用，浏览器访问；每个被管节点通过 1Panel API Key 接入（HMAC-SHA256 签名，请求不落库明文）
 
@@ -56,7 +56,7 @@ git clone https://git.windycloud.cn:3000/WindyMadman/1panel-aggregation-manager.
 cd 1panel-aggregation-manager
 ```
 
-发布/稳定版本在 `main` 分支（标签 `v0.0.1`），开发提交在 `dev` 分支。
+发布/稳定版本在 `main` 分支（当前标签 `v0.0.2`），开发提交在 `dev` 分支。
 
 > 注意：本仓库采用 **SHA-256 对象格式**（由远端服务端启用），克隆需要 Git **2.29+**；若提示 `the receiving end does not support this repository's hash algorithm`，请升级 Git 后重试。
 
@@ -210,5 +210,6 @@ Copyright (c) 2026 WindyCloudCute
 
 ## 版本
 
+- **v0.0.2**（2026-12-18）：安全加固与稳定性修复；节点密钥改用可迁移的 AES-256-GCM，修复登录后页面与多个管理页面的加载、交互问题；应用升级恢复 Compose 差异对比与自定义编辑；应用商店安装/升级支持逐任务状态、进度与实时日志。
 - **v0.0.1**（2026-11-17）：首个聚合版本。历史开发提交已整理为单一提交，分支 `main` / `dev`，标签 `v0.0.1`。
 - 详细变更见 [CHANGELOG.md](CHANGELOG.md)。
