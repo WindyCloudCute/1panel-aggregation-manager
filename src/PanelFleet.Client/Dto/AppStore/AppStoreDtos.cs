@@ -371,6 +371,26 @@ public sealed class PanelTaskDto {
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
+/// <summary>1Panel 任务日志页（<c>POST api/v2/logs/tasks/read</c>）。</summary>
+public sealed class PanelTaskLogDto {
+    public bool End { get; set; }
+
+    public string? Path { get; set; }
+
+    public int Total { get; set; }
+
+    public string? TaskStatus { get; set; }
+
+    public List<string>? Lines { get; set; }
+
+    public string? Scope { get; set; }
+
+    public int TotalLines { get; set; }
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
+}
+
 /// <summary>应用商店同步状态（<c>GET api/v2/apps/checkupdate</c>）。</summary>
 public sealed class AppUpdateCheckDto {
     public bool CanUpdate { get; set; }

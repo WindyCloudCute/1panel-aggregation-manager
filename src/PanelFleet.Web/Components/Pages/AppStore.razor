@@ -484,9 +484,18 @@ else
             <p class="muted small">@_taskHint</p>
         }
         <OperationResultView Execution="_execution" />
-        @if (_activeTaskId is not null && _activeTaskNodeId is not null)
+        @if (_activeTasks.Count > 0)
         {
-            <AppTaskProgress NodeId="@_activeTaskNodeId" TaskId="@_activeTaskId" OnFinished="OnTaskFinishedAsync" />
+            <div class="task-progress-list">
+                @foreach (var task in _activeTasks)
+                {
+                    <AppTaskProgress @key="(task.NodeId, task.TaskId)"
+                                     NodeId="@task.NodeId"
+                                     TaskId="@task.TaskId"
+                                     NodeName="@task.NodeName"
+                                     OnFinished="OnTaskFinishedAsync" />
+                }
+            </div>
         }
         <p class="muted small">完整执行记录可在 <a href="/audit">审计</a> 页面查看（operation.executed / operation.batch）。</p>
     </div>
@@ -815,8 +824,7 @@ else
     private OperationPreview? _preview;
     private OperationExecution? _execution;
     private OperationProgress? _operationProgress;
-    private string? _activeTaskId;
-    private NodeId? _activeTaskNodeId;
+    private IReadOnlyList<AppTaskReference> _activeTasks = [];
     private string? _taskHint;
 
     private InstalledAppItem? _upgradeTarget;
@@ -948,8 +956,7 @@ else
         _detailDrawerOpen = false;
         _preview = null;
         _execution = null;
-        _activeTaskId = null;
-        _activeTaskNodeId = null;
+        _activeTasks = [];
         _storePage = 1;
         _installedPage = 1;
         _installedDetail = null;
@@ -2272,6 +2279,7 @@ else
         _execution = null;
         _preview = null;
         _operationProgress = null;
+        _activeTasks = [];
         _taskHint = null;
         try
         {
@@ -2322,12 +2330,10 @@ else
                 progress);
             _preview = null;
 
-            var successStep = _execution.Steps.FirstOrDefault(step => step.Success);
-            _activeTaskId = successStep?.TaskId;
-            _activeTaskNodeId = successStep?.NodeId;
-            _taskHint = _activeTaskId is null
+            _activeTasks = AppTaskReferences.FromExecution(_execution);
+            _taskHint = _activeTasks.Count == 0
                 ? "操作已提交；如为异步任务，请在已安装列表中刷新状态。"
-                : "已提交 1Panel 异步任务，页面将自动轮询任务状态。";
+                : $"已提交 {_activeTasks.Count} 个 1Panel 异步任务，下方实时显示各任务的状态、进度和日志。";
 
             await LoadInstalledAsync();
             if (_nodeId is { } nodeId)
@@ -2383,8 +2389,7 @@ else
     {
         _execution = null;
         _operationProgress = null;
-        _activeTaskId = null;
-        _activeTaskNodeId = null;
+        _activeTasks = [];
         _taskHint = null;
     }
 

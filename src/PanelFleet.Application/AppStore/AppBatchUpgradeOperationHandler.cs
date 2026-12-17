@@ -159,6 +159,9 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler {
                     ["taskId"] = taskId,
                     ["succeededInstallIds"] = new JsonArray(taskIds
                         .Select((id, index) => (JsonNode?) JsonValue.Create(targets[index].InstallId))
+                        .ToArray()),
+                    ["succeededTaskIds"] = new JsonArray(taskIds
+                        .Select(id => (JsonNode?) JsonValue.Create(id))
                         .ToArray())
                 };
 

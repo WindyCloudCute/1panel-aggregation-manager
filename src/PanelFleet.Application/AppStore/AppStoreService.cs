@@ -406,6 +406,51 @@ public sealed class AppStoreService {
             cancellationToken);
     }
 
+    /// <summary>
+    /// 查询 1Panel 异步任务的日志。默认读取最新一页（<paramref name="latest"/> = true），
+    /// 即任务日志文件的最后 <paramref name="pageSize"/> 行，适合运行中任务轮询。
+    /// </summary>
+    public Task<AppTaskLogPage> GetTaskLogAsync(
+        NodeId nodeId,
+        string taskId,
+        CancellationToken cancellationToken,
+        int page = 1,
+        int pageSize = 500,
+        bool latest = true) {
+        var normalizedTaskId = taskId?.Trim() ?? string.Empty;
+        if (normalizedTaskId.Length == 0) {
+            return Task.FromResult(new AppTaskLogPage([], null, null, true, 0, 0));
+        }
+
+        var normalizedPage = Math.Max(1, page);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 2000);
+
+        return WithClientAsync(
+            nodeId,
+            async client => {
+                var result = await client
+                    .PostAsync<PanelTaskLogDto>(
+                        AppStoreRoutes.TaskLogRead,
+                        new {
+                            page = normalizedPage,
+                            pageSize = normalizedPageSize,
+                            latest,
+                            taskID = normalizedTaskId
+                        },
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                return EnsureSuccess(result);
+            },
+            (data, _) => new AppTaskLogPage(
+                data?.Lines ?? [],
+                Text(data?.TaskStatus),
+                Text(data?.Scope),
+                data?.End ?? false,
+                data?.TotalLines ?? 0,
+                data?.Total ?? 0),
+            cancellationToken);
+    }
+
     /// <summary>应用商店是否有可同步更新（只读检查）。</summary>
     public Task<AppStoreUpdateCheck> CheckStoreUpdateAsync(NodeId nodeId, CancellationToken cancellationToken) =>
         WithClientAsync(

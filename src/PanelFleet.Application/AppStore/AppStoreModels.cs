@@ -180,5 +180,14 @@ public sealed record AppTaskStatus(
         || string.Equals(Status, "Error", StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>1Panel 异步任务的实时日志页（由 logs/tasks/read 返回）。</summary>
+public sealed record AppTaskLogPage(
+    IReadOnlyList<string> Lines,
+    string? TaskStatus,
+    string? Scope,
+    bool End,
+    int TotalLines,
+    int TotalPages);
+
 /// <summary>应用商店同步状态。</summary>
 public sealed record AppStoreUpdateCheck(bool CanUpdate, bool IsSyncing);

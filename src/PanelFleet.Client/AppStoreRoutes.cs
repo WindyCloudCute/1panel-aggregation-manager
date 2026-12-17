@@ -3,8 +3,7 @@ namespace PanelFleet.Client;
 /// <summary>
 /// P5 应用商店相关 1Panel v2 路由。所有路径集中在此处维护，新增路径必须补契约测试。
 /// </summary>
-public static class AppStoreRoutes
-{
+public static class AppStoreRoutes {
     /// <summary>应用商店应用搜索（POST）。</summary>
     public const string Search = "api/v2/apps/search";
 
@@ -31,6 +30,9 @@ public static class AppStoreRoutes
 
     /// <summary>1Panel 异步任务查询（POST，位于 logs 路由组）。</summary>
     public const string TaskSearch = "api/v2/logs/tasks/search";
+
+    /// <summary>1Panel 异步任务日志（POST，位于 logs 路由组）。</summary>
+    public const string TaskLogRead = "api/v2/logs/tasks/read";
 
     /// <summary>按应用 key 获取应用信息（版本列表、标签等）。</summary>
     public static string App(string appKey) => $"api/v2/apps/{Uri.EscapeDataString(appKey)}";

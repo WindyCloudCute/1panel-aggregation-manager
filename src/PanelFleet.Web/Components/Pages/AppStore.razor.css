@@ -315,3 +315,10 @@ h3 {
         grid-template-columns: 1fr;
     }
 }
+
+.task-progress-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+}

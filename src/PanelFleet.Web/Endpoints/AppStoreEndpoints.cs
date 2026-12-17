@@ -133,6 +133,27 @@ public static class AppStoreEndpoints {
                 }));
 
         store.MapGet(
+            "/tasks/{taskId}/logs",
+            (
+                string taskId,
+                Guid nodeId,
+                int? page,
+                int? pageSize,
+                bool? latest,
+                AppStoreService service,
+                CancellationToken cancellationToken) =>
+                ExecuteAsync(async () => Results.Ok(
+                    await service
+                        .GetTaskLogAsync(
+                            new NodeId(nodeId),
+                            taskId,
+                            cancellationToken,
+                            page ?? 1,
+                            pageSize ?? 500,
+                            latest ?? true)
+                        .ConfigureAwait(false))));
+
+        store.MapGet(
             "/checkupdate",
             (Guid nodeId, AppStoreService service, CancellationToken cancellationToken) =>
                 ExecuteAsync(async () => Results.Ok(

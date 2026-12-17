@@ -129,4 +129,30 @@ public sealed class UiRegressionTests {
         Assert.Contains("@step.NodeName", dialog, StringComparison.Ordinal);
         Assert.Contains("执行中 {progress.FinishedCount}/{progress.TotalCount}", dialog, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void AppStore_TaskProgress_TracksEverySubmittedTask_AndRendersLiveLog() {
+        var store = ReadWebFile("Components", "Pages", "AppStore.razor");
+        var progress = ReadWebFile("Components", "AppStore", "AppTaskProgress.razor");
+        var app = ReadWebFile("Components", "App.razor");
+        var script = File.ReadAllText(Path.Combine(
+            TestRepository.Root, "src", "PanelFleet.Web", "wwwroot", "js", "task-log.js"));
+        var service = File.ReadAllText(Path.Combine(
+            TestRepository.Root, "src", "PanelFleet.Application", "AppStore", "AppStoreService.cs"));
+
+        Assert.Contains("_activeTasks = AppTaskReferences.FromExecution(_execution);", store, StringComparison.Ordinal);
+        Assert.Contains("@foreach (var task in _activeTasks)", store, StringComparison.Ordinal);
+        Assert.Contains("NodeName=\"@task.NodeName\"", store, StringComparison.Ordinal);
+        Assert.DoesNotContain("_activeTaskId", store, StringComparison.Ordinal);
+        Assert.Contains("public Task<AppTaskLogPage> GetTaskLogAsync(", service, StringComparison.Ordinal);
+
+        Assert.Contains("实时日志", progress, StringComparison.Ordinal);
+        Assert.Contains("GetTaskLogAsync", progress, StringComparison.Ordinal);
+        Assert.Contains("当前步骤", progress, StringComparison.Ordinal);
+        Assert.Contains("role=\"progressbar\"", progress, StringComparison.Ordinal);
+        Assert.Contains("task-log-line", progress, StringComparison.Ordinal);
+        Assert.Contains("panelFleetTaskLog.scrollToBottom", progress, StringComparison.Ordinal);
+        Assert.Contains("panelFleetTaskLog.scrollToBottom", script, StringComparison.Ordinal);
+        Assert.Contains("src=\"js/task-log.js\"", app, StringComparison.Ordinal);
+    }
 }

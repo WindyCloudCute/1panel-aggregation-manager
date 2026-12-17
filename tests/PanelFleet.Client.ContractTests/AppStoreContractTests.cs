@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.AppStore;
 using PanelFleet.Application.Models;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.AppStore;
 using PanelFleet.Client.Dto.Resources;
@@ -15,8 +14,7 @@ namespace PanelFleet.Client.ContractTests;
 /// P5 应用商店契约测试：真实 <see cref="PanelClientFactory"/> 打到进程内假 1Panel，
 /// 验证路由、请求体、DTO 字段映射、宽松解析与业务错误映射。
 /// </summary>
-public sealed class AppStoreContractTests
-{
+public sealed class AppStoreContractTests {
     private const string SearchJson = """
         {"total":2,"items":[
           {"id":221,"name":"MySQL","key":"mysql","description":"Open Source Relational Database","type":"runtime","status":"","installed":false,"limit":0,"recommend":5,"gpuSupport":false,"batchInstallSupport":true,"tags":["Database"]},
@@ -46,15 +44,17 @@ public sealed class AppStoreContractTests
         {"total":1,"items":[{"id":"task-1","name":"安装应用 [mysql]","type":"App","operate":"TaskInstall","status":"Executing","errorMsg":"","resourceID":5,"currentStep":"","createdAt":"2026-11-16T02:51:00Z","endAt":""}]}
         """;
 
+    private const string TaskLogJson = """
+        {"end":true,"path":"/opt/1panel/task.log","total":5,"taskStatus":"Executing","lines":["2026/12/18 03:00:00 starting","2026/12/18 03:00:01 [==========] 100.00%"],"scope":"tail","totalLines":2}
+        """;
+
     private const string UpdateVersionsJson = """
         [{"version":"1.29.0","detailId":9001,"dockerCompose":"services: {}"}]
         """;
 
     [Fact]
-    public async Task Search_MapsItems_AndSendsFilters()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
+    public async Task Search_MapsItems_AndSendsFilters() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
             JsonRoutes = new Dictionary<string, string?> { [AppStoreRoutes.Search] = SearchJson }
         });
         await server.StartAsync();
@@ -80,12 +80,9 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public async Task Tags_AppInfo_And_AppDetail_AreMapped()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task Tags_AppInfo_And_AppDetail_AreMapped() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [AppStoreRoutes.Tags] = TagsJson,
                 [AppStoreRoutes.App("mysql")] = AppInfoJson,
                 [AppStoreRoutes.AppDetail(221, "8.4.13")] = AppDetailJson
@@ -114,12 +111,9 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public async Task InstalledSearch_Info_And_Params_AreMapped()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task InstalledSearch_Info_And_Params_AreMapped() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [AppStoreRoutes.InstalledParams(1)] = InstalledParamsJson
             }
         });
@@ -147,12 +141,9 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public async Task UpdateVersions_And_TaskSearch_AreMapped()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task UpdateVersions_And_TaskSearch_AreMapped() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [AppStoreRoutes.InstalledUpdateVersions] = UpdateVersionsJson,
                 [AppStoreRoutes.TaskSearch] = TaskSearchJson
             }
@@ -178,12 +169,9 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public async Task WriteRoutes_AcceptBodies_WithoutUsingRealPanel()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task WriteRoutes_AcceptBodies_WithoutUsingRealPanel() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [AppStoreRoutes.Install] = """{"id":5,"name":"mysql"}""",
                 [AppStoreRoutes.InstalledOperate] = """{}""",
                 [AppStoreRoutes.InstalledParamsUpdate] = """{}"""
@@ -212,12 +200,9 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public async Task BusinessError_MapsToValidationError()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            RawJsonRoutes = new Dictionary<string, string>
-            {
+    public async Task BusinessError_MapsToValidationError() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            RawJsonRoutes = new Dictionary<string, string> {
                 [AppStoreRoutes.Install] = """{"code":400,"message":"应用版本不存在","data":null}"""
             }
         });
@@ -232,12 +217,9 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public async Task ServiceAgainstFakePanel_TwoStepDetail_AndTaskStatus()
-    {
-        await using var server = new FakePanelServer(new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task ServiceAgainstFakePanel_TwoStepDetail_AndTaskStatus() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [AppStoreRoutes.App("mysql")] = AppInfoJson,
                 [AppStoreRoutes.AppDetail(221, "8.4.13")] = AppDetailJson,
                 [AppStoreRoutes.TaskSearch] = TaskSearchJson
@@ -289,8 +271,37 @@ public sealed class AppStoreContractTests
     }
 
     [Fact]
-    public void Routes_AreStable()
-    {
+    public async Task TaskLogRead_MapsLines_AndSendsTaskOptions() {
+        await using var server = new FakePanelServer(new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
+                [AppStoreRoutes.TaskLogRead] = TaskLogJson
+            }
+        });
+        await server.StartAsync();
+        using var client = CreateClient(server);
+
+        var result = await client.PostAsync<PanelTaskLogDto>(
+            AppStoreRoutes.TaskLogRead,
+            new { page = 2, pageSize = 100, latest = false, taskID = "task-1" });
+
+        Assert.True(result.IsSuccess);
+        var log = result.Data!;
+        Assert.Equal(2, log.Lines?.Count);
+        Assert.Equal("Executing", log.TaskStatus);
+        Assert.Equal("tail", log.Scope);
+        Assert.True(log.End);
+        Assert.Equal(2, log.TotalLines);
+        Assert.Equal(5, log.Total);
+        var body = server.GetLastRequestBody(AppStoreRoutes.TaskLogRead);
+        Assert.NotNull(body);
+        Assert.Contains("\"page\":2", body, StringComparison.Ordinal);
+        Assert.Contains("\"pageSize\":100", body, StringComparison.Ordinal);
+        Assert.Contains("\"latest\":false", body, StringComparison.Ordinal);
+        Assert.Contains("\"taskID\":\"task-1\"", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Routes_AreStable() {
         Assert.Equal("api/v2/apps/search", AppStoreRoutes.Search);
         Assert.Equal("api/v2/apps/tags", AppStoreRoutes.Tags);
         Assert.Equal("api/v2/apps/checkupdate", AppStoreRoutes.CheckUpdate);
@@ -300,6 +311,7 @@ public sealed class AppStoreContractTests
         Assert.Equal("api/v2/apps/installed/params/update", AppStoreRoutes.InstalledParamsUpdate);
         Assert.Equal("api/v2/apps/installed/update/versions", AppStoreRoutes.InstalledUpdateVersions);
         Assert.Equal("api/v2/logs/tasks/search", AppStoreRoutes.TaskSearch);
+        Assert.Equal("api/v2/logs/tasks/read", AppStoreRoutes.TaskLogRead);
         Assert.Equal("api/v2/apps/mysql", AppStoreRoutes.App("mysql"));
         Assert.Equal("api/v2/apps/detail/221/8.4.13/app", AppStoreRoutes.AppDetail(221, "8.4.13"));
         Assert.Equal("api/v2/apps/installed/info/1", AppStoreRoutes.InstalledInfo(1));
@@ -307,8 +319,7 @@ public sealed class AppStoreContractTests
         Assert.Equal("api/v2/apps/installed/delete/check/1", AppStoreRoutes.InstalledDeleteCheck(1));
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server) {
         var factory = new PanelClientFactory(
             new PanelHttpOptions { RequestTimeout = TimeSpan.FromSeconds(10), ConnectTimeout = TimeSpan.FromSeconds(3) },
             TimeProvider.System);
@@ -321,8 +332,7 @@ public sealed class AppStoreContractTests
             AuthMode.HmacSha256));
     }
 
-    private sealed class SingleNodeStore : INodeStore
-    {
+    private sealed class SingleNodeStore : INodeStore {
         private readonly NodeRecord _node;
 
         public SingleNodeStore(NodeRecord node) => _node = node;
@@ -349,8 +359,7 @@ public sealed class AppStoreContractTests
         public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class FakeProtector : INodeSecretProtector
-    {
+    private sealed class FakeProtector : INodeSecretProtector {
         public ProtectedSecret Protect(string apiKey) => new("cipher", "hint");
 
         public string Unprotect(string cipherText) => "test-api-key";

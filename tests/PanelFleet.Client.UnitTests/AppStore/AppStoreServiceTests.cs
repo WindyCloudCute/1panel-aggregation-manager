@@ -44,6 +44,10 @@ public sealed class AppStoreServiceTests {
         {"total":1,"items":[{"id":"task-1","name":"安装应用 [mysql]","type":"App","operate":"TaskInstall","status":"Success","errorMsg":"","resourceID":5,"currentStep":"","createdAt":"2026-11-16T02:51:00Z","endAt":"2026-11-16T02:53:00Z"}]}
         """;
 
+    private const string TaskLogJson = """
+        {"end":true,"path":"/opt/1panel/task.log","total":5,"taskStatus":"Executing","lines":["2026/12/18 03:00:00 starting","2026/12/18 03:00:01 [==========] 100.00%"],"scope":"tail","totalLines":2}
+        """;
+
     [Fact]
     public async Task SearchAsync_MapsPage_AndSendsFilters() {
         var factory = new RecordingPanelClientFactory().Respond("apps/search", SearchJson);
@@ -249,6 +253,47 @@ public sealed class AppStoreServiceTests {
 
         var missing = await service.GetTaskStatusAsync(node.Id, "task-unknown", CancellationToken.None);
         Assert.Null(missing);
+    }
+
+    [Fact]
+    public async Task GetTaskLogAsync_PostsTailRequest_AndMapsResponse() {
+        var factory = new RecordingPanelClientFactory().Respond("logs/tasks/read", TaskLogJson);
+        var (service, node) = CreateService(factory);
+
+        var page = await service.GetTaskLogAsync(
+            node.Id, " task-1 ", CancellationToken.None, page: 2, pageSize: 100, latest: false);
+
+        Assert.Equal(2, page.Lines.Count);
+        Assert.Equal("2026/12/18 03:00:00 starting", page.Lines[0]);
+        Assert.Contains("[==========] 100.00%", page.Lines[1], StringComparison.Ordinal);
+        Assert.Equal("Executing", page.TaskStatus);
+        Assert.Equal("tail", page.Scope);
+        Assert.True(page.End);
+        Assert.Equal(2, page.TotalLines);
+        Assert.Equal(5, page.TotalPages);
+
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal("POST", call.Method);
+        Assert.Equal(AppStoreRoutes.TaskLogRead, call.Path);
+        Assert.NotNull(call.Body);
+        Assert.Contains("\"page\":2", call.Body, StringComparison.Ordinal);
+        Assert.Contains("\"pageSize\":100", call.Body, StringComparison.Ordinal);
+        Assert.Contains("\"latest\":false", call.Body, StringComparison.Ordinal);
+        Assert.Contains("\"taskID\":\"task-1\"", call.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetTaskLogAsync_BlankTaskId_ReturnsEmptyWithoutCall() {
+        var factory = new RecordingPanelClientFactory();
+        var (service, node) = CreateService(factory);
+
+        var page = await service.GetTaskLogAsync(node.Id, "  ", CancellationToken.None);
+
+        Assert.Empty(page.Lines);
+        Assert.True(page.End);
+        Assert.Equal(0, page.TotalLines);
+        Assert.Equal(0, page.TotalPages);
+        Assert.Empty(factory.Calls);
     }
 
     [Fact]

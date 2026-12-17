@@ -490,6 +490,10 @@ public sealed class AppStoreApiTests {
         Assert.NotNull(task);
         Assert.True(task.IsExecuting);
 
+        var log = await store.GetTaskLogAsync(new NodeId(nodeId), "task-1", default);
+        Assert.Equal(2, log.TotalLines);
+        Assert.Equal(["2026/12/18 03:00:00 starting", "2026/12/18 03:00:01 [==========] 100.00%"], log.Lines);
+
         var resources = await store.GetDeleteCheckAsync(new NodeId(nodeId), 1, default);
         Assert.Empty(resources);
     }
@@ -510,6 +514,29 @@ public sealed class AppStoreApiTests {
         Assert.Contains("\"detailId\":9001", json, StringComparison.Ordinal);
         Assert.Contains("\"dockerCompose\":\"services: {}\"", json, StringComparison.Ordinal);
         Assert.Contains("\"updateVersion\":\"1.29.0\"", panel.LastBody("apps/installed/update/versions"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AppStore_TaskLogsEndpoint_ReturnsLines_AndForwardsOptions() {
+        var panel = new AppStoreFakePanelClientFactory();
+        using var factory = CreateFactory(panel);
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+        var nodeId = await CreateNodeAsync(client, token, cookie, "logs-node");
+
+        var response = await client.GetAsync(
+            $"/api/appstore/tasks/task-1/logs?nodeId={nodeId:D}&page=2&pageSize=100&latest=false");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"taskStatus\":\"Executing\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"totalLines\":2", json, StringComparison.Ordinal);
+        Assert.Contains("100.00%", json, StringComparison.Ordinal);
+        var body = panel.LastBody("logs/tasks/read");
+        Assert.Contains("\"page\":2", body, StringComparison.Ordinal);
+        Assert.Contains("\"pageSize\":100", body, StringComparison.Ordinal);
+        Assert.Contains("\"latest\":false", body, StringComparison.Ordinal);
+        Assert.Contains("\"taskID\":\"task-1\"", body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -799,6 +826,10 @@ public sealed class AppStoreApiTests {
                 return """
                     {"total":2,"items":[{"id":1,"name":"komga","appKey":"komga","appType":"website","appName":"Komga","version":"1.28.1","status":"Running","message":"","httpPort":25600,"httpsPort":0,"path":"/1panel/apps/komga/komga","canUpdate":false,"isEdit":false,"linkDB":false,"favorite":false,"createdAt":"2026-09-10T18:20:38Z","env":{"PANEL_APP_PORT_HTTP":"25600"}},{"id":2,"name":"uptime-kuma","appKey":"uptime-kuma","appType":"website","appName":"Uptime Kuma","version":"1.23.17","status":"Running","message":"","httpPort":9010,"httpsPort":0,"path":"/1panel/apps/uptime-kuma/uptime-kuma","canUpdate":true,"isEdit":false,"linkDB":false,"favorite":false,"createdAt":"0001-01-01T00:00:00Z","env":{}}]}
                     """;
+            }
+
+            if (path.Contains("logs/tasks/read", StringComparison.OrdinalIgnoreCase)) {
+                return """{"end":true,"path":"/tmp/task-1.log","total":1,"taskStatus":"Executing","lines":["2026/12/18 03:00:00 starting","2026/12/18 03:00:01 [==========] 100.00%"],"scope":"tail","totalLines":2}""";
             }
 
             if (path.Contains("logs/tasks/search", StringComparison.OrdinalIgnoreCase)) {

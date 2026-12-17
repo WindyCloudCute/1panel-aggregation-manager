@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace PanelFleet.Client.UnitTests.Ui;
@@ -8,8 +7,7 @@ namespace PanelFleet.Client.UnitTests.Ui;
 /// 设计令牌集中在 <c>wwwroot/app.css</c> 的 <c>:root</c>（该文件是令牌定义处，跳过）；
 /// 组件样式允许 <c>var(--token, #hex)</c> 回退写法，其余裸色值一律视为回归。
 /// </summary>
-public sealed class SourceHygieneTests
-{
+public sealed class SourceHygieneTests {
     private static readonly string WebRoot = Path.Combine(TestRepository.Root, "src", "PanelFleet.Web");
 
     private static readonly Regex VarFallback = new(
@@ -30,7 +28,6 @@ public sealed class SourceHygieneTests
     /// </summary>
     private static readonly HashSet<string> LegacyHardcodedColorFiles = new(StringComparer.OrdinalIgnoreCase)
     {
-        "src/PanelFleet.Web/Components/AppStore/AppTaskProgress.razor.css",
         "src/PanelFleet.Web/Components/AppStore/InstallAppForm.razor.css",
         "src/PanelFleet.Web/Components/AppStore/InstalledParamsEditor.razor.css",
         "src/PanelFleet.Web/Components/Cronjobs/CronjobForm.razor.css",
@@ -49,8 +46,7 @@ public sealed class SourceHygieneTests
     };
 
     [Fact]
-    public void SourceFiles_AreDiscovered()
-    {
+    public void SourceFiles_AreDiscovered() {
         Assert.True(Directory.Exists(WebRoot), $"未找到 Web 项目目录：{WebRoot}");
         var files = EnumerateSourceFiles();
         Assert.NotEmpty(files);
@@ -59,26 +55,21 @@ public sealed class SourceHygieneTests
     }
 
     [Fact]
-    public void NoHardcodedHexColors_OutsideTokenFallbacks()
-    {
+    public void NoHardcodedHexColors_OutsideTokenFallbacks() {
         var violations = new List<string>();
 
-        foreach (var file in EnumerateSourceFiles().Where(static file => IsStyleOrMarkup(file)))
-        {
+        foreach (var file in EnumerateSourceFiles().Where(static file => IsStyleOrMarkup(file))) {
             var relative = Relative(file);
-            if (LegacyHardcodedColorFiles.Contains(relative))
-            {
+            if (LegacyHardcodedColorFiles.Contains(relative)) {
                 continue;
             }
 
             var lines = File.ReadAllLines(file);
 
-            for (var index = 0; index < lines.Length; index++)
-            {
+            for (var index = 0; index < lines.Length; index++) {
                 var stripped = VarFallback.Replace(lines[index], string.Empty);
                 var match = HexColor.Match(stripped);
-                if (match.Success)
-                {
+                if (match.Success) {
                     violations.Add($"{relative}:{index + 1} 硬编码颜色 {match.Value}（应使用 var(--token) 或 var(--token, #hex) 回退）");
                 }
             }
@@ -90,24 +81,19 @@ public sealed class SourceHygieneTests
     }
 
     [Fact]
-    public void NoEmojiIcons_InUiSource()
-    {
+    public void NoEmojiIcons_InUiSource() {
         var violations = new List<string>();
 
-        foreach (var file in EnumerateSourceFiles())
-        {
+        foreach (var file in EnumerateSourceFiles()) {
             var text = File.ReadAllText(file);
             var line = 1;
-            for (var index = 0; index < text.Length; index++)
-            {
+            for (var index = 0; index < text.Length; index++) {
                 var current = text[index];
-                if (current == '\n')
-                {
+                if (current == '\n') {
                     line++;
                 }
 
-                if (!IsEmoji(text, index))
-                {
+                if (!IsEmoji(text, index)) {
                     continue;
                 }
 
@@ -123,17 +109,13 @@ public sealed class SourceHygieneTests
     }
 
     [Fact]
-    public void NoConsoleLogging_InUiSource()
-    {
+    public void NoConsoleLogging_InUiSource() {
         var violations = new List<string>();
 
-        foreach (var file in EnumerateSourceFiles())
-        {
+        foreach (var file in EnumerateSourceFiles()) {
             var lines = File.ReadAllLines(file);
-            for (var index = 0; index < lines.Length; index++)
-            {
-                if (ConsoleLog.IsMatch(lines[index]))
-                {
+            for (var index = 0; index < lines.Length; index++) {
+                if (ConsoleLog.IsMatch(lines[index])) {
                     violations.Add($"{Relative(file)}:{index + 1} 调试日志：{lines[index].Trim()}");
                 }
             }
@@ -144,20 +126,14 @@ public sealed class SourceHygieneTests
             "发现 console 调试日志：" + Environment.NewLine + string.Join(Environment.NewLine, violations));
     }
 
-    private static bool IsEmoji(string text, int index)
-    {
+    private static bool IsEmoji(string text, int index) {
         var current = text[index];
         int codePoint;
-        if (char.IsHighSurrogate(current) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
-        {
+        if (char.IsHighSurrogate(current) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])) {
             codePoint = char.ConvertToUtf32(current, text[index + 1]);
-        }
-        else if (char.IsSurrogate(current))
-        {
+        } else if (char.IsSurrogate(current)) {
             return false;
-        }
-        else
-        {
+        } else {
             codePoint = current;
         }
 
@@ -170,8 +146,7 @@ public sealed class SourceHygieneTests
                or 0x2757;
     }
 
-    private static bool IsStyleOrMarkup(string file)
-    {
+    private static bool IsStyleOrMarkup(string file) {
         var extension = Path.GetExtension(file);
         return extension.Equals(".razor", StringComparison.OrdinalIgnoreCase)
                || extension.Equals(".css", StringComparison.OrdinalIgnoreCase)
@@ -185,8 +160,7 @@ public sealed class SourceHygieneTests
     /// 约束：全局不再定义 .disk-*；组件自身样式必须给出 stretch/宽度/高度，避免再次被外部规则压扁。
     /// </summary>
     [Fact]
-    public void OverviewDiskBars_KeepLayoutGuards()
-    {
+    public void OverviewDiskBars_KeepLayoutGuards() {
         var appCss = File.ReadAllText(Path.Combine(WebRoot, "wwwroot", "app.css"));
         Assert.DoesNotContain(".disk-track", appCss, StringComparison.Ordinal);
         Assert.DoesNotContain(".disk-row-body", appCss, StringComparison.Ordinal);
@@ -198,36 +172,29 @@ public sealed class SourceHygieneTests
         Assert.Matches(@"\.disk-track\s*\{[^}]*width:\s*100%", cardCss);
     }
 
-    private static List<string> EnumerateSourceFiles()
-    {
+    private static List<string> EnumerateSourceFiles() {
         var results = new List<string>();
         Collect(WebRoot, results);
         return results;
     }
 
-    private static void Collect(string directory, List<string> results)
-    {
-        foreach (var file in Directory.EnumerateFiles(directory))
-        {
+    private static void Collect(string directory, List<string> results) {
+        foreach (var file in Directory.EnumerateFiles(directory)) {
             var name = Path.GetFileName(file);
-            if (name.Equals("app.css", StringComparison.OrdinalIgnoreCase))
-            {
+            if (name.Equals("app.css", StringComparison.OrdinalIgnoreCase)) {
                 // 设计令牌定义处（:root 变量），色值本就集中在这里。
                 continue;
             }
 
             var extension = Path.GetExtension(name);
-            if (extension is ".razor" or ".css" or ".js" or ".cs" or ".html")
-            {
+            if (extension is ".razor" or ".css" or ".js" or ".cs" or ".html") {
                 results.Add(file);
             }
         }
 
-        foreach (var sub in Directory.EnumerateDirectories(directory))
-        {
+        foreach (var sub in Directory.EnumerateDirectories(directory)) {
             var name = Path.GetFileName(sub);
-            if (name is "bin" or "obj" or "vendor" or "node_modules" or "lib")
-            {
+            if (name is "bin" or "obj" or "vendor" or "node_modules" or "lib") {
                 continue;
             }
 
