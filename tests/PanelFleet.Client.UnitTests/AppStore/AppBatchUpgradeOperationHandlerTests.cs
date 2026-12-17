@@ -179,7 +179,7 @@ public sealed class AppBatchUpgradeOperationHandlerTests {
     }
 
     [Fact]
-    public async Task Execute_AllowComposeOverwrite_SkipsPreflightAndAddsPlanWarning() {
+    public async Task Execute_LegacyAllowComposeOverwriteFlag_DoesNotBypassComposePreflight() {
         var node = AppStoreTestData.Node("node-a");
         var parameters = BatchParameters(
             Target(node, 3, "uptime-kuma", "1.24.0", 9001),
@@ -188,7 +188,30 @@ public sealed class AppBatchUpgradeOperationHandlerTests {
         var plan = await _handler.PlanAsync(
             AppStoreTestData.PlanContext([node], parameters, "app.batch_upgrade"),
             CancellationToken.None);
-        Assert.Contains(plan.Warnings, warning => warning.Contains("覆盖", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Warnings, warning => warning.Contains("允许覆盖", StringComparison.Ordinal));
+
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/params/3", MatchingComposeJson)
+            .Respond("apps/installed/params/4", CustomizedComposeJson)
+            .Respond("apps/installed/op", "{}");
+        var client = factory.Create(AppStoreTestData.Descriptor(node));
+        var step = await _handler.ExecuteAsync(
+            AppStoreTestData.NodeContext(node, parameters, client),
+            CancellationToken.None);
+
+        Assert.False(step.Success);
+        Assert.Contains("Compose 已自定义", step.Message, StringComparison.Ordinal);
+        Assert.Equal(2, factory.Calls.Count);
+        Assert.DoesNotContain(factory.Calls, call => call.Path == AppStoreRoutes.InstalledOperate);
+    }
+
+    [Fact]
+    public async Task Execute_ExplicitDockerCompose_SkipsPreflightAndPostsVerbatim() {
+        var node = AppStoreTestData.Node("node-a");
+        const string customCompose = "services:\n  app:\n    image: edited-image:1\n";
+        var parameters = BatchParameters(Target(node, 3, "uptime-kuma", "1.24.0", 9001));
+        var target = ((JsonArray) parameters["targets"]!)[0]!.AsObject();
+        target["dockerCompose"] = customCompose;
 
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/op", "{}");
         var client = factory.Create(AppStoreTestData.Descriptor(node));
@@ -197,11 +220,10 @@ public sealed class AppBatchUpgradeOperationHandlerTests {
             CancellationToken.None);
 
         Assert.True(step.Success);
-        Assert.Equal(2, factory.Calls.Count);
-        Assert.All(factory.Calls, call => {
-            Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
-            Assert.Equal("POST", call.Method);
-        });
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
+        var body = JsonNode.Parse(call.Body ?? "null")!;
+        Assert.Equal(customCompose, body["dockerCompose"]?.GetValue<string>());
     }
 
     [Fact]

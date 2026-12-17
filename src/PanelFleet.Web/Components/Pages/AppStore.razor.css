@@ -118,3 +118,200 @@ h3 {
     font-size: 14px;
     margin: 16px 0 8px;
 }
+
+.compose-upgrade-box {
+    margin: 12px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--panel) 82%, transparent);
+}
+
+.compose-upgrade-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.compose-upgrade-head .btn {
+    flex-shrink: 0;
+}
+
+.compose-yaml-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    margin: 4px 0 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+}
+
+.compose-diff-backdrop {
+    z-index: calc(var(--z-modal) + 1);
+}
+
+.compose-diff-modal {
+    width: min(1120px, 96vw);
+}
+
+.compose-diff-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 12px 0;
+}
+
+.compose-diff-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.compose-diff-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border-radius: 2px;
+    vertical-align: -1px;
+}
+
+.compose-diff-swatch.is-removed {
+    background: color-mix(in srgb, var(--error) 24%, transparent);
+}
+
+.compose-diff-swatch.is-added {
+    background: color-mix(in srgb, var(--success) 24%, transparent);
+}
+
+.compose-diff-summary {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.compose-diff-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.compose-diff-pane {
+    min-width: 0;
+}
+
+.compose-diff-pane h3 {
+    margin: 0 0 6px;
+}
+
+.compose-diff-view,
+.compose-diff-empty {
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    tab-size: 2;
+}
+
+.compose-diff-view {
+    padding: 10px 12px;
+    background: var(--panel);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.compose-diff-old {
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.compose-diff-empty {
+    padding: 12px;
+    color: var(--muted);
+}
+
+.compose-diff-line {
+    display: block;
+    min-height: 18px;
+    color: var(--muted);
+}
+
+.compose-diff-line.is-changed {
+    color: var(--text);
+}
+
+.compose-diff-old .compose-diff-line.is-changed {
+    margin: 0 -12px;
+    padding: 0 12px;
+    background: color-mix(in srgb, var(--error) 22%, transparent);
+}
+
+.compose-diff-highlight .compose-diff-line {
+    color: transparent;
+}
+
+.compose-diff-highlight .compose-diff-line.is-changed {
+    background: color-mix(in srgb, var(--success) 22%, transparent);
+}
+
+.compose-editor {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+}
+
+.compose-diff-highlight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+}
+
+.compose-diff-editor {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 260px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    caret-color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+    resize: vertical;
+    field-sizing: content;
+}
+
+.compose-diff-editor:focus {
+    box-shadow: none;
+}
+
+@media (max-width: 760px) {
+    .compose-diff-grid {
+        grid-template-columns: 1fr;
+    }
+}

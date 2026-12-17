@@ -6,8 +6,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.UnitTests.AppStore;
 
 /// <summary>应用商店只读服务单元测试（假 IPanelClientFactory + 假 INodeStore，不访问网络）。</summary>
-public sealed class AppStoreServiceTests
-{
+public sealed class AppStoreServiceTests {
     private const string SearchJson = """
         {"total":2,"items":[
           {"id":221,"name":"MySQL","key":"mysql","description":"Open Source Relational Database","type":"runtime","status":"","installed":false,"limit":0,"recommend":5,"gpuSupport":false,"batchInstallSupport":true,"tags":["Database"]},
@@ -46,8 +45,7 @@ public sealed class AppStoreServiceTests
         """;
 
     [Fact]
-    public async Task SearchAsync_MapsPage_AndSendsFilters()
-    {
+    public async Task SearchAsync_MapsPage_AndSendsFilters() {
         var factory = new RecordingPanelClientFactory().Respond("apps/search", SearchJson);
         var (service, node) = CreateService(factory);
 
@@ -81,8 +79,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetTagsAsync_MapsTags()
-    {
+    public async Task GetTagsAsync_MapsTags() {
         var factory = new RecordingPanelClientFactory().Respond("apps/tags", TagsJson);
         var (service, node) = CreateService(factory);
 
@@ -95,8 +92,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetDetailAsync_UsesAppInfoThenVersionDetail_AndMapsFormFields()
-    {
+    public async Task GetDetailAsync_UsesAppInfoThenVersionDetail_AndMapsFormFields() {
         var factory = new RecordingPanelClientFactory()
             .Respond("apps/detail/221/8.4.13/app", AppDetailJson)
             .Respond("apps/mysql", AppInfoJson);
@@ -133,8 +129,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task SearchInstalledAsync_MapsItems_AndSendsPaging()
-    {
+    public async Task SearchInstalledAsync_MapsItems_AndSendsPaging() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/search", InstalledSearchJson);
         var (service, node) = CreateService(factory);
 
@@ -161,8 +156,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetInstalledParamsAsync_MapsParams_AndFlagsSensitive()
-    {
+    public async Task GetInstalledParamsAsync_MapsParams_AndFlagsSensitive() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/params/1", InstalledParamsJson);
         var (service, node) = CreateService(factory);
 
@@ -178,8 +172,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetUpdateVersionsAsync_NullData_ReturnsEmpty()
-    {
+    public async Task GetUpdateVersionsAsync_NullData_ReturnsEmpty() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/update/versions", "null");
         var (service, node) = CreateService(factory);
 
@@ -190,8 +183,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetUpdateVersionsAsync_SortsAscending_NewestIsLast()
-    {
+    public async Task GetUpdateVersionsAsync_SortsAscending_NewestIsLast() {
         const string versionsJson = """
             [{"version":"1.10.0","detailId":31,"dockerCompose":""},{"version":"1.2.0","detailId":12,"dockerCompose":""},{"version":"1.9.1","detailId":19,"dockerCompose":""}]
             """;
@@ -205,8 +197,35 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetDeleteCheckAsync_NullData_ReturnsEmpty()
-    {
+    public async Task GetUpdateVersionsAsync_ForwardsSelectedVersion_AndMapsGeneratedCompose() {
+        const string versionsJson = """
+            [{"version":"1.24.0","detailId":9001,"dockerCompose":"services:\n  uptime-kuma:\n    image: louislam/uptime-kuma:1.24.0"}]
+            """;
+        var factory = new RecordingPanelClientFactory().Respond("apps/installed/update/versions", versionsJson);
+        var (service, node) = CreateService(factory);
+
+        var versions = await service.GetUpdateVersionsAsync(node.Id, 2, CancellationToken.None, "1.24.0");
+
+        var body = Assert.Single(factory.Calls).Body;
+        Assert.Contains("\"appInstallID\":2", body, StringComparison.Ordinal);
+        Assert.Contains("\"updateVersion\":\"1.24.0\"", body, StringComparison.Ordinal);
+        Assert.Equal(
+            "services:\n  uptime-kuma:\n    image: louislam/uptime-kuma:1.24.0",
+            Assert.Single(versions).DockerCompose);
+    }
+
+    [Fact]
+    public async Task GetUpdateVersionsAsync_WithoutSelectedVersion_DoesNotSendUpdateVersion() {
+        var factory = new RecordingPanelClientFactory().Respond("apps/installed/update/versions", "[]");
+        var (service, node) = CreateService(factory);
+
+        await service.GetUpdateVersionsAsync(node.Id, 2, CancellationToken.None);
+
+        Assert.DoesNotContain("updateVersion", Assert.Single(factory.Calls).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetDeleteCheckAsync_NullData_ReturnsEmpty() {
         var factory = new RecordingPanelClientFactory().Respond("apps/installed/delete/check/2", "null");
         var (service, node) = CreateService(factory);
 
@@ -216,8 +235,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task GetTaskStatusAsync_MapsTask_AndReturnsNullWhenMissing()
-    {
+    public async Task GetTaskStatusAsync_MapsTask_AndReturnsNullWhenMissing() {
         var factory = new RecordingPanelClientFactory().Respond("logs/tasks/search", TaskSearchJson);
         var (service, node) = CreateService(factory);
 
@@ -234,8 +252,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task UnknownNode_ThrowsNodeNotFound()
-    {
+    public async Task UnknownNode_ThrowsNodeNotFound() {
         var (service, _) = CreateService(new RecordingPanelClientFactory());
 
         await Assert.ThrowsAsync<NodeNotFoundException>(
@@ -243,8 +260,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task DisabledNode_ThrowsAppStoreException()
-    {
+    public async Task DisabledNode_ThrowsAppStoreException() {
         var node = AppStoreTestData.Node("disabled", enabled: false);
         var store = new AppStoreFakeNodeStore(node);
         var service = new AppStoreService(
@@ -259,8 +275,7 @@ public sealed class AppStoreServiceTests
     }
 
     [Fact]
-    public async Task PanelError_ThrowsAppStoreExceptionWithKind()
-    {
+    public async Task PanelError_ThrowsAppStoreExceptionWithKind() {
         var factory = new RecordingPanelClientFactory().Fail("apps/search", PanelErrorKind.Unauthorized);
         var (service, node) = CreateService(factory);
 
@@ -270,8 +285,7 @@ public sealed class AppStoreServiceTests
         Assert.Equal(PanelErrorKind.Unauthorized, exception.Error.Kind);
     }
 
-    private static (AppStoreService Service, Application.Models.NodeRecord Node) CreateService(RecordingPanelClientFactory factory)
-    {
+    private static (AppStoreService Service, Application.Models.NodeRecord Node) CreateService(RecordingPanelClientFactory factory) {
         var node = AppStoreTestData.Node();
         var service = new AppStoreService(
             new AppStoreFakeNodeStore(node),

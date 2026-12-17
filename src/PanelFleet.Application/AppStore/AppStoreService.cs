@@ -282,14 +282,20 @@ public sealed class AppStoreService {
     public Task<IReadOnlyList<AppUpdateVersion>> GetUpdateVersionsAsync(
         NodeId nodeId,
         long installId,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        string? updateVersion = null) =>
         WithClientAsync(
             nodeId,
             async client => {
+                // 1Panel 在指定 updateVersion 时会按该版本模板、应用当前环境变量和高级设置
+                // 生成 dockerCompose，用于升级前对比与二次编辑；不指定则只返回候选版本列表。
+                object body = string.IsNullOrWhiteSpace(updateVersion)
+                    ? new { appInstallID = installId }
+                    : new { appInstallID = installId, updateVersion = updateVersion.Trim() };
                 var result = await client
                     .PostAsync<List<AppUpdateVersionDto>>(
                         AppStoreRoutes.InstalledUpdateVersions,
-                        new { appInstallID = installId },
+                        body,
                         cancellationToken)
                     .ConfigureAwait(false);
                 return EnsureSuccess(result);
@@ -474,7 +480,8 @@ public sealed class AppStoreService {
         item.LinkDB,
         item.Favorite,
         ParseDate(item.CreatedAt),
-        ReadStringMap(item.Env));
+        ReadStringMap(item.Env),
+        Text(item.DockerCompose));
 
     private static IReadOnlyList<AppFormField> MapFormFields(List<AppFormFieldDto>? fields) {
         if (fields is null || fields.Count == 0) {

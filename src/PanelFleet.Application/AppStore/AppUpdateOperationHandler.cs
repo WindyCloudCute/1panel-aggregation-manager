@@ -27,10 +27,7 @@ public sealed class AppUpdateOperationHandler : IOperationHandler {
         };
 
         if (!string.IsNullOrWhiteSpace(arguments.DockerCompose)) {
-            warnings.Add("已提供自定义 docker-compose，将覆盖目标版本编排文件。");
-        }
-        else if (arguments.AllowComposeOverwrite) {
-            warnings.Add("已允许在检测到自定义 Docker Compose 时用目标版本模板覆盖（原自定义内容不会保留）。");
+            warnings.Add("已提供自定义 docker-compose，本次升级将使用该内容覆盖目标版本编排文件。");
         }
 
         var summary =
@@ -51,33 +48,6 @@ public sealed class AppUpdateOperationHandler : IOperationHandler {
         var arguments = AppStoreOperationParameters.ReadUpdate(context.Parameters);
         var display = arguments.Name ?? $"应用 #{AppStoreOperationSupport.FormatInstallId(arguments.InstallId)}";
         var targetId = AppStoreOperationSupport.FormatInstallId(arguments.InstallId);
-
-        // 1Panel 的默认升级会按目标模板重渲染 Compose。未征得用户明确同意时，
-        // 先读取已安装配置确认不会丢掉自定义内容；失败/无法验证则 fail closed。
-        if (string.IsNullOrWhiteSpace(arguments.DockerCompose) && !arguments.AllowComposeOverwrite) {
-            var check = await AppUpgradeComposeGuard
-                .InspectAsync(context.Client, arguments.InstallId, cancellationToken)
-                .ConfigureAwait(false);
-            if (!check.IsSafeToUpgrade) {
-                var message = AppUpgradeComposeGuard.DescribeBlocked(display, check);
-                var blockedDetail = new JsonObject {
-                    ["installId"] = arguments.InstallId,
-                    ["detailId"] = arguments.DetailId,
-                    ["version"] = arguments.Version,
-                    ["blocked"] = "compose_review_required"
-                };
-                return new OperationStepResult(
-                    context.Node.Id,
-                    context.Node.Name,
-                    false,
-                    message,
-                    null,
-                    blockedDetail.ToJsonString(),
-                    new PanelError(PanelErrorKind.Protocol, message),
-                    TimeSpan.Zero,
-                    targetId);
-            }
-        }
 
         var taskId = Guid.NewGuid().ToString();
 

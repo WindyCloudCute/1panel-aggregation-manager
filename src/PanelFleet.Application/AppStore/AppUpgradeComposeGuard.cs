@@ -10,7 +10,7 @@ public sealed record AppComposeCheckResult(AppComposeStatus Status, string? Fail
 
 /// <summary>
 /// 1Panel 默认升级会用目标版本模板重渲染 Compose，仅保留少量运行字段；
-/// 因此未显式传入 <c>dockerCompose</c> 时必须在提交升级前检查是否会覆盖用户自定义内容。
+/// 批量升级无法逐个展示对比和编辑，因此未显式传入 <c>dockerCompose</c> 时先检查是否会覆盖用户自定义内容。
 /// </summary>
 public static class AppUpgradeComposeGuard {
     public static async Task<AppComposeCheckResult> InspectAsync(
@@ -34,17 +34,17 @@ public static class AppUpgradeComposeGuard {
             null);
     }
 
-    /// <summary>给执行结果/界面显示的阻止原因；未显式允许覆盖时调用。</summary>
+    /// <summary>给执行结果/界面显示的阻止原因；引导用户改用可查看对比并编辑 Compose 的单应用升级。</summary>
     public static string DescribeBlocked(string displayName, AppComposeCheckResult check) => check.Status switch {
         AppComposeStatus.Customized =>
-            $"检测到「{displayName}」的 Docker Compose 已自定义，继续升级会覆盖这些修改。"
-            + "请确认风险并勾选“允许覆盖自定义 Compose”后重试。",
+            $"检测到「{displayName}」的 Docker Compose 已自定义，批量升级会覆盖这些修改。"
+            + "请取消勾选该应用，改用单应用升级查看 Compose 对比并编辑后再提交。",
         AppComposeStatus.Unavailable when !string.IsNullOrWhiteSpace(check.FailureDetail) =>
-            $"无法确认「{displayName}」的 Docker Compose 是否自定义（{check.FailureDetail}）。"
-            + "为避免误覆盖已阻止升级；确认风险并勾选“允许覆盖自定义 Compose”后可继续。",
+            $"无法确认「{displayName}」的 Docker Compose 是否自定义（{check.FailureDetail}），批量升级已阻止。"
+            + "请取消勾选该应用，改用单应用升级查看 Compose 对比后再提交。",
         AppComposeStatus.Unavailable =>
-            $"无法确认「{displayName}」的 Docker Compose 是否自定义（1Panel 未返回升级模板或内容无法解析）。"
-            + "为避免误覆盖已阻止升级；确认风险并勾选“允许覆盖自定义 Compose”后可继续。",
+            $"无法确认「{displayName}」的 Docker Compose 是否自定义（1Panel 未返回升级模板或内容无法解析），批量升级已阻止。"
+            + "请取消勾选该应用，改用单应用升级查看 Compose 对比后再提交。",
         _ => string.Empty
     };
 }

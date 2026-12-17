@@ -50,10 +50,6 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler {
             "不支持自动回滚；升级后请检查应用状态与业务可用性。",
             "批量升级按节点顺序串行执行，任一应用失败会停止后续所有升级。"
         };
-        if (arguments.AllowComposeOverwrite) {
-            warnings.Add("已允许在检测到自定义 Docker Compose 时用目标版本模板覆盖（原自定义内容不会保留）。");
-        }
-
         var title = distinctApps > 1
             ? $"批量升级应用（{distinctApps} 个）"
             : $"升级应用 {Display(arguments.Targets[0])}";
@@ -95,38 +91,37 @@ public sealed class AppBatchUpgradeOperationHandler : IOperationHandler {
         }
 
         // 同一节点所有目标先完成只读预检，再提交第一个升级请求；
-        // 任一目标检测到自定义 Compose（或无法验证）且未显式允许时，整批不产生任何写操作。
-        if (!arguments.AllowComposeOverwrite) {
-            foreach (var target in targets) {
-                if (!string.IsNullOrWhiteSpace(target.DockerCompose)) {
-                    continue;
-                }
-
-                var check = await AppUpgradeComposeGuard
-                    .InspectAsync(context.Client, target.InstallId, cancellationToken)
-                    .ConfigureAwait(false);
-                if (check.IsSafeToUpgrade) {
-                    continue;
-                }
-
-                var blockedMessage = AppUpgradeComposeGuard.DescribeBlocked(Display(target), check);
-                var blockedDetail = new JsonObject {
-                    ["installId"] = target.InstallId,
-                    ["version"] = target.Version,
-                    ["detailId"] = target.DetailId,
-                    ["blocked"] = "compose_review_required"
-                };
-                return new OperationStepResult(
-                    context.Node.Id,
-                    context.Node.Name,
-                    false,
-                    blockedMessage,
-                    null,
-                    blockedDetail.ToJsonString(),
-                    new PanelError(PanelErrorKind.Protocol, blockedMessage),
-                    TimeSpan.Zero,
-                    AppStoreOperationSupport.FormatInstallId(target.InstallId));
+        // 任一默认升级目标检测到自定义 Compose（或无法验证）时，整批不产生任何写操作。
+        // 批量界面不提供直接覆盖的旁路：自定义 Compose 需要进入单应用升级查看对比并编辑后提交。
+        foreach (var target in targets) {
+            if (!string.IsNullOrWhiteSpace(target.DockerCompose)) {
+                continue;
             }
+
+            var check = await AppUpgradeComposeGuard
+                .InspectAsync(context.Client, target.InstallId, cancellationToken)
+                .ConfigureAwait(false);
+            if (check.IsSafeToUpgrade) {
+                continue;
+            }
+
+            var blockedMessage = AppUpgradeComposeGuard.DescribeBlocked(Display(target), check);
+            var blockedDetail = new JsonObject {
+                ["installId"] = target.InstallId,
+                ["version"] = target.Version,
+                ["detailId"] = target.DetailId,
+                ["blocked"] = "compose_review_required"
+            };
+            return new OperationStepResult(
+                context.Node.Id,
+                context.Node.Name,
+                false,
+                blockedMessage,
+                null,
+                blockedDetail.ToJsonString(),
+                new PanelError(PanelErrorKind.Protocol, blockedMessage),
+                TimeSpan.Zero,
+                AppStoreOperationSupport.FormatInstallId(target.InstallId));
         }
 
         var taskIds = new List<string>(targets.Length);

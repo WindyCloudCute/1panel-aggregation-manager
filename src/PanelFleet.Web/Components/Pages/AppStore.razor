@@ -1,6 +1,8 @@
 @page "/appstore"
 @attribute [Authorize]
 @using System.Text.Json.Nodes
+@using System.Net
+@using System.Text
 @using PanelFleet.Application.AppStore
 @using PanelFleet.Web.Components.AppStore
 @inject INodeService NodeService
@@ -259,9 +261,6 @@ else
                         <label class="checkbox-inline"><input type="checkbox" @bind="_upgradeBackup" /><span>升级前备份</span></label>
                         <label class="checkbox-inline"><input type="checkbox" @bind="_upgradePullImage" /><span>拉取新镜像</span></label>
                         <label class="checkbox-inline"><input type="checkbox" @bind="_upgradeDeleteImage" /><span>删除旧镜像</span></label>
-                        <label class="checkbox-inline" title="默认会阻止检测到自定义 Compose 的升级；仅在确认可丢弃自定义编排时勾选。">
-                            <input type="checkbox" @bind="_upgradeAllowComposeOverwrite" /><span>允许覆盖自定义 Compose</span>
-                        </label>
                         <button type="button" class="btn btn-primary" @onclick="StartBatchUpgradeAsync" disabled="@(_busy || UpgradeSelectedCount == 0)">
                             批量升级
                         </button>
@@ -272,6 +271,7 @@ else
                         汇总所有启用节点的可升级应用（跨节点只读聚合）；勾选后可一次提交批量升级。
                         执行时按节点顺序串行升级，任一应用失败即停止，不自动重试、不回滚。
                         「无可用版本」的行不可勾选——通常是 1Panel 没有返回升级版本，可点「刷新可升级」重试。
+                        检测到自定义或无法验证 Compose 的应用会阻止批量升级，请取消勾选后逐个打开升级窗口查看对比并编辑。
                     </p>
 
                     @if (!string.IsNullOrWhiteSpace(_upgradeTabError))
@@ -514,7 +514,7 @@ else
             {
                 <div class="form-row">
                     <label class="form-label">目标版本</label>
-                    <select @bind="_upgradeVersionKey">
+                    <select @bind="_upgradeVersionKey" @bind:after="LoadUpgradeComposeForSelectedVersionAsync">
                         @foreach (var version in _upgradeVersions)
                         {
                             <option value="@VersionKey(version)">@version.Version（detailId @version.DetailId）</option>
@@ -530,15 +530,55 @@ else
                 <div class="form-row checkbox-row">
                     <label class="checkbox-inline"><input type="checkbox" @bind="_upgradeDeleteImage" /><span>升级后删除旧镜像</span></label>
                 </div>
-                <div class="form-row checkbox-row">
-                    <label class="checkbox-inline" title="默认会阻止检测到自定义 Compose 的升级；仅在确认可丢弃自定义编排时勾选。">
-                        <input type="checkbox" @bind="_upgradeAllowComposeOverwrite" /><span>允许覆盖自定义 Compose</span>
-                    </label>
+                <div class="compose-upgrade-box">
+                    <div class="compose-upgrade-head">
+                        <div>
+                            <strong>Compose 配置</strong>
+                            <div class="muted small">
+                                升级会替换 docker-compose.yml。请先查看当前版本与目标版本的差异，可按需直接编辑目标版本。
+                            </div>
+                        </div>
+                        <button type="button" class="btn" @onclick="OpenUpgradeDiff"
+                                disabled="@(_upgradeComposeLoading || _busy)">
+                            查看对比
+                        </button>
+                    </div>
+                    @if (_upgradeComposeLoading)
+                    {
+                        <p class="muted small">正在生成目标版本的 Compose 预览…</p>
+                    }
+                    else
+                    {
+                        @if (!string.IsNullOrWhiteSpace(_upgradeComposeError))
+                        {
+                            <div class="alert alert-warn">@_upgradeComposeError</div>
+                        }
+                        <div class="form-row checkbox-row">
+                            <label class="checkbox-inline">
+                                <input type="checkbox" @bind="_upgradeUseCustomCompose" @bind:after="OnUpgradeComposeModeChanged"
+                                       disabled="@(_busy || _upgradeComposeLoading)" />
+                                <span>使用自定义 docker-compose.yml</span>
+                            </label>
+                        </div>
+                        @if (_upgradeUseCustomCompose)
+                        {
+                            <textarea class="compose-yaml-input"
+                                      @bind="_upgradeNewCompose"
+                                      @bind:event="oninput"
+                                      @bind:after="RefreshUpgradeDiff"
+                                      rows="@UpgradeComposeEditorRows"
+                                      spellcheck="false"
+                                      aria-label="自定义 docker-compose.yml"></textarea>
+                            <p class="muted small">将按下方内容提交；如要恢复 1Panel 生成的默认版本，请取消勾选。</p>
+                        }
+                        else
+                        {
+                            <p class="muted small">
+                                当前将使用 1Panel 为目标版本生成的默认 Compose；点击「查看对比」可在保留当前配置的基础上编辑。
+                            </p>
+                        }
+                    }
                 </div>
-                <p class="muted small">
-                    升级前会检查已安装应用的 Compose 是否偏离当前版本模板；检测到自定义或无法验证时会默认阻止升级，
-                    只有确认可丢弃自定义编排后才请勾选上面的选项。
-                </p>
                 <div class="alert alert-warn">升级会重建容器，可能短暂中断服务；不支持自动回滚。</div>
             }
             @if (!string.IsNullOrWhiteSpace(_upgradeError))
@@ -547,9 +587,70 @@ else
             }
             <div class="modal-actions">
                 <button type="button" class="btn" @onclick="CloseUpgrade" disabled="@_busy">取消</button>
-                <button type="button" class="btn btn-primary" @onclick="StartUpgradeAsync" disabled="@(_busy || _upgradeVersions.Count == 0)">
+                <button type="button" class="btn btn-primary" @onclick="StartUpgradeAsync"
+                        disabled="@(_busy || _upgradeVersions.Count == 0 || _upgradeComposeLoading)">
                     预览升级
                 </button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_upgradeDiffOpen && _upgradeTarget is not null)
+{
+    <div class="modal-backdrop compose-diff-backdrop" @onclick="CloseUpgradeDiff">
+        <div class="modal appstore-modal appstore-modal-wide compose-diff-modal" @onclick:stopPropagation="true">
+            <h2>Compose 文件对比</h2>
+            <p class="muted small">
+                @_upgradeTarget.Name · @(_upgradeNodeName ?? NodeNameOf(_upgradeTarget))
+                · 目标版本 @(SelectedUpgradeVersion?.Version ?? "—")
+                · 1Panel 会按目标版本模板合并当前环境变量与高级设置生成下面的目标版本
+            </p>
+            <div class="compose-diff-toolbar">
+                <div class="compose-diff-legend">
+                    <span><i class="compose-diff-swatch is-removed"></i>仅当前版本</span>
+                    <span><i class="compose-diff-swatch is-added"></i>仅目标版本</span>
+                </div>
+                <span class="compose-diff-summary">@UpgradeDiffSummary</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_upgradeComposeError))
+            {
+                <div class="alert alert-warn">@_upgradeComposeError</div>
+            }
+            <div class="compose-diff-grid">
+                <section class="compose-diff-pane">
+                    <h3>当前版本（只读）</h3>
+                    @if (string.IsNullOrWhiteSpace(_upgradeOldCompose))
+                    {
+                        <div class="compose-diff-empty">未读取到当前版本的 docker-compose.yml。</div>
+                    }
+                    else
+                    {
+                        <div class="compose-diff-view compose-diff-old">@((MarkupString)RenderUpgradeComposeSide(oldSide: true))</div>
+                    }
+                </section>
+                <section class="compose-diff-pane">
+                    <h3>目标版本（可编辑）</h3>
+                    <div class="compose-editor">
+                        <div class="compose-diff-view compose-diff-highlight" aria-hidden="true">@((MarkupString)RenderUpgradeComposeSide(oldSide: false))</div>
+                        <textarea class="compose-diff-editor"
+                                  @bind="_upgradeNewCompose"
+                                  @bind:event="oninput"
+                                  @bind:after="RefreshUpgradeDiff"
+                                  spellcheck="false"
+                                  rows="@UpgradeComposeEditorRows"
+                                  aria-label="目标版本 docker-compose.yml"></textarea>
+                    </div>
+                </section>
+            </div>
+            <p class="muted small">
+                左侧红色为不属于目标版本的行，右侧绿色为相对当前版本新增的行；内容一致的行不高亮。修改右侧 YAML 后对比与统计会实时更新。
+                选择「使用自定义版本」后，本次升级会直接提交右侧内容；选择「使用默认版本」则使用 1Panel 为目标版本生成的版本。
+            </p>
+            <div class="modal-actions">
+                <button type="button" class="btn" @onclick="CloseUpgradeDiff" disabled="@_busy">返回</button>
+                <button type="button" class="btn" @onclick="UseDefaultUpgradeCompose" disabled="@(_busy || _upgradeComposeLoading)">使用默认版本</button>
+                <button type="button" class="btn btn-primary" @onclick="UseCustomUpgradeCompose" disabled="@(_busy || _upgradeComposeLoading)">使用自定义版本</button>
             </div>
         </div>
     </div>
@@ -730,7 +831,15 @@ else
     private bool _upgradeBackup = true;
     private bool _upgradePullImage = true;
     private bool _upgradeDeleteImage;
-    private bool _upgradeAllowComposeOverwrite;
+    private string? _upgradeOldCompose;
+    private string? _upgradeDefaultCompose;
+    private string? _upgradeNewCompose;
+    private bool _upgradeUseCustomCompose;
+    private bool _upgradeComposeLoading;
+    private string? _upgradeComposeError;
+    private bool _upgradeDiffOpen;
+    private AppComposeDiffResult _upgradeDiff = new([]);
+    private int _upgradeComposeRequest;
     private string? _upgradeComposeBlock;
 
     private bool _upgradeTabLoading;
@@ -1523,22 +1632,32 @@ else
             return;
         }
 
+        var openRequest = ++_upgradeComposeRequest;
         _upgradeNodeId = nodeId;
         _upgradeNodeName = nodeName ?? NodeNameOf(nodeId.Value);
         _upgradeTarget = app;
         _upgradeVersions = [];
         _upgradeVersionKey = null;
         _upgradeError = null;
+        _upgradeLoading = false;
         _upgradeBackup = true;
         _upgradePullImage = true;
         _upgradeDeleteImage = false;
-        _upgradeAllowComposeOverwrite = false;
         _upgradeComposeBlock = null;
+        _upgradeOldCompose = app.DockerCompose;
+        _upgradeDefaultCompose = null;
+        _upgradeNewCompose = null;
+        _upgradeUseCustomCompose = false;
+        _upgradeComposeLoading = false;
+        _upgradeComposeError = null;
+        _upgradeDiffOpen = false;
+        _upgradeDiff = new([]);
 
         if (knownLatest is not null)
         {
             _upgradeVersions = [knownLatest];
             _upgradeVersionKey = VersionKey(knownLatest);
+            await LoadUpgradeComposeAsync(knownLatest);
             return;
         }
 
@@ -1546,6 +1665,11 @@ else
         try
         {
             _upgradeVersions = await Store.GetUpdateVersionsAsync(new NodeId(nodeId.Value), app.Id, default);
+            if (openRequest != _upgradeComposeRequest || _upgradeTarget != app)
+            {
+                return;
+            }
+
             _upgradeVersionKey = _upgradeVersions.LastOrDefault() is { } latest ? VersionKey(latest) : null;
             if (_upgradeVersions.Count == 0)
             {
@@ -1557,11 +1681,22 @@ else
         }
         catch (Exception exception)
         {
-            _upgradeError = "查询升级版本失败：" + exception.Message;
+            if (openRequest == _upgradeComposeRequest)
+            {
+                _upgradeError = "查询升级版本失败：" + exception.Message;
+            }
         }
         finally
         {
-            _upgradeLoading = false;
+            if (openRequest == _upgradeComposeRequest)
+            {
+                _upgradeLoading = false;
+            }
+        }
+
+        if (openRequest == _upgradeComposeRequest && _upgradeTarget == app && SelectedUpgradeVersion is { } selected)
+        {
+            await LoadUpgradeComposeAsync(selected);
         }
     }
 
@@ -1571,7 +1706,6 @@ else
         _upgradeTabLoading = true;
         _upgradeTabError = null;
         _upgradeComposeBlock = null;
-        _upgradeAllowComposeOverwrite = false;
         var rows = new List<AppUpgradeCandidate>();
         var nodeErrors = new List<string>();
         try
@@ -1653,33 +1787,37 @@ else
         }
 
         _upgradeComposeBlock = null;
-        if (!_upgradeAllowComposeOverwrite) {
-            var blocked = new List<string>();
-            foreach (var row in rows) {
-                try {
-                    var config = await Store.GetInstalledParamsAsync(new NodeId(row.NodeId), row.App.Id, default);
-                    var status = AppComposeInspector.Compare(config.DockerCompose, config.RawCompose);
-                    if (status == AppComposeStatus.MatchesTemplate) {
-                        continue;
-                    }
+        var blocked = new List<string>();
+        foreach (var row in rows)
+        {
+            try
+            {
+                var config = await Store.GetInstalledParamsAsync(new NodeId(row.NodeId), row.App.Id, default);
+                var status = AppComposeInspector.Compare(config.DockerCompose, config.RawCompose);
+                if (status == AppComposeStatus.MatchesTemplate)
+                {
+                    continue;
+                }
 
-                    blocked.Add(
-                        $"{row.NodeName} · {row.App.Name}："
-                        + (status == AppComposeStatus.Customized ? "检测到自定义 Compose" : "无法验证 Compose 是否自定义"));
-                }
-                catch (OperationCanceledException) {
-                    return;
-                }
-                catch (Exception) {
-                    blocked.Add($"{row.NodeName} · {row.App.Name}：读取 Compose 配置失败，无法确认是否会被覆盖");
-                }
+                blocked.Add(
+                    $"{row.NodeName} · {row.App.Name}："
+                    + (status == AppComposeStatus.Customized ? "检测到自定义 Compose" : "无法验证 Compose 是否自定义"));
             }
-
-            if (blocked.Count > 0) {
-                _upgradeComposeBlock = "已阻止批量升级：" + string.Join("；", blocked)
-                    + "。继续会覆盖自定义编排；请确认风险并勾选工具栏上的“允许覆盖自定义 Compose”后再试。";
+            catch (OperationCanceledException)
+            {
                 return;
             }
+            catch (Exception)
+            {
+                blocked.Add($"{row.NodeName} · {row.App.Name}：读取 Compose 配置失败，无法确认是否会被覆盖");
+            }
+        }
+
+        if (blocked.Count > 0)
+        {
+            _upgradeComposeBlock = "已阻止批量升级：" + string.Join("；", blocked)
+                + "。批量升级不会直接覆盖；请取消勾选这些应用，逐个点击「升级」查看当前与目标版本的 Compose 对比并编辑后再提交。";
+            return;
         }
 
         var nodeIds = EnabledNodes
@@ -1705,7 +1843,6 @@ else
             ["backup"] = _upgradeBackup,
             ["pullImage"] = _upgradePullImage,
             ["deleteImage"] = _upgradeDeleteImage,
-            ["allowComposeOverwrite"] = _upgradeAllowComposeOverwrite,
             ["targets"] = targets
         };
 
@@ -1723,8 +1860,16 @@ else
         _upgradeNodeId = null;
         _upgradeNodeName = null;
         _upgradeError = null;
-        _upgradeAllowComposeOverwrite = false;
         _upgradeComposeBlock = null;
+        _upgradeComposeRequest++;
+        _upgradeComposeLoading = false;
+        _upgradeComposeError = null;
+        _upgradeUseCustomCompose = false;
+        _upgradeDiffOpen = false;
+        _upgradeOldCompose = null;
+        _upgradeDefaultCompose = null;
+        _upgradeNewCompose = null;
+        _upgradeDiff = new([]);
     }
 
     private async Task StartUpgradeAsync()
@@ -1734,26 +1879,18 @@ else
             return;
         }
 
-        if (!_upgradeAllowComposeOverwrite) {
-            try {
-                var config = await Store.GetInstalledParamsAsync(new NodeId(upgradeNodeId), target.Id, default);
-                var status = AppComposeInspector.Compare(config.DockerCompose, config.RawCompose);
-                if (status != AppComposeStatus.MatchesTemplate) {
-                    _upgradeError = AppUpgradeComposeGuard.DescribeBlocked(target.Name, new AppComposeCheckResult(status, null));
-                    return;
-                }
-            }
-            catch (OperationCanceledException) {
-                return;
-            }
-            catch (Exception exception) {
-                _upgradeError = AppUpgradeComposeGuard.DescribeBlocked(
-                    target.Name,
-                    new AppComposeCheckResult(AppComposeStatus.Unavailable, exception.Message));
-                return;
-            }
+        if (_upgradeComposeLoading)
+        {
+            return;
         }
 
+        if (_upgradeUseCustomCompose && string.IsNullOrWhiteSpace(_upgradeNewCompose))
+        {
+            _upgradeError = "自定义 docker-compose.yml 不能为空；如要使用 1Panel 默认版本，请取消勾选「使用自定义 docker-compose.yml」。";
+            return;
+        }
+
+        _upgradeError = null;
         var parameters = new JsonObject
         {
             ["installId"] = target.Id,
@@ -1762,15 +1899,223 @@ else
             ["version"] = version.Version,
             ["backup"] = _upgradeBackup,
             ["pullImage"] = _upgradePullImage,
-            ["deleteImage"] = _upgradeDeleteImage,
-            ["allowComposeOverwrite"] = _upgradeAllowComposeOverwrite
+            ["deleteImage"] = _upgradeDeleteImage
         };
+        if (_upgradeUseCustomCompose)
+        {
+            parameters["dockerCompose"] = _upgradeNewCompose;
+        }
 
         await PreviewAsync("app.update", parameters, new[] { upgradeNodeId });
         if (_preview is not null)
         {
             _upgradeTarget = null;
         }
+    }
+
+    private async Task LoadUpgradeComposeForSelectedVersionAsync()
+    {
+        if (SelectedUpgradeVersion is { } version)
+        {
+            await LoadUpgradeComposeAsync(version);
+        }
+    }
+
+    /// <summary>
+    /// 1Panel 原版流程：先取目标版本的默认 Compose（按当前环境变量/高级设置渲染），
+    /// 再让用户在差异窗口中对比当前值并按需编辑；提交时未自定义就交给 1Panel 重新生成默认版本。
+    /// </summary>
+    private async Task LoadUpgradeComposeAsync(AppUpdateVersion version)
+    {
+        if (_upgradeNodeId is not { } nodeId || _upgradeTarget is not { } target)
+        {
+            return;
+        }
+
+        var request = ++_upgradeComposeRequest;
+        _upgradeComposeLoading = true;
+        _upgradeComposeError = null;
+        _upgradeError = null;
+        _upgradeUseCustomCompose = false;
+        _upgradeDiffOpen = false;
+        _upgradeDefaultCompose = null;
+        _upgradeNewCompose = null;
+        _upgradeDiff = new([]);
+
+        try
+        {
+            if (_upgradeOldCompose is null)
+            {
+                try
+                {
+                    var config = await Store.GetInstalledParamsAsync(new NodeId(nodeId), target.Id, default);
+                    if (request != _upgradeComposeRequest)
+                    {
+                        return;
+                    }
+
+                    _upgradeOldCompose = config.DockerCompose ?? string.Empty;
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception exception)
+                {
+                    if (request != _upgradeComposeRequest)
+                    {
+                        return;
+                    }
+
+                    _upgradeOldCompose = target.DockerCompose ?? string.Empty;
+                    if (string.IsNullOrEmpty(_upgradeOldCompose))
+                    {
+                        _upgradeComposeError = "读取当前 Compose 失败：" + exception.Message;
+                    }
+                }
+            }
+
+            var versions = await Store.GetUpdateVersionsAsync(new NodeId(nodeId), target.Id, default, version.Version);
+            if (request != _upgradeComposeRequest)
+            {
+                return;
+            }
+
+            var fresh = versions.FirstOrDefault(item => item.DetailId == version.DetailId)
+                ?? versions.FirstOrDefault(item => string.Equals(item.Version, version.Version, StringComparison.Ordinal));
+            var compose = fresh?.DockerCompose;
+            if (string.IsNullOrWhiteSpace(compose))
+            {
+                compose = version.DockerCompose;
+            }
+
+            _upgradeDefaultCompose = compose ?? string.Empty;
+            _upgradeNewCompose = _upgradeDefaultCompose;
+            RefreshUpgradeDiff();
+            if (string.IsNullOrWhiteSpace(_upgradeDefaultCompose))
+            {
+                var prefix = string.IsNullOrWhiteSpace(_upgradeComposeError) ? string.Empty : _upgradeComposeError + " ";
+                _upgradeComposeError = prefix
+                    + "1Panel 未返回目标版本的 Compose 预览；仍可直接使用默认版本升级，或勾选自定义后手动填写 docker-compose.yml。";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            if (request == _upgradeComposeRequest)
+            {
+                _upgradeComposeError = "读取目标版本 Compose 失败：" + exception.Message;
+            }
+        }
+        finally
+        {
+            if (request == _upgradeComposeRequest)
+            {
+                _upgradeComposeLoading = false;
+            }
+        }
+    }
+
+    private void OpenUpgradeDiff()
+    {
+        if (_upgradeComposeLoading || _busy)
+        {
+            return;
+        }
+
+        RefreshUpgradeDiff();
+        _upgradeDiffOpen = true;
+    }
+
+    private void CloseUpgradeDiff() => _upgradeDiffOpen = false;
+
+    private void RefreshUpgradeDiff()
+    {
+        _upgradeDiff = AppComposeDiff.Compare(_upgradeOldCompose, _upgradeNewCompose);
+    }
+
+    private void OnUpgradeComposeModeChanged()
+    {
+        if (!_upgradeUseCustomCompose)
+        {
+            _upgradeNewCompose = _upgradeDefaultCompose ?? string.Empty;
+            RefreshUpgradeDiff();
+        }
+
+        _upgradeError = null;
+    }
+
+    private void UseDefaultUpgradeCompose()
+    {
+        _upgradeNewCompose = _upgradeDefaultCompose ?? string.Empty;
+        _upgradeUseCustomCompose = false;
+        _upgradeDiffOpen = false;
+        _upgradeError = null;
+        RefreshUpgradeDiff();
+    }
+
+    private void UseCustomUpgradeCompose()
+    {
+        if (string.IsNullOrWhiteSpace(_upgradeNewCompose))
+        {
+            _upgradeComposeError = "自定义 docker-compose.yml 不能为空。";
+            return;
+        }
+
+        _upgradeUseCustomCompose = true;
+        _upgradeDiffOpen = false;
+        _upgradeComposeError = null;
+        _upgradeError = null;
+        RefreshUpgradeDiff();
+    }
+
+    private int UpgradeComposeEditorRows
+    {
+        get
+        {
+            var lines = (_upgradeNewCompose ?? string.Empty).Count(character => character == '\n') + 1;
+            return Math.Clamp(lines, 12, 400);
+        }
+    }
+
+    private string UpgradeDiffSummary
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(_upgradeOldCompose) && string.IsNullOrWhiteSpace(_upgradeNewCompose))
+            {
+                return "暂无可对比的 Compose 内容";
+            }
+
+            return _upgradeDiff.HasChanges
+                ? $"+{_upgradeDiff.AddedCount} 行 / -{_upgradeDiff.RemovedCount} 行"
+                : "两侧内容一致";
+        }
+    }
+
+    /// <summary>给差异窗口输出按行 HTML（已编码）；旧侧标出将被移除的行，新侧叠在编辑器下面标出新增行。</summary>
+    private string RenderUpgradeComposeSide(bool oldSide)
+    {
+        var builder = new StringBuilder();
+        foreach (var line in _upgradeDiff.Lines)
+        {
+            var text = oldSide ? line.OldText : line.NewText;
+            if (text is null)
+            {
+                continue;
+            }
+
+            var changed = oldSide
+                ? line.Kind == AppComposeDiffLineKind.Removed
+                : line.Kind == AppComposeDiffLineKind.Added;
+            builder.Append(changed ? "<span class=\"compose-diff-line is-changed\">" : "<span class=\"compose-diff-line\">");
+            builder.Append(WebUtility.HtmlEncode(text));
+            builder.Append("</span>");
+        }
+
+        return builder.ToString();
     }
 
     private async Task OpenUninstallAsync(InstalledAppItem app)

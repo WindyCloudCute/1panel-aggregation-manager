@@ -43,8 +43,7 @@ public sealed record AppUpdateArguments(
     bool Backup,
     bool PullImage,
     bool DeleteImage,
-    string? DockerCompose,
-    bool AllowComposeOverwrite = false);
+    string? DockerCompose);
 
 /// <summary>批量升级中的单个应用目标。</summary>
 public sealed record AppBatchUpgradeTarget(
@@ -60,8 +59,7 @@ public sealed record AppBatchUpgradeArguments(
     bool Backup,
     bool PullImage,
     bool DeleteImage,
-    IReadOnlyList<AppBatchUpgradeTarget> Targets,
-    bool AllowComposeOverwrite = false);
+    IReadOnlyList<AppBatchUpgradeTarget> Targets);
 
 /// <summary>应用配置修改参数。</summary>
 public sealed record AppParamsUpdateArguments(
@@ -175,8 +173,7 @@ public static class AppStoreOperationParameters {
             parameters.GetBoolean("backup", fallback: true),
             parameters.GetBoolean("pullImage", fallback: true),
             parameters.GetBoolean("deleteImage"),
-            Trimmed(parameters.GetString("dockerCompose")),
-            parameters.GetBoolean("allowComposeOverwrite"));
+            parameters.GetString("dockerCompose"));
     }
 
     /// <summary>解析并校验批量升级参数。</summary>
@@ -221,7 +218,7 @@ public static class AppStoreOperationParameters {
                 NodeString(target, "name"),
                 version,
                 detailId,
-                NodeString(target, "dockerCompose")));
+                RawNodeString(target, "dockerCompose")));
         }
 
         if (targets.Count == 0) {
@@ -232,8 +229,7 @@ public static class AppStoreOperationParameters {
             parameters.GetBoolean("backup", fallback: true),
             parameters.GetBoolean("pullImage", fallback: true),
             parameters.GetBoolean("deleteImage"),
-            targets,
-            parameters.GetBoolean("allowComposeOverwrite"));
+            targets);
     }
 
     /// <summary>解析并校验配置修改参数。</summary>
@@ -307,6 +303,9 @@ public static class AppStoreOperationParameters {
 
         return null;
     }
+
+    private static string? RawNodeString(JsonObject node, string name) =>
+        node[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static long? NodeInt64(JsonObject node, string name) {
         if (node[name] is not JsonValue value) {

@@ -68,14 +68,44 @@ public sealed class UiRegressionTests {
     }
 
     [Fact]
-    public void AppStore_ComposeGuard_RequiresExplicitOverwritePermission() {
+    public void AppStore_UpgradeDialog_OffersComposeComparisonAndEditing() {
         var source = ReadWebFile("Components", "Pages", "AppStore.razor");
 
-        Assert.Contains("允许覆盖自定义 Compose", source, StringComparison.Ordinal);
-        Assert.Contains("_upgradeAllowComposeOverwrite", source, StringComparison.Ordinal);
+        Assert.Contains("@bind:after=\"LoadUpgradeComposeForSelectedVersionAsync\"", source, StringComparison.Ordinal);
+        Assert.Contains("查看对比", source, StringComparison.Ordinal);
+        Assert.Contains("使用自定义 docker-compose.yml", source, StringComparison.Ordinal);
+        Assert.Contains("Compose 文件对比", source, StringComparison.Ordinal);
+        Assert.Contains("使用默认版本", source, StringComparison.Ordinal);
+        Assert.Contains("使用自定义版本", source, StringComparison.Ordinal);
+        Assert.Contains("AppComposeDiff.Compare(_upgradeOldCompose, _upgradeNewCompose)", source, StringComparison.Ordinal);
+        Assert.Contains("parameters[\"dockerCompose\"] = _upgradeNewCompose", source, StringComparison.Ordinal);
+        Assert.Contains("GetUpdateVersionsAsync(new NodeId(nodeId), target.Id, default, version.Version)", source, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("允许覆盖自定义 Compose", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("_upgradeAllowComposeOverwrite", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("allowComposeOverwrite", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AppStore_BatchUpgrade_BlocksCustomComposeWithoutOverwriteBypass() {
+        var source = ReadWebFile("Components", "Pages", "AppStore.razor");
+
         Assert.Contains("AppComposeInspector.Compare(config.DockerCompose, config.RawCompose)", source, StringComparison.Ordinal);
-        Assert.Contains("AppUpgradeComposeGuard.DescribeBlocked", source, StringComparison.Ordinal);
-        Assert.Contains("[\"allowComposeOverwrite\"] = _upgradeAllowComposeOverwrite", source, StringComparison.Ordinal);
+        Assert.Contains("批量升级不会直接覆盖", source, StringComparison.Ordinal);
+        Assert.Contains("请取消勾选这些应用，逐个点击「升级」查看当前与目标版本的 Compose 对比并编辑后再提交", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AppStore_ComposeDiff_UsesOverlayHighlightAndRealTextarea() {
+        var source = ReadWebFile("Components", "Pages", "AppStore.razor");
+        var css = ReadWebFile("Components", "Pages", "AppStore.razor.css");
+
+        Assert.Contains("class=\"compose-diff-view compose-diff-highlight\" aria-hidden=\"true\"", source, StringComparison.Ordinal);
+        Assert.Contains("@((MarkupString)RenderUpgradeComposeSide(oldSide: false))", source, StringComparison.Ordinal);
+        Assert.Contains("class=\"compose-diff-editor\"", source, StringComparison.Ordinal);
+        Assert.Contains("field-sizing: content", css, StringComparison.Ordinal);
+        Assert.Contains("white-space: pre-wrap", css, StringComparison.Ordinal);
+        Assert.Contains("pointer-events: none", css, StringComparison.Ordinal);
     }
 
     [Fact]

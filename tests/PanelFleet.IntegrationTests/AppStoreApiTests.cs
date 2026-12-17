@@ -226,7 +226,7 @@ public sealed class AppStoreApiTests {
     }
 
     [Fact]
-    public async Task BatchUpgrade_ExplicitComposeOverwrite_SkipsGuardAndSubmitsAll() {
+    public async Task BatchUpgrade_LegacyAllowComposeOverwrite_StillBlocksCustomCompose() {
         var panel = new AppStoreFakePanelClientFactory();
         panel.UseCustomCompose("node-a");
         using var factory = CreateFactory(panel);
@@ -255,12 +255,13 @@ public sealed class AppStoreApiTests {
             cookie,
             HttpStatusCode.OK);
 
-        Assert.Equal("Succeeded", execution.RootElement.GetProperty("status").GetString());
+        Assert.Equal("Failed", execution.RootElement.GetProperty("status").GetString());
         var steps = execution.RootElement.GetProperty("steps");
         Assert.Equal(1, steps.GetArrayLength());
-        Assert.True(steps[0].GetProperty("success").GetBoolean());
-        Assert.Equal(2, panel.CallsForPath("apps/installed/op"));
-        Assert.Equal(0, panel.CallsForPath("apps/installed/params/"));
+        Assert.False(steps[0].GetProperty("success").GetBoolean());
+        Assert.Contains("Docker Compose 已自定义", steps[0].GetProperty("message").GetString(), StringComparison.Ordinal);
+        Assert.Equal(0, panel.CallsForPath("apps/installed/op"));
+        Assert.Equal(1, panel.CallsForPath("apps/installed/params/1"));
     }
 
     [Fact]
@@ -491,6 +492,24 @@ public sealed class AppStoreApiTests {
 
         var resources = await store.GetDeleteCheckAsync(new NodeId(nodeId), 1, default);
         Assert.Empty(resources);
+    }
+
+    [Fact]
+    public async Task AppStore_UpdateVersionsEndpoint_ForwardsSelectedVersion_AndReturnsCompose() {
+        var panel = new AppStoreFakePanelClientFactory();
+        using var factory = CreateFactory(panel);
+        using var client = factory.CreateAdminClient();
+        var (token, cookie) = await GetCsrfAsync(client);
+        var nodeId = await CreateNodeAsync(client, token, cookie, "versions-node");
+
+        var response = await client.GetAsync(
+            $"/api/appstore/installed/1/update-versions?nodeId={nodeId:D}&updateVersion=1.29.0");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"detailId\":9001", json, StringComparison.Ordinal);
+        Assert.Contains("\"dockerCompose\":\"services: {}\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"updateVersion\":\"1.29.0\"", panel.LastBody("apps/installed/update/versions"), StringComparison.Ordinal);
     }
 
     [Fact]

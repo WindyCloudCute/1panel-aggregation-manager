@@ -1,5 +1,3 @@
-using PanelFleet.Client;
-
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用商店搜索条件。分页与过滤语义对齐 1Panel <c>POST apps/search</c>。</summary>
@@ -47,8 +45,7 @@ public sealed record AppFormField(
     bool Multiple,
     bool Random,
     string? Rule,
-    IReadOnlyList<AppFormOption> Options)
-{
+    IReadOnlyList<AppFormOption> Options) {
     /// <summary>按 1Panel 表单约定：<c>password</c>/<c>select</c>/<c>number</c>/<c>text</c>/<c>switch</c> 等。</summary>
     public bool IsSensitive => string.Equals(Type, "password", StringComparison.OrdinalIgnoreCase);
 }
@@ -96,7 +93,8 @@ public sealed record InstalledAppItem(
     bool LinkDB,
     bool Favorite,
     DateTimeOffset? CreatedAt,
-    IReadOnlyDictionary<string, string> Env);
+    IReadOnlyDictionary<string, string> Env,
+    string? DockerCompose = null);
 
 /// <summary>已安装应用列表页。</summary>
 public sealed record InstalledAppPage(IReadOnlyList<InstalledAppItem> Items, int Total, int Page, int PageSize);
@@ -126,8 +124,7 @@ public sealed record InstalledParam(
     bool Required,
     bool Multiple,
     string? Rule,
-    IReadOnlyList<AppFormOption> Options)
-{
+    IReadOnlyList<AppFormOption> Options) {
     /// <summary>密码等敏感值：界面默认隐藏，审计只记录键名。</summary>
     public bool IsSensitive => string.Equals(Type, "password", StringComparison.OrdinalIgnoreCase);
 }
@@ -168,8 +165,7 @@ public sealed record AppTaskStatus(
     string? ErrorMessage,
     string? CurrentStep,
     DateTimeOffset? CreatedAt,
-    DateTimeOffset? FinishedAt)
-{
+    DateTimeOffset? FinishedAt) {
     /// <summary>任务是否仍在执行（1Panel 状态：Executing/Waiting）。</summary>
     public bool IsExecuting =>
         string.Equals(Status, "Executing", StringComparison.OrdinalIgnoreCase)

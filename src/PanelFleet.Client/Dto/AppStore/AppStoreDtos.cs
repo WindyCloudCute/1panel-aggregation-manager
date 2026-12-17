@@ -7,8 +7,7 @@ namespace PanelFleet.Client.Dto.AppStore;
 // 日期等易变字段统一用 string，由应用层按需解析，避免 1Panel 版本差异导致反序列化失败。
 
 /// <summary>应用商店搜索项（<c>POST api/v2/apps/search</c>）。</summary>
-public sealed class AppStoreItemDto
-{
+public sealed class AppStoreItemDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -38,8 +37,7 @@ public sealed class AppStoreItemDto
 }
 
 /// <summary>应用信息（<c>GET api/v2/apps/{key}</c>），含版本列表。</summary>
-public sealed class AppInfoDto
-{
+public sealed class AppInfoDto {
     public long Id { get; set; }
 
     public string? Key { get; set; }
@@ -87,8 +85,7 @@ public sealed class AppInfoDto
 }
 
 /// <summary>应用商店标签。</summary>
-public sealed class AppTagDto
-{
+public sealed class AppTagDto {
     public long Id { get; set; }
 
     public string? Key { get; set; }
@@ -102,8 +99,7 @@ public sealed class AppTagDto
 }
 
 /// <summary>应用版本详情（<c>GET api/v2/apps/detail/{appId}/{version}/app</c>）。</summary>
-public sealed class AppDetailDto
-{
+public sealed class AppDetailDto {
     public long Id { get; set; }
 
     public long AppId { get; set; }
@@ -131,8 +127,7 @@ public sealed class AppDetailDto
 }
 
 /// <summary>应用安装参数表单（<c>params.formFields</c>）。</summary>
-public sealed class AppParamsDto
-{
+public sealed class AppParamsDto {
     public List<AppFormFieldDto>? FormFields { get; set; }
 
     [JsonExtensionData]
@@ -140,8 +135,7 @@ public sealed class AppParamsDto
 }
 
 /// <summary>安装参数表单字段（端口、密码、下拉选项等）。</summary>
-public sealed class AppFormFieldDto
-{
+public sealed class AppFormFieldDto {
     public string? Type { get; set; }
 
     public string? LabelZh { get; set; }
@@ -173,8 +167,7 @@ public sealed class AppFormFieldDto
 }
 
 /// <summary>下拉/多选参数的候选项。</summary>
-public sealed class AppFormValueDto
-{
+public sealed class AppFormValueDto {
     public string? Label { get; set; }
 
     public string? Value { get; set; }
@@ -184,8 +177,7 @@ public sealed class AppFormValueDto
 }
 
 /// <summary>已安装应用列表项（<c>POST api/v2/apps/installed/search</c>）。</summary>
-public sealed class InstalledAppItemDto
-{
+public sealed class InstalledAppItemDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -214,6 +206,9 @@ public sealed class InstalledAppItemDto
 
     public string? WebUI { get; set; }
 
+    /// <summary>1Panel 在已安装列表（含更新检查）返回的当前 docker-compose.yml 内容。</summary>
+    public string? DockerCompose { get; set; }
+
     public string? CreatedAt { get; set; }
 
     public bool CanUpdate { get; set; }
@@ -231,8 +226,7 @@ public sealed class InstalledAppItemDto
 }
 
 /// <summary>已安装应用详情（<c>GET api/v2/apps/installed/info/{id}</c>）。注意 <c>HttpPort</c> 首字母大写。</summary>
-public sealed class InstalledAppInfoDto
-{
+public sealed class InstalledAppInfoDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -260,8 +254,7 @@ public sealed class InstalledAppInfoDto
 }
 
 /// <summary>已安装应用参数（<c>GET api/v2/apps/installed/params/{id}</c>）。</summary>
-public sealed class InstalledAppConfigDto
-{
+public sealed class InstalledAppConfigDto {
     public List<InstalledParamDto>? Params { get; set; }
 
     public string? RawCompose { get; set; }
@@ -301,8 +294,7 @@ public sealed class InstalledAppConfigDto
 }
 
 /// <summary>已安装应用的单个参数项（值可能是字符串/数字/布尔，统一用 JsonElement）。</summary>
-public sealed class InstalledParamDto
-{
+public sealed class InstalledParamDto {
     public JsonElement? Value { get; set; }
 
     public bool? Edit { get; set; }
@@ -330,8 +322,7 @@ public sealed class InstalledParamDto
 }
 
 /// <summary>应用可升级版本（<c>POST api/v2/apps/installed/update/versions</c>）。</summary>
-public sealed class AppUpdateVersionDto
-{
+public sealed class AppUpdateVersionDto {
     public string? Version { get; set; }
 
     public long DetailId { get; set; }
@@ -343,8 +334,7 @@ public sealed class AppUpdateVersionDto
 }
 
 /// <summary>卸载前关联资源项（<c>GET api/v2/apps/installed/delete/check/{id}</c>）。</summary>
-public sealed class AppInstallResourceDto
-{
+public sealed class AppInstallResourceDto {
     public string? Type { get; set; }
 
     public string? Name { get; set; }
@@ -354,8 +344,7 @@ public sealed class AppInstallResourceDto
 }
 
 /// <summary>1Panel 异步任务（<c>POST api/v2/logs/tasks/search</c>）。</summary>
-public sealed class PanelTaskDto
-{
+public sealed class PanelTaskDto {
     public string? Id { get; set; }
 
     public string? Name { get; set; }
@@ -383,8 +372,7 @@ public sealed class PanelTaskDto
 }
 
 /// <summary>应用商店同步状态（<c>GET api/v2/apps/checkupdate</c>）。</summary>
-public sealed class AppUpdateCheckDto
-{
+public sealed class AppUpdateCheckDto {
     public bool CanUpdate { get; set; }
 
     public bool IsSyncing { get; set; }

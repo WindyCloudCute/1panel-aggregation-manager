@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using PanelFleet.Application.AppStore;
 using PanelFleet.Application.Operations;
 using PanelFleet.Domain.Model;
@@ -189,64 +190,45 @@ public sealed class AppStoreOperationHandlerTests {
         Assert.Contains("1.24.0", plan.Summary, StringComparison.Ordinal);
 
         var factory = new RecordingPanelClientFactory()
-            .Respond("apps/installed/op", "{}")
-            .Respond("apps/installed/params/", MatchingComposeJson);
+            .Respond("apps/installed/op", "{}");
         var client = factory.Create(AppStoreTestData.Descriptor(node));
         var step = await _update.ExecuteAsync(
             AppStoreTestData.NodeContext(node, updateParameters, client),
             CancellationToken.None);
 
         Assert.True(step.Success);
-        Assert.Equal(2, factory.Calls.Count);
-        Assert.Equal("GET", factory.Calls[0].Method);
-        var body = Assert.Single(factory.Calls, call => call.Path == AppStoreRoutes.InstalledOperate).Body;
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
+        Assert.Equal("POST", call.Method);
+        var body = call.Body;
         Assert.NotNull(body);
         Assert.Contains("\"operate\":\"upgrade\"", body, StringComparison.Ordinal);
         Assert.Contains("\"detailId\":9001", body, StringComparison.Ordinal);
         Assert.Contains("\"pullImage\":false", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("dockerCompose", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("allowComposeOverwrite", body, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Update_CustomCompose_IsBlockedBeforePosting() {
+    public async Task Update_CustomCompose_IsPostedVerbatim_WithoutPreflightOrOverrideFlag() {
         var node = AppStoreTestData.Node();
-        var parameters = new System.Text.Json.Nodes.JsonObject {
-            ["installId"] = 3,
-            ["name"] = "uptime-kuma",
-            ["detailId"] = 9001,
-            ["version"] = "1.24.0"
-        };
-        var factory = new RecordingPanelClientFactory()
-            .Respond("apps/installed/params/", CustomizedComposeJson)
-            .Respond("apps/installed/op", "{}");
-        var client = factory.Create(AppStoreTestData.Descriptor(node));
-
-        var step = await _update.ExecuteAsync(
-            AppStoreTestData.NodeContext(node, parameters, client),
-            CancellationToken.None);
-
-        Assert.False(step.Success);
-        Assert.Contains("Compose 已自定义", step.Message, StringComparison.Ordinal);
-        Assert.Equal(PanelErrorKind.Protocol, step.Error?.Kind);
-        Assert.DoesNotContain(factory.Calls, call => call.Path == AppStoreRoutes.InstalledOperate);
-    }
-
-    [Fact]
-    public async Task Update_AllowComposeOverwrite_SkipsConfigReadAndPosts() {
-        var node = AppStoreTestData.Node();
+        const string customCompose = "services:\n  app:\n    image: custom-image:1\n    environment:\n      APP_MODE: custom\n";
         var parameters = new System.Text.Json.Nodes.JsonObject {
             ["installId"] = 3,
             ["name"] = "uptime-kuma",
             ["detailId"] = 9001,
             ["version"] = "1.24.0",
-            ["allowComposeOverwrite"] = true
+            ["dockerCompose"] = customCompose
         };
         var plan = await _update.PlanAsync(
             AppStoreTestData.PlanContext([node], parameters),
             CancellationToken.None);
-        Assert.Contains(plan.Warnings, warning => warning.Contains("覆盖", StringComparison.Ordinal));
+        Assert.Contains(plan.Warnings, warning => warning.Contains("自定义 docker-compose", StringComparison.Ordinal));
 
-        var factory = new RecordingPanelClientFactory().Respond("apps/installed/op", "{}");
+        var factory = new RecordingPanelClientFactory()
+            .Respond("apps/installed/op", "{}");
         var client = factory.Create(AppStoreTestData.Descriptor(node));
+
         var step = await _update.ExecuteAsync(
             AppStoreTestData.NodeContext(node, parameters, client),
             CancellationToken.None);
@@ -255,6 +237,10 @@ public sealed class AppStoreOperationHandlerTests {
         var call = Assert.Single(factory.Calls);
         Assert.Equal(AppStoreRoutes.InstalledOperate, call.Path);
         Assert.Equal("POST", call.Method);
+        var body = JsonNode.Parse(call.Body ?? "null")!;
+        Assert.Equal("upgrade", body["operate"]?.GetValue<string>());
+        Assert.Equal(customCompose, body["dockerCompose"]?.GetValue<string>());
+        Assert.Null(body["allowComposeOverwrite"]);
     }
 
     [Fact]
@@ -346,6 +332,4 @@ public sealed class AppStoreOperationHandlerTests {
         ["restartPolicy"] = "always"
     };
 
-    private const string MatchingComposeJson = """{"rawCompose":"services:\n  app:\n    image: new-image","dockerCompose":"services:\n  app:\n    image: old-image"}""";
-    private const string CustomizedComposeJson = """{"rawCompose":"services:\n  app:\n    image: new-image","dockerCompose":"services:\n  app:\n    image: old-image\n    environment:\n      APP_MODE: custom"}""";
 }
