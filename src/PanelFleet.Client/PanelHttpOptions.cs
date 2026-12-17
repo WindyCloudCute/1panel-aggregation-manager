@@ -1,8 +1,7 @@
 namespace PanelFleet.Client;
 
 /// <summary>节点 HTTP 客户端参数。</summary>
-public sealed class PanelHttpOptions
-{
+public sealed class PanelHttpOptions {
     /// <summary>单次调用预算（秒）。默认 8 秒。</summary>
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(8);
 

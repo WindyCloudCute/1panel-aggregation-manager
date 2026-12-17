@@ -8,16 +8,14 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Resources;
 
 /// <summary>网站列表/详情。</summary>
-public sealed class WebsiteResourceLoader : ResourceLoaderBase
-{
+public sealed class WebsiteResourceLoader : ResourceLoaderBase {
     public override ResourceKind Kind => ResourceKind.Websites;
 
     public override async Task<NodeResourceResult> LoadAsync(
         IPanelClient client,
         NodeRecord node,
         ResourceOptions options,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var warnings = new List<string>();
         var rows = new List<ResourceRow>();
@@ -30,8 +28,7 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
             .PostAsync<List<GroupItemDto>>(ResourceRoutes.GroupsSearch, new { }, cancellationToken)
             .ConfigureAwait(false);
 
-        if (groupsResult.Error is not null)
-        {
+        if (groupsResult.Error is not null) {
             warnings.Add($"无法读取网站分组（{groupsResult.Error.Message}），已按「未分组」展示。");
         }
 
@@ -39,8 +36,7 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
             .Where(group => string.Equals(group.Type, "website", StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
-        if (websiteGroups.Length == 0)
-        {
+        if (websiteGroups.Length == 0) {
             var result = await SearchAsync<WebsiteItemDto>(
                 client,
                 ResourceRoutes.WebsitesSearch,
@@ -48,8 +44,7 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
                 new { page = 1, pageSize = options.PerNodeLimit, orderBy = "primary_domain", order = "descending" },
                 cancellationToken).ConfigureAwait(false);
 
-            if (result.Error is not null)
-            {
+            if (result.Error is not null) {
                 return Failed(node, Kind, result.Error, DateTimeOffset.UtcNow, stopwatch);
             }
 
@@ -58,25 +53,20 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
             rows.AddRange(items
                 .Take(options.PerNodeLimit)
                 .Select(item => WebsiteRow(node, item, groupName: null)));
-        }
-        else
-        {
-            foreach (var group in websiteGroups)
-            {
+        } else {
+            foreach (var group in websiteGroups) {
                 var groupName = ResolveGroupName(group);
                 var result = await SearchAsync<WebsiteItemDto>(
                     client,
                     ResourceRoutes.WebsitesSearch,
-                    new
-                    {
+                    new {
                         page = 1,
                         pageSize = options.PerNodeLimit,
                         orderBy = "created_at",
                         order = "descending",
                         websiteGroupId = group.Id
                     },
-                    new
-                    {
+                    new {
                         page = 1,
                         pageSize = options.PerNodeLimit,
                         orderBy = "primary_domain",
@@ -85,8 +75,7 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
                     },
                     cancellationToken).ConfigureAwait(false);
 
-                if (result.Error is not null)
-                {
+                if (result.Error is not null) {
                     warnings.Add($"{groupName} 分组网站列表失败：{result.Error.Message}");
                     continue;
                 }
@@ -97,16 +86,14 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
                     .Take(options.PerNodeLimit)
                     .Select(item => WebsiteRow(node, item, groupName)));
 
-                if (rows.Count >= options.PerNodeLimit)
-                {
+                if (rows.Count >= options.PerNodeLimit) {
                     truncated = true;
                     break;
                 }
             }
         }
 
-        if (rows.Count > options.PerNodeLimit)
-        {
+        if (rows.Count > options.PerNodeLimit) {
             truncated = true;
             rows = rows.Take(options.PerNodeLimit).ToList();
         }
@@ -149,10 +136,8 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
         IPanelClient client,
         NodeRecord node,
         string sourceId,
-        CancellationToken cancellationToken)
-    {
-        if (!long.TryParse(sourceId, out var id))
-        {
+        CancellationToken cancellationToken) {
+        if (!long.TryParse(sourceId, out var id)) {
             return DetailError(node, sourceId, new PanelError(PanelErrorKind.Validation, "网站 id 非法。"));
         }
 
@@ -163,8 +148,7 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
             : DetailOk(node, sourceId, result.Data);
     }
 
-    private ResourceDetail DetailOk(NodeRecord node, string sourceId, JsonElement element)
-    {
+    private ResourceDetail DetailOk(NodeRecord node, string sourceId, JsonElement element) {
         var fields = ResourceFieldMapper.Flatten(element);
         var name = fields.TryGetValue("primaryDomain", out var domain) && !string.IsNullOrWhiteSpace(domain)
             ? domain
@@ -177,16 +161,14 @@ public sealed class WebsiteResourceLoader : ResourceLoaderBase
 }
 
 /// <summary>已安装应用列表/详情。</summary>
-public sealed class AppResourceLoader : ResourceLoaderBase
-{
+public sealed class AppResourceLoader : ResourceLoaderBase {
     public override ResourceKind Kind => ResourceKind.Apps;
 
     public override async Task<NodeResourceResult> LoadAsync(
         IPanelClient client,
         NodeRecord node,
         ResourceOptions options,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var result = await SearchAsync<AppInstalledItemDto>(
             client,
@@ -195,8 +177,7 @@ public sealed class AppResourceLoader : ResourceLoaderBase
             fallbackBody: null,
             cancellationToken).ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return Failed(node, Kind, result.Error, DateTimeOffset.UtcNow, stopwatch);
         }
 
@@ -227,10 +208,8 @@ public sealed class AppResourceLoader : ResourceLoaderBase
         IPanelClient client,
         NodeRecord node,
         string sourceId,
-        CancellationToken cancellationToken)
-    {
-        if (!long.TryParse(sourceId, out var id))
-        {
+        CancellationToken cancellationToken) {
+        if (!long.TryParse(sourceId, out var id)) {
             return DetailError(node, sourceId, new PanelError(PanelErrorKind.Validation, "应用 id 非法。"));
         }
 
@@ -241,8 +220,7 @@ public sealed class AppResourceLoader : ResourceLoaderBase
             : DetailOk(node, sourceId, result.Data);
     }
 
-    private ResourceDetail DetailOk(NodeRecord node, string sourceId, JsonElement element)
-    {
+    private ResourceDetail DetailOk(NodeRecord node, string sourceId, JsonElement element) {
         var fields = ResourceFieldMapper.Flatten(element);
         var name = fields.TryGetValue("name", out var appName) && !string.IsNullOrWhiteSpace(appName)
             ? appName

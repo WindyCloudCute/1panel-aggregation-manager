@@ -4,11 +4,9 @@ using PanelFleet.Application.Overview;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-public sealed class OverviewBroadcasterTests
-{
+public sealed class OverviewBroadcasterTests {
     [Fact]
-    public async Task MultipleSubscribers_ReceiveEvents_AndDisposeUnsubscribes()
-    {
+    public async Task MultipleSubscribers_ReceiveEvents_AndDisposeUnsubscribes() {
         var broadcaster = new OverviewBroadcaster();
         var first = broadcaster.Subscribe();
         var second = broadcaster.Subscribe();
@@ -28,16 +26,12 @@ public sealed class OverviewBroadcasterTests
         Assert.True(await ReadAsync(second));
     }
 
-    private static async Task<bool> ReadAsync(IOverviewSubscription subscription, int timeoutMs = 2000)
-    {
+    private static async Task<bool> ReadAsync(IOverviewSubscription subscription, int timeoutMs = 2000) {
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs));
-        try
-        {
+        try {
             await using var enumerator = subscription.Events.GetAsyncEnumerator(cts.Token);
             return await enumerator.MoveNextAsync();
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             return false;
         }
     }

@@ -1,13 +1,11 @@
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Resources;
 using PanelFleet.Client;
-using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.Abstractions;
 
 /// <summary>单类资源的采集器（每个节点一次调用一个实例）。</summary>
-public interface IResourceLoader
-{
+public interface IResourceLoader {
     ResourceKind Kind { get; }
 
     Task<NodeResourceResult> LoadAsync(

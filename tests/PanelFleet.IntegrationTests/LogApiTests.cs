@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Logs;
 using PanelFleet.Client;
 using PanelFleet.Client.Dto;
@@ -17,11 +16,9 @@ namespace PanelFleet.IntegrationTests;
 /// 自建假 IPanelClientFactory / IContainerLogClientFactory（不改共享假面板类，不访问真实节点）。
 /// 覆盖页面渲染、401、查询参数契约、过滤与行数上限、节点错误隔离。
 /// </summary>
-public sealed class LogApiTests
-{
+public sealed class LogApiTests {
     [Fact]
-    public async Task LogsPage_RendersForAdmin()
-    {
+    public async Task LogsPage_RendersForAdmin() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -34,8 +31,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task LogsPage_AcceptsContainerQueryContract()
-    {
+    public async Task LogsPage_AcceptsContainerQueryContract() {
         var panels = new ScriptedLogPanelClientFactory();
         var containers = new FakeLogContainerClientFactory();
         using var factory = CreateFactory(panels, containers);
@@ -53,8 +49,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_Unauthenticated_Returns401()
-    {
+    public async Task Api_Unauthenticated_Returns401() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateClient();
@@ -65,16 +60,14 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_PanelScope_ReturnsEntriesAndAppliesLimit()
-    {
+    public async Task Api_PanelScope_ReturnsEntriesAndAppliesLimit() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
         var nodeId = await CreateNodeAsync(client, token, cookie, "node-a");
         var script = panels.Script("node-a");
-        for (var index = 0; index < 5; index++)
-        {
+        for (var index = 0; index < 5; index++) {
             script.OperationItems.Add(Operation("操作 " + index));
         }
 
@@ -94,8 +87,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_SystemScope_AppliesKeywordFilter_AndIsolatesNodeFailure()
-    {
+    public async Task Api_SystemScope_AppliesKeywordFilter_AndIsolatesNodeFailure() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -123,8 +115,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_ContainerScope_ReturnsDockerLines()
-    {
+    public async Task Api_ContainerScope_ReturnsDockerLines() {
         var panels = new ScriptedLogPanelClientFactory();
         var containers = new FakeLogContainerClientFactory();
         using var factory = CreateFactory(panels, containers);
@@ -144,8 +135,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_WebsiteScope_ResolvesDomainThenReadsLog()
-    {
+    public async Task Api_WebsiteScope_ResolvesDomainThenReadsLog() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -166,8 +156,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_InvalidScope_Returns400()
-    {
+    public async Task Api_InvalidScope_Returns400() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -178,8 +167,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_ContainerWithoutContainer_Returns400()
-    {
+    public async Task Api_ContainerWithoutContainer_Returns400() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -192,8 +180,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_UnknownNode_Returns404()
-    {
+    public async Task Api_UnknownNode_Returns404() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -204,8 +191,7 @@ public sealed class LogApiTests
     }
 
     [Fact]
-    public async Task Api_Filters_ReturnsSystemServices()
-    {
+    public async Task Api_Filters_ReturnsSystemServices() {
         var panels = new ScriptedLogPanelClientFactory();
         using var factory = CreateFactory(panels, new FakeLogContainerClientFactory());
         using var client = factory.CreateAdminClient();
@@ -226,18 +212,14 @@ public sealed class LogApiTests
 
     private static PanelFleetWebApplicationFactory CreateFactory(
         ScriptedLogPanelClientFactory panels,
-        FakeLogContainerClientFactory containers)
-    {
-        return new PanelFleetWebApplicationFactory
-        {
-            AdditionalServices = services =>
-            {
+        FakeLogContainerClientFactory containers) {
+        return new PanelFleetWebApplicationFactory {
+            AdditionalServices = services => {
                 services.RemoveAll<IPanelClientFactory>();
                 services.AddSingleton<IPanelClientFactory>(panels);
                 services.RemoveAll<IContainerLogClientFactory>();
                 services.AddSingleton<IContainerLogClientFactory>(containers);
-                services.AddLogModule(options =>
-                {
+                services.AddLogModule(options => {
                     options.NodeTimeoutSeconds = 5;
                     options.BudgetSeconds = 10;
                 });
@@ -245,8 +227,7 @@ public sealed class LogApiTests
         };
     }
 
-    private static PanelOperationLogDto Operation(string detail) => new()
-    {
+    private static PanelOperationLogDto Operation(string detail) => new() {
         Id = Random.Shared.NextInt64(1, 10_000),
         Source = "settings",
         User = "admin",
@@ -260,8 +241,7 @@ public sealed class LogApiTests
         CreatedAt = DateTimeOffset.UtcNow
     };
 
-    private static SystemLogItemDto System(string message, string service) => new()
-    {
+    private static SystemLogItemDto System(string message, string service) => new() {
         Time = "2026-11-17 07:00:00",
         Priority = "6",
         Service = service,
@@ -272,13 +252,11 @@ public sealed class LogApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -301,11 +279,9 @@ public sealed class LogApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -314,8 +290,7 @@ public sealed class LogApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -334,8 +309,7 @@ public sealed class LogApiTests
     }
 
     /// <summary>按节点名脚本化的假 1Panel 客户端工厂（只用于集成测试）。</summary>
-    private sealed class ScriptedLogPanelClientFactory : IPanelClientFactory
-    {
+    private sealed class ScriptedLogPanelClientFactory : IPanelClientFactory {
         private readonly ConcurrentDictionary<string, LogPanelScript> _scripts =
             new(StringComparer.OrdinalIgnoreCase);
 
@@ -344,8 +318,7 @@ public sealed class LogApiTests
 
         public IPanelClient Create(NodeDescriptor node) => new FakePanelClient(Script(node.Name));
 
-        private sealed class FakePanelClient : IPanelClient
-        {
+        private sealed class FakePanelClient : IPanelClient {
             private readonly LogPanelScript _script;
 
             public FakePanelClient(LogPanelScript script) => _script = script;
@@ -358,20 +331,16 @@ public sealed class LogApiTests
 
             public PanelAuthState AuthState => new(AuthMode.HmacSha256, TimeSpan.Zero, true);
 
-            public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default)
-            {
-                if (_script.FailAll)
-                {
+            public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default) {
+                if (_script.FailAll) {
                     return Task.FromResult(Failure<T>(PanelErrorKind.Network, "假节点不可达"));
                 }
 
-                if (relativePath == LogRoutes.SystemServices)
-                {
+                if (relativePath == LogRoutes.SystemServices) {
                     return Task.FromResult(Success<T>(_script.Services));
                 }
 
-                if (relativePath == LogRoutes.SystemFiles)
-                {
+                if (relativePath == LogRoutes.SystemFiles) {
                     return Task.FromResult(Success<T>(_script.Files));
                 }
 
@@ -381,39 +350,31 @@ public sealed class LogApiTests
             public Task<PanelCallResult<T>> PostAsync<T>(
                 string relativePath,
                 object? body,
-                CancellationToken cancellationToken = default)
-            {
+                CancellationToken cancellationToken = default) {
                 _script.RequestBodies[relativePath] = JsonSerializer.Serialize(body);
 
-                if (_script.FailAll)
-                {
+                if (_script.FailAll) {
                     return Task.FromResult(Failure<T>(PanelErrorKind.Network, "假节点不可达"));
                 }
 
                 if (relativePath == LogRoutes.PanelOperation
-                    && typeof(T) == typeof(PagedLogItemsDto<PanelOperationLogDto>))
-                {
-                    return Task.FromResult(Success<T>(new PagedLogItemsDto<PanelOperationLogDto>
-                    {
+                    && typeof(T) == typeof(PagedLogItemsDto<PanelOperationLogDto>)) {
+                    return Task.FromResult(Success<T>(new PagedLogItemsDto<PanelOperationLogDto> {
                         Total = _script.OperationItems.Count,
                         Items = _script.OperationItems
                     }));
                 }
 
                 if (relativePath == LogRoutes.PanelLogin
-                    && typeof(T) == typeof(PagedLogItemsDto<PanelLoginLogDto>))
-                {
-                    return Task.FromResult(Success<T>(new PagedLogItemsDto<PanelLoginLogDto>
-                    {
+                    && typeof(T) == typeof(PagedLogItemsDto<PanelLoginLogDto>)) {
+                    return Task.FromResult(Success<T>(new PagedLogItemsDto<PanelLoginLogDto> {
                         Total = 0,
                         Items = []
                     }));
                 }
 
-                if (relativePath == LogRoutes.SystemRead && typeof(T) == typeof(SystemLogPageDto))
-                {
-                    return Task.FromResult(Success<T>(new SystemLogPageDto
-                    {
+                if (relativePath == LogRoutes.SystemRead && typeof(T) == typeof(SystemLogPageDto)) {
+                    return Task.FromResult(Success<T>(new SystemLogPageDto {
                         Source = "journalctl",
                         Items = _script.SystemItems,
                         HasMore = _script.SystemHasMore,
@@ -421,19 +382,15 @@ public sealed class LogApiTests
                     }));
                 }
 
-                if (relativePath == LogRoutes.WebsiteSearch && typeof(T) == typeof(WebsiteLogTargetPageDto))
-                {
-                    return Task.FromResult(Success<T>(new WebsiteLogTargetPageDto
-                    {
+                if (relativePath == LogRoutes.WebsiteSearch && typeof(T) == typeof(WebsiteLogTargetPageDto)) {
+                    return Task.FromResult(Success<T>(new WebsiteLogTargetPageDto {
                         Total = _script.WebsiteItems.Count,
                         Items = _script.WebsiteItems
                     }));
                 }
 
-                if (relativePath == LogRoutes.WebsiteLog && typeof(T) == typeof(WebsiteLogDto))
-                {
-                    return Task.FromResult(Success<T>(new WebsiteLogDto
-                    {
+                if (relativePath == LogRoutes.WebsiteLog && typeof(T) == typeof(WebsiteLogDto)) {
+                    return Task.FromResult(Success<T>(new WebsiteLogDto {
                         Enable = true,
                         Content = _script.WebsiteLogContent,
                         End = true,
@@ -457,19 +414,17 @@ public sealed class LogApiTests
                 CancellationToken cancellationToken = default) =>
                 Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-            public void Dispose()
-            {
+            public void Dispose() {
             }
 
-            private static PanelCallResult<T> Success<T>(object data) => new((T)data, null, TimeSpan.Zero);
+            private static PanelCallResult<T> Success<T>(object data) => new((T) data, null, TimeSpan.Zero);
 
             private static PanelCallResult<T> Failure<T>(PanelErrorKind kind, string message) =>
                 new(default, new PanelError(kind, message), TimeSpan.Zero);
         }
     }
 
-    private sealed class LogPanelScript
-    {
+    private sealed class LogPanelScript {
         public string Name { get; set; } = "node";
 
         public bool FailAll { get; set; }
@@ -494,8 +449,7 @@ public sealed class LogApiTests
     }
 
     /// <summary>假容器日志域客户端工厂。</summary>
-    private sealed class FakeLogContainerClientFactory : IContainerLogClientFactory
-    {
+    private sealed class FakeLogContainerClientFactory : IContainerLogClientFactory {
         private readonly ConcurrentDictionary<string, FakeContainerLogClient> _clients =
             new(StringComparer.OrdinalIgnoreCase);
 
@@ -504,8 +458,7 @@ public sealed class LogApiTests
 
         public IContainerLogClient Create(NodeDescriptor node) => Script(node.Name);
 
-        internal sealed class FakeContainerLogClient : IContainerLogClient
-        {
+        internal sealed class FakeContainerLogClient : IContainerLogClient {
             public List<string> Lines { get; set; } = ["docker-line-1", "docker-line-2"];
 
             public Task<ContainerLogReadResult> ReadAsync(
@@ -513,8 +466,7 @@ public sealed class LogApiTests
                 CancellationToken cancellationToken) =>
                 Task.FromResult(new ContainerLogReadResult(Lines, false, null, null, TimeSpan.Zero));
 
-            public void Dispose()
-            {
+            public void Dispose() {
             }
         }
     }

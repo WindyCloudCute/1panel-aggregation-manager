@@ -34,8 +34,7 @@ public sealed record NodeMetrics(
     DateTimeOffset SampledAt);
 
 /// <summary>总览卡片的数据状态。</summary>
-public enum NodeDataState
-{
+public enum NodeDataState {
     /// <summary>节点已禁用，不采集。</summary>
     Disabled = 0,
 
@@ -111,8 +110,7 @@ public sealed record FleetOverview(
     long Generation);
 
 /// <summary>总览增量事件（由 broadcaster 推送给订阅者）。</summary>
-public abstract record OverviewEvent
-{
+public abstract record OverviewEvent {
     public sealed record RunStarted(int NodeCount, DateTimeOffset StartedAt) : OverviewEvent;
 
     public sealed record NodeUpdated(NodeOverviewSnapshot Snapshot) : OverviewEvent;

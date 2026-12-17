@@ -1,5 +1,4 @@
 using System.Text.Json;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Resources;
 using PanelFleet.Domain.Model;
@@ -10,11 +9,9 @@ namespace PanelFleet.Client.ContractTests;
 /// P4 五类只读资源契约测试：真实 <see cref="PanelClientFactory"/> + 真实 HTTP 打到假面板，
 /// 验证路由、必填参数、字段映射、items:null 容错、数据库两段式与详情解析。
 /// </summary>
-public sealed class ResourceContractTests
-{
+public sealed class ResourceContractTests {
     [Fact]
-    public async Task WebsitesSearch_ReturnsTwoSites_AndRecordsRequestParameters()
-    {
+    public async Task WebsitesSearch_ReturnsTwoSites_AndRecordsRequestParameters() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -48,8 +45,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task AppsInstalledSearch_OnlyRequiresPaging_AndMapsFields()
-    {
+    public async Task AppsInstalledSearch_OnlyRequiresPaging_AndMapsFields() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -77,8 +73,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task ContainersSearch_ReturnsTwoContainers_AndMapsFields()
-    {
+    public async Task ContainersSearch_ReturnsTwoContainers_AndMapsFields() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -86,8 +81,7 @@ public sealed class ResourceContractTests
 
         var result = await client.PostAsync<PagedItemsDto<ContainerItemDto>>(
             ResourceRoutes.ContainersSearch,
-            new
-            {
+            new {
                 page = 1,
                 pageSize = 50,
                 name = string.Empty,
@@ -120,8 +114,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task CronjobsSearch_ReturnsOneCronjob_AndMapsFields()
-    {
+    public async Task CronjobsSearch_ReturnsOneCronjob_AndMapsFields() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -145,8 +138,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task Databases_TwoStepInstancesThenLibraries()
-    {
+    public async Task Databases_TwoStepInstancesThenLibraries() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -187,15 +179,13 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task Databases_UninstalledEngines_ReturnNullData_WithoutError()
-    {
+    public async Task Databases_UninstalledEngines_ReturnNullData_WithoutError() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
         var client = CreateClient(server, options);
 
-        foreach (var engine in new[] { "postgresql", "mongodb" })
-        {
+        foreach (var engine in new[] { "postgresql", "mongodb" }) {
             var result = await client.GetAsync<List<DatabaseInstanceDto>>(ResourceRoutes.DatabaseInstances(engine));
 
             Assert.True(result.IsSuccess);
@@ -204,8 +194,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task WebsitesSearch_MissingOrderParameters_ReturnsValidationError()
-    {
+    public async Task WebsitesSearch_MissingOrderParameters_ReturnsValidationError() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -222,8 +211,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task ContainersSearch_MissingState_ReturnsValidationError()
-    {
+    public async Task ContainersSearch_MissingState_ReturnsValidationError() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -239,8 +227,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task CronjobsSearch_MissingOrderBy_ReturnsValidationError()
-    {
+    public async Task CronjobsSearch_MissingOrderBy_ReturnsValidationError() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -256,8 +243,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task DatabasesSearch_MissingDatabaseInstance_ReturnsValidationError()
-    {
+    public async Task DatabasesSearch_MissingDatabaseInstance_ReturnsValidationError() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -273,8 +259,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task OmitResourceItems_ListsReturnNullItems_WithoutThrowing()
-    {
+    public async Task OmitResourceItems_ListsReturnNullItems_WithoutThrowing() {
         var options = new FakePanelOptions { OmitResourceItems = true };
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -311,8 +296,7 @@ public sealed class ResourceContractTests
     }
 
     [Fact]
-    public async Task Details_WebsiteAppContainerCronjob_AreParseable()
-    {
+    public async Task Details_WebsiteAppContainerCronjob_AreParseable() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -347,11 +331,9 @@ public sealed class ResourceContractTests
         Assert.Contains("\"id\":1", server.GetLastRequestBody(ResourceRoutes.CronjobInfo), StringComparison.Ordinal);
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options) {
         var factory = new PanelClientFactory(
-            new PanelHttpOptions
-            {
+            new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromSeconds(5),
                 ConnectTimeout = TimeSpan.FromSeconds(2)
             },

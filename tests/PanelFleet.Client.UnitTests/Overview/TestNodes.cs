@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-internal static class TestNodes
-{
+internal static class TestNodes {
     public static NodeRecord Record(
         string name = "node-1",
         bool enabled = true,

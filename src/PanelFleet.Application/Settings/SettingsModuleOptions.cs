@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Settings;
 
 /// <summary>设置模块选项（由 Host 在 <c>AddSettingsModule</c> 时配置）。</summary>
-public sealed class SettingsModuleOptions
-{
+public sealed class SettingsModuleOptions {
     /// <summary>
     /// PanelFleet 设置的持久化文件路径；为空时使用 <c>{AppContext.BaseDirectory}/panelfleet-settings.json</c>。
     /// </summary>
@@ -12,10 +11,8 @@ public sealed class SettingsModuleOptions
     public int PanelRequestTimeoutSeconds { get; set; } = 15;
 
     /// <summary>校验选项，越界抛 <see cref="ArgumentOutOfRangeException"/>（fail-closed）。</summary>
-    public void Validate()
-    {
-        if (PanelRequestTimeoutSeconds is < 3 or > 120)
-        {
+    public void Validate() {
+        if (PanelRequestTimeoutSeconds is < 3 or > 120) {
             throw new ArgumentOutOfRangeException(
                 nameof(PanelRequestTimeoutSeconds),
                 PanelRequestTimeoutSeconds,

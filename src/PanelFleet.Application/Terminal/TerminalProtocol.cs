@@ -4,8 +4,7 @@ using System.Text.Json;
 namespace PanelFleet.Application.Terminal;
 
 /// <summary>1Panel 终端服务端帧类型。</summary>
-public enum TerminalServerFrameKind
-{
+public enum TerminalServerFrameKind {
     Unknown = 0,
     Session = 1,
     Output = 2,
@@ -23,8 +22,7 @@ public sealed record TerminalServerFrame(
     string? CloseReason = null);
 
 /// <summary>浏览器发来的帧类型。</summary>
-public enum TerminalBrowserFrameKind
-{
+public enum TerminalBrowserFrameKind {
     Unknown = 0,
     Input = 1,
     Resize = 2,
@@ -44,8 +42,7 @@ public sealed record TerminalBrowserFrame(
 /// PanelFleet 浏览器侧帧（<c>{"type":"output|input|resize|...","data":"base64"}</c>）。
 /// 纯函数实现，便于单元测试。
 /// </summary>
-public static class TerminalProtocol
-{
+public static class TerminalProtocol {
     public const string TypeCmd = "cmd";
     public const string TypeResize = "resize";
     public const string TypeHeartbeat = "heartbeat";
@@ -59,8 +56,7 @@ public static class TerminalProtocol
     public const string TypeError = "error";
     public const string TypeClosed = "closed";
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
+    private static readonly JsonSerializerOptions JsonOptions = new() {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     };
 
@@ -80,11 +76,9 @@ public static class TerminalProtocol
         string nodeName,
         string? container,
         int cols,
-        int rows)
-    {
+        int rows) {
         return JsonSerializer.Serialize(
-            new
-            {
+            new {
                 type = TypeReady,
                 sessionId,
                 mode = mode == TerminalMode.Host ? "host" : "container",
@@ -110,25 +104,20 @@ public static class TerminalProtocol
         JsonSerializer.Serialize(new { type = TypeClosed, reason, message, canReconnect }, JsonOptions);
 
     /// <summary>把 1Panel 的文本消息解析为服务端帧；畸形 JSON 返回 <see cref="TerminalServerFrameKind.Unknown"/>。</summary>
-    public static TerminalServerFrame ParseServerFrame(string payload)
-    {
-        if (string.IsNullOrWhiteSpace(payload))
-        {
+    public static TerminalServerFrame ParseServerFrame(string payload) {
+        if (string.IsNullOrWhiteSpace(payload)) {
             return new TerminalServerFrame(TerminalServerFrameKind.Unknown);
         }
 
-        try
-        {
+        try {
             using var document = JsonDocument.Parse(payload);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
+            if (document.RootElement.ValueKind != JsonValueKind.Object) {
                 return new TerminalServerFrame(TerminalServerFrameKind.Unknown);
             }
 
             var root = document.RootElement;
             var type = GetString(root, "type");
-            switch (type)
-            {
+            switch (type) {
                 case TypeSession:
                     return new TerminalServerFrame(TerminalServerFrameKind.Session, SessionId: GetString(root, "id"));
                 case TypeCmd:
@@ -142,103 +131,82 @@ public static class TerminalProtocol
                 default:
                     return new TerminalServerFrame(TerminalServerFrameKind.Unknown);
             }
-        }
-        catch (JsonException)
-        {
+        } catch (JsonException) {
             return new TerminalServerFrame(TerminalServerFrameKind.Unknown);
         }
     }
 
     /// <summary>解析浏览器帧；无法识别时返回 false（由桥接层忽略）。</summary>
-    public static bool TryParseBrowserFrame(string payload, out TerminalBrowserFrame frame)
-    {
+    public static bool TryParseBrowserFrame(string payload, out TerminalBrowserFrame frame) {
         frame = new TerminalBrowserFrame(TerminalBrowserFrameKind.Unknown);
 
-        if (string.IsNullOrWhiteSpace(payload) || payload.Length > 1024 * 1024)
-        {
+        if (string.IsNullOrWhiteSpace(payload) || payload.Length > 1024 * 1024) {
             return false;
         }
 
-        try
-        {
+        try {
             using var document = JsonDocument.Parse(payload);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
+            if (document.RootElement.ValueKind != JsonValueKind.Object) {
                 return false;
             }
 
             var root = document.RootElement;
-            switch (GetString(root, "type"))
-            {
-                case TypeInput:
-                {
-                    var raw = GetString(root, "data");
-                    if (raw is null)
-                    {
-                        return false;
+            switch (GetString(root, "type")) {
+                case TypeInput: {
+                        var raw = GetString(root, "data");
+                        if (raw is null) {
+                            return false;
+                        }
+
+                        var data = DecodeBase64(raw);
+                        if (data is null) {
+                            return false;
+                        }
+
+                        frame = new TerminalBrowserFrame(TerminalBrowserFrameKind.Input, Data: data);
+                        return true;
                     }
 
-                    var data = DecodeBase64(raw);
-                    if (data is null)
-                    {
-                        return false;
+                case TypeResize: {
+                        var cols = GetInt32(root, "cols");
+                        var rows = GetInt32(root, "rows");
+                        if (cols <= 0 || rows <= 0) {
+                            return false;
+                        }
+
+                        frame = new TerminalBrowserFrame(TerminalBrowserFrameKind.Resize, Cols: cols, Rows: rows);
+                        return true;
                     }
 
-                    frame = new TerminalBrowserFrame(TerminalBrowserFrameKind.Input, Data: data);
-                    return true;
-                }
-
-                case TypeResize:
-                {
-                    var cols = GetInt32(root, "cols");
-                    var rows = GetInt32(root, "rows");
-                    if (cols <= 0 || rows <= 0)
-                    {
-                        return false;
+                case TypePing: {
+                        frame = new TerminalBrowserFrame(
+                            TerminalBrowserFrameKind.Ping,
+                            Timestamp: GetInt64(root, "timestamp"));
+                        return true;
                     }
-
-                    frame = new TerminalBrowserFrame(TerminalBrowserFrameKind.Resize, Cols: cols, Rows: rows);
-                    return true;
-                }
-
-                case TypePing:
-                {
-                    frame = new TerminalBrowserFrame(
-                        TerminalBrowserFrameKind.Ping,
-                        Timestamp: GetInt64(root, "timestamp"));
-                    return true;
-                }
 
                 default:
                     return false;
             }
-        }
-        catch (JsonException)
-        {
+        } catch (JsonException) {
             return false;
         }
     }
 
     /// <summary>解码 base64（宽松：非法时返回 null）。</summary>
-    public static byte[]? DecodeBase64(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
+    public static byte[]? DecodeBase64(string? value) {
+        if (string.IsNullOrEmpty(value)) {
             return [];
         }
 
-        try
-        {
+        try {
             return Convert.FromBase64String(value);
-        }
-        catch (FormatException)
-        {
+        } catch (FormatException) {
             return null;
         }
     }
 
-    public static string DecodeBase64Text(string? value)
-    {
+    public static string DecodeBase64Text(string? value) {
         var bytes = DecodeBase64(value);
         return bytes is null ? string.Empty : Encoding.UTF8.GetString(bytes);
     }

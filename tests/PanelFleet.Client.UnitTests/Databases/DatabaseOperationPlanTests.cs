@@ -1,18 +1,15 @@
-﻿using System.Text.Json.Nodes;
+using System.Text.Json.Nodes;
 using PanelFleet.Application.Databases;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
-using PanelFleet.Client;
 using PanelFleet.Client.UnitTests.Containers;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Databases;
 
-public sealed class DatabaseOperationPlanTests
-{
+public sealed class DatabaseOperationPlanTests {
     [Fact]
-    public async Task CreateMySql_IsMedium_WithInstanceAndDatabaseSummary()
-    {
+    public async Task CreateMySql_IsMedium_WithInstanceAndDatabaseSummary() {
         var node = ContainerTestData.Node("node-a");
         var handler = new DatabaseCreateHandler();
         var parameters = CreateParameters("mysql");
@@ -32,8 +29,7 @@ public sealed class DatabaseOperationPlanTests
     [InlineData("app data")]
     [InlineData("app;drop")]
     [InlineData("app/../../x")]
-    public async Task CreateMySql_InvalidDatabaseName_IsRejected(string name)
-    {
+    public async Task CreateMySql_InvalidDatabaseName_IsRejected(string name) {
         var node = ContainerTestData.Node("node-a");
         var parameters = CreateParameters("mysql");
         parameters["name"] = name;
@@ -44,8 +40,7 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task CreatePostgreSql_RequiresUserName()
-    {
+    public async Task CreatePostgreSql_RequiresUserName() {
         var node = ContainerTestData.Node("node-a");
         var parameters = CreateParameters("postgresql");
         parameters.Remove("username");
@@ -58,8 +53,7 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task CreateMongo_InvalidPermission_IsRejected()
-    {
+    public async Task CreateMongo_InvalidPermission_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var parameters = CreateParameters("mongodb");
         parameters["permission"] = "root";
@@ -70,12 +64,10 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task Delete_IsCritical_WithDatabaseNameAsTypedConfirmation()
-    {
+    public async Task Delete_IsCritical_WithDatabaseNameAsTypedConfirmation() {
         var node = ContainerTestData.Node("node-a");
         var handler = new DatabaseDeleteHandler();
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["engine"] = "mysql",
             ["instance"] = "MySQL",
             ["from"] = "remote",
@@ -91,12 +83,10 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task Delete_WithoutId_IsRejected()
-    {
+    public async Task Delete_WithoutId_IsRejected() {
         var node = ContainerTestData.Node("node-a");
         var handler = new DatabaseDeleteHandler();
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["engine"] = "mysql",
             ["instance"] = "MySQL",
             ["database"] = "app_data"
@@ -109,12 +99,10 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task DescriptionUpdate_IsMedium()
-    {
+    public async Task DescriptionUpdate_IsMedium() {
         var node = ContainerTestData.Node("node-a");
         var handler = new DatabaseDescriptionUpdateHandler();
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["engine"] = "mysql",
             ["instance"] = "MySQL",
             ["id"] = 1L,
@@ -127,11 +115,9 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task UserOperations_AreHigh_WithUserNameAsTypedConfirmation()
-    {
+    public async Task UserOperations_AreHigh_WithUserNameAsTypedConfirmation() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["instance"] = "MySQL",
             ["username"] = "app_user",
             ["host"] = "%",
@@ -154,11 +140,9 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task GrantAndRevoke_AreHigh_WithDatabaseNameAsTypedConfirmation()
-    {
+    public async Task GrantAndRevoke_AreHigh_WithDatabaseNameAsTypedConfirmation() {
         var node = ContainerTestData.Node("node-a");
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["instance"] = "MySQL",
             ["db"] = "app_data",
             ["username"] = "app_user",
@@ -177,12 +161,10 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task RedisConfig_IsHigh_AndValidatesNumbers()
-    {
+    public async Task RedisConfig_IsHigh_AndValidatesNumbers() {
         var node = ContainerTestData.Node("node-a");
         var handler = new RedisConfigUpdateHandler();
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["instance"] = "redis",
             ["timeout"] = "300",
             ["maxclients"] = "10000"
@@ -198,8 +180,7 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task AllDatabaseOperations_RejectMultiNode()
-    {
+    public async Task AllDatabaseOperations_RejectMultiNode() {
         var nodes = new[] { ContainerTestData.Node("node-a"), ContainerTestData.Node("node-b") };
         var handler = new DatabaseCreateHandler();
 
@@ -210,8 +191,7 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteCreateMySql_Base64EncodesPassword_AndCallsMySqlRoute()
-    {
+    public async Task ExecuteCreateMySql_Base64EncodesPassword_AndCallsMySqlRoute() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory().Map("api/v2/databases", "{}");
         var handler = new DatabaseCreateHandler();
@@ -235,14 +215,12 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteDeletePostgreSql_UsesPgRoute()
-    {
+    public async Task ExecuteDeletePostgreSql_UsesPgRoute() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory().Map("databases/pg/del", "{}");
         var handler = new DatabaseDeleteHandler();
         using var client = factory.Create(CreateDescriptor(node));
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["engine"] = "postgresql",
             ["instance"] = "PostgreSQL",
             ["from"] = "remote",
@@ -264,14 +242,12 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteUserPassword_Base64EncodesPassword()
-    {
+    public async Task ExecuteUserPassword_Base64EncodesPassword() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory().Map("databases/users/password", "{}");
         var handler = new DatabaseUserPasswordHandler();
         using var client = factory.Create(CreateDescriptor(node));
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["instance"] = "MySQL",
             ["username"] = "app_user",
             ["host"] = "%",
@@ -289,14 +265,12 @@ public sealed class DatabaseOperationPlanTests
     }
 
     [Fact]
-    public async Task ExecuteRedisConfig_CallsRedisConfUpdateRoute()
-    {
+    public async Task ExecuteRedisConfig_CallsRedisConfUpdateRoute() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory().Map("databases/redis/conf/update", "{}");
         var handler = new RedisConfigUpdateHandler();
         using var client = factory.Create(CreateDescriptor(node));
-        var parameters = new JsonObject
-        {
+        var parameters = new JsonObject {
             ["instance"] = "redis",
             ["dbType"] = "redis",
             ["timeout"] = "300"
@@ -312,11 +286,9 @@ public sealed class DatabaseOperationPlanTests
         Assert.Contains("\"timeout\":\"300\"", call.Body, StringComparison.Ordinal);
     }
 
-    private static JsonObject CreateParameters(string engine) => new()
-    {
+    private static JsonObject CreateParameters(string engine) => new() {
         ["engine"] = engine,
-        ["instance"] = engine switch
-        {
+        ["instance"] = engine switch {
             "postgresql" => "PostgreSQL",
             "mongodb" => "MongoDB",
             _ => "MySQL"
@@ -334,8 +306,7 @@ public sealed class DatabaseOperationPlanTests
     private static OperationPlanContext PlanContext(
         string kind,
         IReadOnlyList<NodeRecord> nodes,
-        JsonObject parameters)
-    {
+        JsonObject parameters) {
         var invocation = new OperationInvocation(kind, nodes.Select(node => node.Id).ToArray(), parameters);
         return new OperationPlanContext(invocation, nodes, OperationParameters.From(parameters));
     }

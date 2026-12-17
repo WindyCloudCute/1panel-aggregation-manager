@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Terminal;
 
 /// <summary>浏览器通道消息类型。</summary>
-public enum TerminalChannelMessageKind
-{
+public enum TerminalChannelMessageKind {
     /// <summary>文本帧（JSON）。</summary>
     Text = 0,
 
@@ -20,8 +19,7 @@ public sealed record TerminalChannelMessage(TerminalChannelMessageKind Kind, str
 /// 浏览器侧终端通道抽象。Web 层用真实 WebSocket 实现，
 /// 单元测试用内存假通道，桥接逻辑（<see cref="TerminalBridge"/>）只依赖本接口。
 /// </summary>
-public interface ITerminalChannel
-{
+public interface ITerminalChannel {
     Task<TerminalChannelMessage> ReceiveAsync(CancellationToken cancellationToken);
 
     Task SendTextAsync(string payload, CancellationToken cancellationToken);

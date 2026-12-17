@@ -6,12 +6,10 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用配置修改写操作（<c>app.params_update</c>）：风险 Medium，批量 Critical；调用 <c>POST apps/installed/params/update</c>。</summary>
-public sealed class AppParamsUpdateOperationHandler : IOperationHandler
-{
+public sealed class AppParamsUpdateOperationHandler : IOperationHandler {
     public string Kind => "app.params_update";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadParamsUpdate(context.Parameters);
         var display = arguments.Name ?? $"应用 #{AppStoreOperationSupport.FormatInstallId(arguments.InstallId)}";
@@ -26,8 +24,7 @@ public sealed class AppParamsUpdateOperationHandler : IOperationHandler
             "不支持自动回滚；请确认参数值正确后再执行。"
         };
 
-        if (arguments.Advanced)
-        {
+        if (arguments.Advanced) {
             warnings.Add("本次包含容器高级配置（CPU/内存/重启策略/编排）修改。");
         }
 
@@ -44,20 +41,17 @@ public sealed class AppParamsUpdateOperationHandler : IOperationHandler
             TargetType: "app"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadParamsUpdate(context.Parameters);
 
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["installId"] = arguments.InstallId,
             ["params"] = arguments.Parameters,
             ["advanced"] = arguments.Advanced
         };
 
-        if (arguments.Advanced)
-        {
+        if (arguments.Advanced) {
             body["cpuQuota"] = arguments.CpuQuota ?? 0;
             body["memoryLimit"] = arguments.MemoryLimit ?? 0;
             body["memoryUnit"] = arguments.MemoryUnit ?? "M";
@@ -74,8 +68,7 @@ public sealed class AppParamsUpdateOperationHandler : IOperationHandler
             .ConfigureAwait(false);
 
         var targetId = AppStoreOperationSupport.FormatInstallId(arguments.InstallId);
-        var detail = new JsonObject
-        {
+        var detail = new JsonObject {
             ["installId"] = arguments.InstallId,
             ["advanced"] = arguments.Advanced,
             ["parameterKeys"] = ToArray(AppStoreOperationSupport.ParameterKeys(arguments.Parameters))
@@ -90,11 +83,9 @@ public sealed class AppParamsUpdateOperationHandler : IOperationHandler
             targetId);
     }
 
-    private static JsonArray ToArray(IReadOnlyList<string> values)
-    {
+    private static JsonArray ToArray(IReadOnlyList<string> values) {
         var array = new JsonArray();
-        foreach (var value in values)
-        {
+        foreach (var value in values) {
             array.Add(JsonValue.Create(value));
         }
 

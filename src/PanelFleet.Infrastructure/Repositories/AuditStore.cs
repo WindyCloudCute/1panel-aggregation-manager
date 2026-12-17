@@ -7,19 +7,15 @@ using PanelFleet.Infrastructure.Persistence.Entities;
 
 namespace PanelFleet.Infrastructure.Repositories;
 
-public sealed class AuditStore : IAuditStore
-{
+public sealed class AuditStore : IAuditStore {
     private readonly PanelFleetDbContext _db;
 
-    public AuditStore(PanelFleetDbContext db)
-    {
+    public AuditStore(PanelFleetDbContext db) {
         _db = db;
     }
 
-    public async Task AddAsync(AuditEntry entry, CancellationToken cancellationToken)
-    {
-        _db.AuditEvents.Add(new AuditEventEntity
-        {
+    public async Task AddAsync(AuditEntry entry, CancellationToken cancellationToken) {
+        _db.AuditEvents.Add(new AuditEventEntity {
             Id = entry.Id.ToString("D", System.Globalization.CultureInfo.InvariantCulture),
             OccurredAt = NodeMapper.FormatDate(entry.OccurredAt),
             ActorSubject = entry.Actor.Subject,
@@ -41,17 +37,14 @@ public sealed class AuditStore : IAuditStore
         int take,
         string? action,
         NodeId? nodeId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var query = _db.AuditEvents.AsNoTracking();
 
-        if (!string.IsNullOrWhiteSpace(action))
-        {
+        if (!string.IsNullOrWhiteSpace(action)) {
             query = query.Where(item => item.Action == action);
         }
 
-        if (nodeId is { } id)
-        {
+        if (nodeId is { } id) {
             var key = id.Value.ToString("D", System.Globalization.CultureInfo.InvariantCulture);
             query = query.Where(item => item.NodeId == key);
         }

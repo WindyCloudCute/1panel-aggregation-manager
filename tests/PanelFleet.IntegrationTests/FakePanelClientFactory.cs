@@ -7,8 +7,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.IntegrationTests;
 
-public enum FakePanelBehavior
-{
+public enum FakePanelBehavior {
     Success = 0,
     Unauthorized = 1,
     Network = 2,
@@ -20,8 +19,7 @@ public enum FakePanelBehavior
 /// 集成测试用 1Panel 客户端工厂：按节点名脚本化行为，按路径返回 P4 五类资源假数据，
 /// 并统计每个节点的出站调用次数与请求路径。
 /// </summary>
-public sealed class FakePanelClientFactory : IPanelClientFactory
-{
+public sealed class FakePanelClientFactory : IPanelClientFactory {
     private readonly ConcurrentDictionary<string, FakePanelBehavior> _behaviors = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, int> _calls = new(StringComparer.OrdinalIgnoreCase);
 
@@ -50,12 +48,10 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
 
     public IPanelClient Create(NodeDescriptor node) => new FakePanelClient(this, node);
 
-    internal void RecordCall(string nodeName, string? relativePath = null)
-    {
+    internal void RecordCall(string nodeName, string? relativePath = null) {
         _calls.AddOrUpdate(nodeName, 1, static (_, count) => count + 1);
 
-        if (string.IsNullOrWhiteSpace(relativePath))
-        {
+        if (string.IsNullOrWhiteSpace(relativePath)) {
             return;
         }
 
@@ -68,12 +64,10 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
     internal FakePanelBehavior BehaviorFor(string nodeName) =>
         _behaviors.TryGetValue(nodeName, out var behavior) ? behavior : FakePanelBehavior.Success;
 
-    private sealed class FakePanelClient : IPanelClient
-    {
+    private sealed class FakePanelClient : IPanelClient {
         private readonly FakePanelClientFactory _factory;
 
-        public FakePanelClient(FakePanelClientFactory factory, NodeDescriptor node)
-        {
+        public FakePanelClient(FakePanelClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -109,13 +103,11 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
         public async Task<PanelCallResult<DashboardBaseDto>> GetDashboardBaseAsync(
             string ioOption = "all",
             string netOption = "all",
-            CancellationToken cancellationToken = default)
-        {
+            CancellationToken cancellationToken = default) {
             _factory.RecordCall(Node.Name, PanelRoutes.DashboardBase(ioOption, netOption));
             var behavior = _factory.BehaviorFor(Node.Name);
 
-            switch (behavior)
-            {
+            switch (behavior) {
                 case FakePanelBehavior.Slow:
                     await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
                     return Success();
@@ -139,21 +131,18 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
             }
         }
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
 
         private async Task<PanelCallResult<T>> SendAsync<T>(
             string relativePath,
             object? body,
-            CancellationToken cancellationToken)
-        {
+            CancellationToken cancellationToken) {
             var stopwatch = Stopwatch.StartNew();
             _factory.RecordCall(Node.Name, relativePath);
             var behavior = _factory.BehaviorFor(Node.Name);
 
-            switch (behavior)
-            {
+            switch (behavior) {
                 case FakePanelBehavior.Slow:
                     // 与现有 Overview 行为一致：不自行吞掉取消，交给 FanoutEngine 归类为 Timeout。
                     await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
@@ -178,8 +167,7 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
             }
         }
 
-        private PanelCallResult<T> Resolve<T>(string relativePath, object? body, TimeSpan elapsed)
-        {
+        private PanelCallResult<T> Resolve<T>(string relativePath, object? body, TimeSpan elapsed) {
             var custom = FakeResourcePayloads.ResolveCustomJson(relativePath, body);
             return custom is null
                 ? FakeResourcePayloads.CreateResult<T>(relativePath, Node.Name, elapsed)
@@ -187,8 +175,7 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
         }
 
         private PanelCallResult<DashboardBaseDto> Success() => new(
-            new DashboardBaseDto
-            {
+            new DashboardBaseDto {
                 Hostname = "host-" + Node.Name,
                 Os = "linux",
                 Platform = "debian",
@@ -204,8 +191,7 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
                 AppInstalledNumber = 2,
                 DatabaseNumber = 1,
                 CronjobNumber = 4,
-                CurrentInfo = new DashboardCurrentDto
-                {
+                CurrentInfo = new DashboardCurrentDto {
                     CpuUsedPercent = 12.5,
                     MemoryUsedPercent = 30,
                     MemoryUsed = 1509559296,
@@ -249,10 +235,8 @@ public sealed class FakePanelClientFactory : IPanelClientFactory
 /// <summary>
 /// 集成测试假客户端使用的 P4 五类资源报文（字段对齐 FakePanelServer / 1Panel v2.3.2 真实响应）。
 /// </summary>
-internal static class FakeResourcePayloads
-{
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
+internal static class FakeResourcePayloads {
+    private static readonly JsonSerializerOptions JsonOptions = new() {
         PropertyNameCaseInsensitive = true,
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
     };
@@ -284,20 +268,16 @@ internal static class FakeResourcePayloads
         "{\"total\":" + total.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"items\":" + itemsJson + "}";
 
     /// <summary>按路径/请求体返回自定义假报文（分组、按分组过滤网站）；返回 null 时走默认路径解析。</summary>
-    public static string? ResolveCustomJson(string relativePath, object? body)
-    {
+    public static string? ResolveCustomJson(string relativePath, object? body) {
         var path = relativePath.TrimStart('/');
 
-        if (path.Contains("groups/search", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("groups/search", StringComparison.OrdinalIgnoreCase)) {
             return GroupsJson;
         }
 
-        if (path.Contains("websites/search", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("websites/search", StringComparison.OrdinalIgnoreCase)) {
             // 网站列表接口不返回分组字段，loader 按 websiteGroupId 分组查询：1=默认分组，3=生产站点。
-            return ReadLong(body, "websiteGroupId") switch
-            {
+            return ReadLong(body, "websiteGroupId") switch {
                 1 => PagedJson(1, "[" + Website1Json + "]"),
                 3 => PagedJson(1, "[" + Website2Json + "]"),
                 _ => WebsiteListJson
@@ -307,14 +287,10 @@ internal static class FakeResourcePayloads
         return null;
     }
 
-    public static PanelCallResult<T> CreateResultFromJson<T>(string json, string nodeName, TimeSpan elapsed)
-    {
-        try
-        {
+    public static PanelCallResult<T> CreateResultFromJson<T>(string json, string nodeName, TimeSpan elapsed) {
+        try {
             return new PanelCallResult<T>(JsonSerializer.Deserialize<T>(json, JsonOptions), null, elapsed);
-        }
-        catch (JsonException exception)
-        {
+        } catch (JsonException exception) {
             return new PanelCallResult<T>(
                 default,
                 new PanelError(
@@ -325,38 +301,31 @@ internal static class FakeResourcePayloads
         }
     }
 
-    private static long? ReadLong(object? body, string propertyName)
-    {
-        if (body is null)
-        {
+    private static long? ReadLong(object? body, string propertyName) {
+        if (body is null) {
             return null;
         }
 
         var value = body.GetType().GetProperty(propertyName)?.GetValue(body);
-        return value switch
-        {
+        return value switch {
             long longValue => longValue,
             int intValue => intValue,
             _ => null
         };
     }
 
-    public static PanelCallResult<T> CreateResult<T>(string relativePath, string nodeName, TimeSpan elapsed)
-    {
+    public static PanelCallResult<T> CreateResult<T>(string relativePath, string nodeName, TimeSpan elapsed) {
         var path = relativePath.TrimStart('/');
 
-        try
-        {
-            if (TryResolve(path, out var json))
-            {
+        try {
+            if (TryResolve(path, out var json)) {
                 return new PanelCallResult<T>(
                     JsonSerializer.Deserialize<T>(json, JsonOptions),
                     null,
                     elapsed);
             }
 
-            if (IsNullDataPath(path))
-            {
+            if (IsNullDataPath(path)) {
                 // 1Panel 未安装该引擎时 data 为 null，成功但无数据。
                 return new PanelCallResult<T>(default, null, elapsed);
             }
@@ -365,9 +334,7 @@ internal static class FakeResourcePayloads
                 default,
                 new PanelError(PanelErrorKind.NotFound, $"[{nodeName}] 假客户端未实现路径：{relativePath}"),
                 elapsed);
-        }
-        catch (JsonException exception)
-        {
+        } catch (JsonException exception) {
             return new PanelCallResult<T>(
                 default,
                 new PanelError(
@@ -383,72 +350,60 @@ internal static class FakeResourcePayloads
         && !path.Contains("databases/db/list/mysql", StringComparison.OrdinalIgnoreCase)
         && !path.Contains("databases/db/list/mariadb", StringComparison.OrdinalIgnoreCase);
 
-    private static bool TryResolve(string path, out string json)
-    {
-        if (path.Contains("websites/search", StringComparison.OrdinalIgnoreCase))
-        {
+    private static bool TryResolve(string path, out string json) {
+        if (path.Contains("websites/search", StringComparison.OrdinalIgnoreCase)) {
             json = WebsiteListJson;
             return true;
         }
 
-        if (path.Contains("apps/installed/search", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("apps/installed/search", StringComparison.OrdinalIgnoreCase)) {
             json = AppListJson;
             return true;
         }
 
-        if (path.Contains("containers/search", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("containers/search", StringComparison.OrdinalIgnoreCase)) {
             json = ContainerListJson;
             return true;
         }
 
-        if (path.Contains("cronjobs/search", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("cronjobs/search", StringComparison.OrdinalIgnoreCase)) {
             json = CronjobListJson;
             return true;
         }
 
         if (path.Contains("databases/db/list/mysql", StringComparison.OrdinalIgnoreCase)
-            || path.Contains("databases/db/list/mariadb", StringComparison.OrdinalIgnoreCase))
-        {
+            || path.Contains("databases/db/list/mariadb", StringComparison.OrdinalIgnoreCase)) {
             json = MysqlInstancesJson;
             return true;
         }
 
         if (path.Contains("databases/pg/search", StringComparison.OrdinalIgnoreCase)
-            || path.Contains("databases/mongodb/search", StringComparison.OrdinalIgnoreCase))
-        {
+            || path.Contains("databases/mongodb/search", StringComparison.OrdinalIgnoreCase)) {
             json = EmptyDatabaseListJson;
             return true;
         }
 
-        if (path.Contains("databases/search", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("databases/search", StringComparison.OrdinalIgnoreCase)) {
             json = DatabaseListJson;
             return true;
         }
 
-        if (path.Contains("websites/", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("websites/", StringComparison.OrdinalIgnoreCase)) {
             json = WebsiteDetailJson;
             return true;
         }
 
-        if (path.Contains("apps/installed/info/", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("apps/installed/info/", StringComparison.OrdinalIgnoreCase)) {
             json = AppDetailJson;
             return true;
         }
 
-        if (path.Contains("containers/info", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("containers/info", StringComparison.OrdinalIgnoreCase)) {
             json = ContainerInfoJson;
             return true;
         }
 
-        if (path.Contains("cronjobs/load/info", StringComparison.OrdinalIgnoreCase))
-        {
+        if (path.Contains("cronjobs/load/info", StringComparison.OrdinalIgnoreCase)) {
             json = CronjobInfoJson;
             return true;
         }

@@ -7,8 +7,7 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.Websites;
 
 /// <summary>网站启动（<c>website.start</c>）：Medium；调用 <c>POST websites/operate</c>（operate=start）。</summary>
-public sealed class WebsiteStartHandler : WebsiteOperationHandlerBase
-{
+public sealed class WebsiteStartHandler : WebsiteOperationHandlerBase {
     public override string Kind => "website.start";
 
     protected override string TitlePrefix => "启动网站";
@@ -23,15 +22,13 @@ public sealed class WebsiteStartHandler : WebsiteOperationHandlerBase
 
     public override async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var target = WebsiteOperationParameters.ReadTarget(context.Parameters);
         var result = await context.Client
             .PostAsync<JsonElement>(
                 WebsiteRoutes.Operate,
-                new Dictionary<string, object?>
-                {
+                new Dictionary<string, object?> {
                     ["id"] = target.WebsiteId,
                     ["operate"] = "start"
                 },
@@ -48,8 +45,7 @@ public sealed class WebsiteStartHandler : WebsiteOperationHandlerBase
 }
 
 /// <summary>网站停止（<c>website.stop</c>）：Medium；调用 <c>POST websites/operate</c>（operate=stop）。</summary>
-public sealed class WebsiteStopHandler : WebsiteOperationHandlerBase
-{
+public sealed class WebsiteStopHandler : WebsiteOperationHandlerBase {
     public override string Kind => "website.stop";
 
     protected override string TitlePrefix => "停止网站";
@@ -64,15 +60,13 @@ public sealed class WebsiteStopHandler : WebsiteOperationHandlerBase
 
     public override async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var target = WebsiteOperationParameters.ReadTarget(context.Parameters);
         var result = await context.Client
             .PostAsync<JsonElement>(
                 WebsiteRoutes.Operate,
-                new Dictionary<string, object?>
-                {
+                new Dictionary<string, object?> {
                     ["id"] = target.WebsiteId,
                     ["operate"] = "stop"
                 },
@@ -89,8 +83,7 @@ public sealed class WebsiteStopHandler : WebsiteOperationHandlerBase
 }
 
 /// <summary>更新网站基础信息（<c>website.update</c>）：Medium；域名/备注/分组/到期/收藏。</summary>
-public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
-{
+public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase {
     private sealed record UpdateArguments(
         long WebsiteId,
         string PrimaryDomain,
@@ -112,8 +105,7 @@ public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
     protected override IReadOnlyList<string> BuildWarnings(OperationPlanContext context, WebsiteTarget target) =>
         ["修改主域名会影响网站访问地址与已部署证书的域名匹配，请确认域名已在 DNS 中解析到目标节点。"];
 
-    protected override string BuildSummary(OperationPlanContext context, WebsiteTarget target)
-    {
+    protected override string BuildSummary(OperationPlanContext context, WebsiteTarget target) {
         var arguments = ReadArguments(context.Parameters);
         var favorite = arguments.Favorite ? "是" : "否";
         return $"在 {context.Nodes.Count} 个节点把网站 {target.DisplayName} 更新为 {arguments.PrimaryDomain}"
@@ -122,13 +114,11 @@ public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
 
     public override async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = ReadArguments(context.Parameters);
 
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["id"] = arguments.WebsiteId,
             ["primaryDomain"] = arguments.PrimaryDomain,
             ["remark"] = arguments.Remark ?? string.Empty,
@@ -142,8 +132,7 @@ public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
             .PostAsync<JsonElement>(WebsiteRoutes.Update, body, cancellationToken)
             .ConfigureAwait(false);
 
-        var detail = new JsonObject
-        {
+        var detail = new JsonObject {
             ["id"] = arguments.WebsiteId,
             ["primaryDomain"] = arguments.PrimaryDomain,
             ["webSiteGroupId"] = arguments.GroupId,
@@ -159,8 +148,7 @@ public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
             WebsiteTargetId(arguments.WebsiteId));
     }
 
-    private static UpdateArguments ReadArguments(OperationParameters parameters)
-    {
+    private static UpdateArguments ReadArguments(OperationParameters parameters) {
         var target = WebsiteOperationParameters.ReadTarget(parameters);
         var primaryDomain = WebsiteOperationParameters.ValidateDomain(
             WebsiteOperationParameters.RequireString(parameters, "primaryDomain", "主域名（primaryDomain）", 253));
@@ -176,8 +164,7 @@ public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
                 "yyyy-MM-dd",
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
-                out _))
-        {
+                out _)) {
             throw new OperationValidationException("到期日期格式必须为 yyyy-MM-dd，或使用 9999-12-31 表示永久。");
         }
 
@@ -194,8 +181,7 @@ public sealed class WebsiteUpdateHandler : WebsiteOperationHandlerBase
 }
 
 /// <summary>切换网站 PHP 版本（<c>website.php_version</c>）：Medium；调用 <c>POST websites/php/version</c>。</summary>
-public sealed class WebsitePhpVersionHandler : WebsiteOperationHandlerBase
-{
+public sealed class WebsitePhpVersionHandler : WebsiteOperationHandlerBase {
     public override string Kind => "website.php_version";
 
     protected override string TitlePrefix => "切换 PHP 版本";
@@ -208,16 +194,14 @@ public sealed class WebsitePhpVersionHandler : WebsiteOperationHandlerBase
     protected override IReadOnlyList<string> BuildWarnings(OperationPlanContext context, WebsiteTarget target) =>
         ["切换 PHP 版本会重载网站运行环境，可能短暂中断服务；请确认目标 PHP 版本已安装并处于运行状态。"];
 
-    protected override string BuildSummary(OperationPlanContext context, WebsiteTarget target)
-    {
+    protected override string BuildSummary(OperationPlanContext context, WebsiteTarget target) {
         var runtimeId = WebsiteOperationParameters.RequireInt64(context.Parameters, "runtimeId", "PHP 运行环境 ID（runtimeId）");
         return $"在 {context.Nodes.Count} 个节点把网站 {target.DisplayName} 切换到 PHP 运行环境 #{runtimeId.ToString(CultureInfo.InvariantCulture)}。";
     }
 
     public override async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var target = WebsiteOperationParameters.ReadTarget(context.Parameters);
         var runtimeId = WebsiteOperationParameters.RequireInt64(context.Parameters, "runtimeId", "PHP 运行环境 ID（runtimeId）");
@@ -225,8 +209,7 @@ public sealed class WebsitePhpVersionHandler : WebsiteOperationHandlerBase
         var result = await context.Client
             .PostAsync<JsonElement>(
                 "api/v2/websites/php/version",
-                new Dictionary<string, object?>
-                {
+                new Dictionary<string, object?> {
                     ["websiteID"] = target.WebsiteId,
                     ["runtimeID"] = runtimeId
                 },

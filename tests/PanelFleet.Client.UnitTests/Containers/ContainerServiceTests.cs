@@ -5,11 +5,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Containers;
 
-public sealed class ContainerServiceTests
-{
+public sealed class ContainerServiceTests {
     [Fact]
-    public async Task ListAsync_MergesNodes_WithStatsAndSource()
-    {
+    public async Task ListAsync_MergesNodes_WithStatsAndSource() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("containers/search", ContainerTestPayloads.ContainerListJson)
@@ -41,8 +39,7 @@ public sealed class ContainerServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_NodeFailure_IsIsolated()
-    {
+    public async Task ListAsync_NodeFailure_IsIsolated() {
         var good = ContainerTestData.Node("node-a");
         var bad = ContainerTestData.Node("bad-node");
         var factory = new FakePanelClientFactory()
@@ -62,8 +59,7 @@ public sealed class ContainerServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_NodeFilter_OnlyQueriesSelectedNode()
-    {
+    public async Task ListAsync_NodeFilter_OnlyQueriesSelectedNode() {
         var nodeA = ContainerTestData.Node("node-a");
         var nodeB = ContainerTestData.Node("node-b");
         var factory = new FakePanelClientFactory()
@@ -82,8 +78,7 @@ public sealed class ContainerServiceTests
     }
 
     [Fact]
-    public async Task GetDetailAsync_MasksSensitiveEnvironmentValues()
-    {
+    public async Task GetDetailAsync_MasksSensitiveEnvironmentValues() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("containers/inspect", ContainerTestPayloads.InspectJson)
@@ -107,8 +102,7 @@ public sealed class ContainerServiceTests
     }
 
     [Fact]
-    public async Task GetLogsAsync_ReturnsLinesFromLogClient()
-    {
+    public async Task GetLogsAsync_ReturnsLinesFromLogClient() {
         var node = ContainerTestData.Node("node-a");
         var logFactory = new FakeContainerLogClientFactory { Lines = ["[INFO] started", "[INFO] ready"] };
         var service = CreateService([node], new FakePanelClientFactory(), logFactory);
@@ -126,8 +120,7 @@ public sealed class ContainerServiceTests
     }
 
     [Fact]
-    public async Task ListComposeAsync_DropsComposeEnvironmentSecrets()
-    {
+    public async Task ListComposeAsync_DropsComposeEnvironmentSecrets() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory().Map("containers/compose/search", ContainerTestPayloads.ComposeSearchJson);
         var service = CreateService([node], factory);

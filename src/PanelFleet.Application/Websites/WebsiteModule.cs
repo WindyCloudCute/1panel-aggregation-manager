@@ -4,17 +4,14 @@ using PanelFleet.Application.Operations;
 namespace PanelFleet.Application.Websites;
 
 /// <summary>P7 网站模块 DI 扩展：只读服务 + 网站/域名/反向代理/SSL 写操作处理器。</summary>
-public static class WebsiteModule
-{
+public static class WebsiteModule {
     /// <summary>
     /// 注册网站管理模块。由组合根（Program.cs）调用一次；集成测试可安全重复调用（已注册则直接返回）。
     /// </summary>
-    public static IServiceCollection AddWebsiteModule(this IServiceCollection services)
-    {
+    public static IServiceCollection AddWebsiteModule(this IServiceCollection services) {
         ArgumentNullException.ThrowIfNull(services);
 
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(WebsiteOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(WebsiteOptions))) {
             return services;
         }
 

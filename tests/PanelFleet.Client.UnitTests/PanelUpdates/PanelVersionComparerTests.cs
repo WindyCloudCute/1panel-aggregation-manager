@@ -2,8 +2,7 @@ using PanelFleet.Application.PanelUpdates;
 
 namespace PanelFleet.Client.UnitTests.PanelUpdates;
 
-public sealed class PanelVersionComparerTests
-{
+public sealed class PanelVersionComparerTests {
     [Theory]
     [InlineData("v2.3.2", "v2.5.1", -1)]
     [InlineData("v2.5.1", "v2.3.2", 1)]
@@ -16,8 +15,7 @@ public sealed class PanelVersionComparerTests
     [InlineData("v2.5.1", "v2.5.1-beta.1", 1)]
     [InlineData("v2.5.1-beta.2", "v2.5.1-beta.1", 1)]
     [InlineData("v3.0.0", "v2.99.99", 1)]
-    public void Compare_OrdersVersions(string left, string right, int expectedSign)
-    {
+    public void Compare_OrdersVersions(string left, string right, int expectedSign) {
         var actual = PanelVersionComparer.Compare(left, right);
 
         Assert.Equal(expectedSign, Math.Sign(actual));
@@ -29,8 +27,7 @@ public sealed class PanelVersionComparerTests
     [InlineData("v2.3.2", "v2.3.2", false)]
     [InlineData("v2.5.1", null, false)]
     [InlineData("v2.5.1", "not-a-version", false)]
-    public void IsUpgrade_OnlyTrueWhenTargetIsHigher(string? target, string? current, bool expected)
-    {
+    public void IsUpgrade_OnlyTrueWhenTargetIsHigher(string? target, string? current, bool expected) {
         Assert.Equal(expected, PanelVersionComparer.IsUpgrade(target, current));
     }
 
@@ -45,8 +42,7 @@ public sealed class PanelVersionComparerTests
         int major,
         int minor,
         int patch,
-        string? preRelease)
-    {
+        string? preRelease) {
         Assert.True(PanelVersionComparer.TryParse(value, out var version));
         Assert.Equal(major, version.Major);
         Assert.Equal(minor, version.Minor);
@@ -61,14 +57,12 @@ public sealed class PanelVersionComparerTests
     [InlineData("v")]
     [InlineData("v2.x.1")]
     [InlineData("v2.3.2.4.5")]
-    public void TryParse_RejectsInvalidInput(string? value)
-    {
+    public void TryParse_RejectsInvalidInput(string? value) {
         Assert.False(PanelVersionComparer.TryParse(value, out _));
     }
 
     [Fact]
-    public void Compare_NullVersions_AreTreatedAsLower()
-    {
+    public void Compare_NullVersions_AreTreatedAsLower() {
         Assert.Equal(0, PanelVersionComparer.Compare(null, null));
         Assert.True(PanelVersionComparer.Compare(null, "v2.0.0") < 0);
         Assert.True(PanelVersionComparer.Compare("v2.0.0", null) > 0);

@@ -3,7 +3,6 @@ using System.Text.Json;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
 
@@ -16,8 +15,7 @@ internal sealed record RecordedWebsiteCall(string Method, string Path, string? B
 /// 网站管理单元测试用假 1Panel 客户端工厂：按路径包含匹配预设 data JSON，
 /// 也支持按（路径 + 请求体）动态返回，用于区分同一路径不同分组/参数的查询。
 /// </summary>
-internal sealed class RecordingWebsiteClientFactory : IPanelClientFactory
-{
+internal sealed class RecordingWebsiteClientFactory : IPanelClientFactory {
     private readonly ConcurrentDictionary<string, string> _responses = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, PanelErrorKind> _failures = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<RecordedWebsiteCall> _calls = [];
@@ -25,43 +23,34 @@ internal sealed class RecordingWebsiteClientFactory : IPanelClientFactory
     /// <summary>动态响应：路径 + 请求体 JSON → data JSON；返回 null 表示按静态响应/未配置处理。</summary>
     public Func<string, string?, string?>? Responder { get; set; }
 
-    public IReadOnlyList<RecordedWebsiteCall> Calls
-    {
-        get
-        {
-            lock (_calls)
-            {
+    public IReadOnlyList<RecordedWebsiteCall> Calls {
+        get {
+            lock (_calls) {
                 return _calls.ToArray();
             }
         }
     }
 
-    public RecordingWebsiteClientFactory Respond(string pathContains, string dataJson)
-    {
+    public RecordingWebsiteClientFactory Respond(string pathContains, string dataJson) {
         _responses[pathContains] = dataJson;
         return this;
     }
 
-    public RecordingWebsiteClientFactory Fail(string pathContains, PanelErrorKind kind)
-    {
+    public RecordingWebsiteClientFactory Fail(string pathContains, PanelErrorKind kind) {
         _failures[pathContains] = kind;
         return this;
     }
 
     public IPanelClient Create(NodeDescriptor node) => new FakeWebsiteClient(this, node);
 
-    internal PanelCallResult<T> Handle<T>(NodeDescriptor node, string method, string path, object? body)
-    {
+    internal PanelCallResult<T> Handle<T>(NodeDescriptor node, string method, string path, object? body) {
         var bodyText = body is null ? null : JsonSerializer.Serialize(body, WebsiteTestJson.WebOptions);
-        lock (_calls)
-        {
+        lock (_calls) {
             _calls.Add(new RecordedWebsiteCall(method, path, bodyText, node.Name));
         }
 
-        foreach (var failure in _failures)
-        {
-            if (path.Contains(failure.Key, StringComparison.OrdinalIgnoreCase))
-            {
+        foreach (var failure in _failures) {
+            if (path.Contains(failure.Key, StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(failure.Value, $"[{node.Name}] 假面板错误：{failure.Key}"),
@@ -76,16 +65,14 @@ internal sealed class RecordingWebsiteClientFactory : IPanelClientFactory
             .FirstOrDefault();
         var json = dynamicJson ?? match.Value;
 
-        if (json is null)
-        {
+        if (json is null) {
             return new PanelCallResult<T>(
                 default,
                 new PanelError(PanelErrorKind.NotFound, $"[{node.Name}] 未配置假响应：{path}"),
                 TimeSpan.FromMilliseconds(3));
         }
 
-        if (string.Equals(json, "null", StringComparison.OrdinalIgnoreCase))
-        {
+        if (string.Equals(json, "null", StringComparison.OrdinalIgnoreCase)) {
             return new PanelCallResult<T>(default, null, TimeSpan.FromMilliseconds(3));
         }
 
@@ -93,12 +80,10 @@ internal sealed class RecordingWebsiteClientFactory : IPanelClientFactory
         return new PanelCallResult<T>(data, null, TimeSpan.FromMilliseconds(3));
     }
 
-    private sealed class FakeWebsiteClient : IPanelClient
-    {
+    private sealed class FakeWebsiteClient : IPanelClient {
         private readonly RecordingWebsiteClientFactory _factory;
 
-        public FakeWebsiteClient(RecordingWebsiteClientFactory factory, NodeDescriptor node)
-        {
+        public FakeWebsiteClient(RecordingWebsiteClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -129,14 +114,12 @@ internal sealed class RecordingWebsiteClientFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }
 
-internal sealed class WebsiteFakeNodeStore : INodeStore
-{
+internal sealed class WebsiteFakeNodeStore : INodeStore {
     public WebsiteFakeNodeStore(params NodeRecord[] nodes) => Nodes = nodes.ToList();
 
     public List<NodeRecord> Nodes { get; }
@@ -163,31 +146,26 @@ internal sealed class WebsiteFakeNodeStore : INodeStore
     public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-internal sealed class WebsiteFakeProtector : INodeSecretProtector
-{
+internal sealed class WebsiteFakeProtector : INodeSecretProtector {
     public ProtectedSecret Protect(string apiKey) => new("cipher", "hint");
 
     public string Unprotect(string cipherText) => "test-api-key";
 }
 
-internal static class WebsiteTestJson
-{
-    public static readonly JsonSerializerOptions Options = new()
-    {
+internal static class WebsiteTestJson {
+    public static readonly JsonSerializerOptions Options = new() {
         PropertyNameCaseInsensitive = true,
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
     };
 
     /// <summary>与真实 PanelClient 的 JsonContent.Create（Web 默认 camelCase）保持一致，便于断言请求体键名。</summary>
-    public static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web)
-    {
+    public static readonly JsonSerializerOptions WebOptions = new(JsonSerializerDefaults.Web) {
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
     };
 }
 
 /// <summary>网站管理单元测试数据构造。</summary>
-internal static class WebsiteTestData
-{
+internal static class WebsiteTestData {
     public static NodeRecord Node(string name = "node-a", bool enabled = true) => new(
         NodeId.New(),
         name,
@@ -238,16 +216,13 @@ internal static class WebsiteTestData
     public static System.Text.Json.Nodes.JsonObject TargetParameters(
         long websiteId = 3,
         string name = "example.com",
-        params (string Key, object? Value)[] extras)
-    {
-        var parameters = new System.Text.Json.Nodes.JsonObject
-        {
+        params (string Key, object? Value)[] extras) {
+        var parameters = new System.Text.Json.Nodes.JsonObject {
             ["websiteId"] = websiteId,
             ["name"] = name
         };
 
-        foreach (var (key, value) in extras)
-        {
+        foreach (var (key, value) in extras) {
             parameters[key] = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(value));
         }
 
@@ -256,8 +231,7 @@ internal static class WebsiteTestData
 }
 
 /// <summary>网站管理测试用假响应 JSON。</summary>
-internal static class WebsiteTestJsonData
-{
+internal static class WebsiteTestJsonData {
     public const string Groups = """
         [{"id":1,"name":"Default","type":"website","isDefault":true},{"id":2,"name":"项目A","type":"website","isDefault":false}]
         """;

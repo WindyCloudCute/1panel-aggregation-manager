@@ -5,8 +5,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.IntegrationTests;
 
 /// <summary>集成测试中不访问真实 1Panel。</summary>
-public sealed class FakeConnectionTester : IConnectionTester
-{
+public sealed class FakeConnectionTester : IConnectionTester {
     public Task<NodeTestResult> TestAsync(NodeConnectionInput input, CancellationToken cancellationToken) =>
         Task.FromResult(new NodeTestResult(
             Reachable: true,

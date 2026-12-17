@@ -3,8 +3,7 @@ using PanelFleet.Client.UnitTests.Overview;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-public sealed class TerminalInputLimiterTests
-{
+public sealed class TerminalInputLimiterTests {
     private static TerminalLimits Limits(int framesPerSecond = 10, int bytesPerSecond = 1000) => new(
         TimeSpan.FromMinutes(30),
         TimeSpan.FromMinutes(240),
@@ -13,13 +12,11 @@ public sealed class TerminalInputLimiterTests
         bytesPerSecond);
 
     [Fact]
-    public void Burst_IsCappedAtConfiguredRate()
-    {
+    public void Burst_IsCappedAtConfiguredRate() {
         var time = new TestTimeProvider(DateTimeOffset.UtcNow);
         var limiter = new TerminalInputLimiter(Limits(), time);
 
-        for (var index = 0; index < 10; index++)
-        {
+        for (var index = 0; index < 10; index++) {
             Assert.True(limiter.TryAcquire(10));
         }
 
@@ -27,8 +24,7 @@ public sealed class TerminalInputLimiterTests
     }
 
     [Fact]
-    public void Tokens_RefillOverTime()
-    {
+    public void Tokens_RefillOverTime() {
         var time = new TestTimeProvider(DateTimeOffset.UtcNow);
         var limiter = new TerminalInputLimiter(Limits(framesPerSecond: 2), time);
 
@@ -42,8 +38,7 @@ public sealed class TerminalInputLimiterTests
     }
 
     [Fact]
-    public void ByteRate_IsEnforced()
-    {
+    public void ByteRate_IsEnforced() {
         var time = new TestTimeProvider(DateTimeOffset.UtcNow);
         var limiter = new TerminalInputLimiter(Limits(framesPerSecond: 100, bytesPerSecond: 100), time);
 
@@ -56,8 +51,7 @@ public sealed class TerminalInputLimiterTests
     }
 
     [Fact]
-    public void NegativeFrameSize_IsRejected()
-    {
+    public void NegativeFrameSize_IsRejected() {
         var time = new TestTimeProvider(DateTimeOffset.UtcNow);
         var limiter = new TerminalInputLimiter(Limits(), time);
 

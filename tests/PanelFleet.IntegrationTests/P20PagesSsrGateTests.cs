@@ -11,8 +11,7 @@ namespace PanelFleet.IntegrationTests;
 /// 应用商店三个 tab、设置工作台、容器工作台（Compose tab）、抽屉/日志的 scoped CSS 是否被打包。
 /// 断言页面服务端预渲染（SSR）成功且不含 Blazor 渲染错误，不依赖客户端 JS。
 /// </summary>
-public sealed class P20PagesSsrGateTests
-{
+public sealed class P20PagesSsrGateTests {
     /// <summary>路径、页面标题、证明页面专属结构已渲染的标记。</summary>
     public static TheoryData<string, string, string> SsrPages => new()
     {
@@ -33,8 +32,7 @@ public sealed class P20PagesSsrGateTests
 
     [Theory]
     [MemberData(nameof(SsrPages))]
-    public async Task P20Page_SsrRendersTitleSkeletonAndNoBlazorError(string path, string expectedTitle, string expectedMarker)
-    {
+    public async Task P20Page_SsrRendersTitleSkeletonAndNoBlazorError(string path, string expectedTitle, string expectedMarker) {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         await CreateNodeAsync(client, "p20-ssr-node");
@@ -52,8 +50,7 @@ public sealed class P20PagesSsrGateTests
     /// 而不是回落到应用商店 tab。断言升级面板独有的工具条文案。
     /// </summary>
     [Fact]
-    public async Task AppStore_UpgradeDeepLink_ActivatesUpgradeTab()
-    {
+    public async Task AppStore_UpgradeDeepLink_ActivatesUpgradeTab() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         await CreateNodeAsync(client, "p20-upgrade-node");
@@ -74,8 +71,7 @@ public sealed class P20PagesSsrGateTests
     /// 且批量操作栏存在（问题 1 的触发点），否则抽屉/浮层修复无从触发。
     /// </summary>
     [Fact]
-    public async Task ContainersPage_RendersWorkbenchTabsAndBatchBar()
-    {
+    public async Task ContainersPage_RendersWorkbenchTabsAndBatchBar() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         await CreateNodeAsync(client, "p20-container-node");
@@ -91,8 +87,7 @@ public sealed class P20PagesSsrGateTests
 
     /// <summary>设置页两区（PanelFleet 设置 / 1Panel 面板设置）都必须在 SSR 输出中可见（问题 10）。</summary>
     [Fact]
-    public async Task SettingsPage_RendersFleetAndPanelSections()
-    {
+    public async Task SettingsPage_RendersFleetAndPanelSections() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateAdminClient();
         await CreateNodeAsync(client, "p20-settings-node");
@@ -112,8 +107,7 @@ public sealed class P20PagesSsrGateTests
     /// 静态资源在测试宿主里由 MapStaticAssets 提供（带指纹），这里直接断言构建产物更稳定。
     /// </summary>
     [Fact]
-    public void ScopedStyleBundle_ContainsDrawerLogAndComposeStyles()
-    {
+    public void ScopedStyleBundle_ContainsDrawerLogAndComposeStyles() {
         var bundle = FindBuildArtifact("PanelFleet.Web.styles.css");
         var css = File.ReadAllText(bundle);
 
@@ -122,8 +116,7 @@ public sealed class P20PagesSsrGateTests
                      ".log-drawer", ".log-lines", ".is-follow", ".is-fullscreen",
                      ".terminal-drawer", ".container-workbench", ".compose-editor-modal",
                      ".settings-panel"
-                 })
-        {
+                 }) {
             Assert.Contains(marker, css, StringComparison.Ordinal);
         }
     }
@@ -133,8 +126,7 @@ public sealed class P20PagesSsrGateTests
     /// 门禁要求页面进出场只用 opacity 动画（page-fade），旧的 translateY 关键帧（page-in）不得复活。
     /// </summary>
     [Fact]
-    public void PageEnterAnimations_DoNotUseTransform()
-    {
+    public void PageEnterAnimations_DoNotUseTransform() {
         var appCss = Path.Combine(FindRepositoryRoot(), "src", "PanelFleet.Web", "wwwroot", "app.css");
         Assert.True(File.Exists(appCss), $"未找到 app.css：{appCss}");
         var css = StripCssComments(File.ReadAllText(appCss));
@@ -150,8 +142,7 @@ public sealed class P20PagesSsrGateTests
 
         var pageKeyframes = ExtractKeyframes(css, "page-fade").ToList();
         Assert.NotEmpty(pageKeyframes);
-        foreach (var keyframe in pageKeyframes)
-        {
+        foreach (var keyframe in pageKeyframes) {
             Assert.DoesNotContain("transform", keyframe, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -162,15 +153,13 @@ public sealed class P20PagesSsrGateTests
         var pageShell = StripCssComments(File.ReadAllText(pageShellCss));
 
         // 入场动画本身不得用 transform；按钮/卡片的 hover 过渡 transform 不影响浮层定位，允许保留。
-        foreach (var rule in ExtractRulesContaining(pageShell, "animation: page-rise"))
-        {
+        foreach (var rule in ExtractRulesContaining(pageShell, "animation: page-rise")) {
             Assert.DoesNotContain("transform", rule, StringComparison.OrdinalIgnoreCase);
         }
 
         var pageRise = ExtractKeyframes(pageShell, "page-rise").ToList();
         Assert.NotEmpty(pageRise);
-        foreach (var keyframe in pageRise)
-        {
+        foreach (var keyframe in pageRise) {
             Assert.DoesNotContain("transform", keyframe, StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -182,27 +171,22 @@ public sealed class P20PagesSsrGateTests
     /// 返回所有主体包含 <paramref name="needle"/> 的 CSS 规则块（选择器 + 声明体），
     /// 用于「某动画的声明处不得带 transform」这类断言。
     /// </summary>
-    private static IEnumerable<string> ExtractRulesContaining(string css, string needle)
-    {
+    private static IEnumerable<string> ExtractRulesContaining(string css, string needle) {
         const string pattern = @"(?<selector>[^{}]+)\{(?<body>[^{}]*)\}";
-        foreach (Match match in Regex.Matches(css, pattern, RegexOptions.Singleline))
-        {
+        foreach (Match match in Regex.Matches(css, pattern, RegexOptions.Singleline)) {
             var body = match.Groups["body"].Value;
-            if (body.Contains(needle, StringComparison.OrdinalIgnoreCase))
-            {
+            if (body.Contains(needle, StringComparison.OrdinalIgnoreCase)) {
                 yield return match.Groups["selector"].Value + "{" + body + "}";
             }
         }
     }
 
-    private static string? ExtractRule(string css, string selector)
-    {
+    private static string? ExtractRule(string css, string selector) {
         var match = Regex.Match(css, $"{Regex.Escape(selector)}\\s*\\{{(?<body>[^}}]*)\\}}", RegexOptions.Singleline);
         return match.Success ? match.Groups["body"].Value : null;
     }
 
-    private static string FindBuildArtifact(string fileName)
-    {
+    private static string FindBuildArtifact(string fileName) {
         var results = Directory.GetFiles(
             Path.Combine(FindRepositoryRoot(), "src", "PanelFleet.Web", "obj"),
             fileName,
@@ -211,13 +195,10 @@ public sealed class P20PagesSsrGateTests
             ?? throw new InvalidOperationException($"未找到构建产物 {fileName}，请先执行 build。");
     }
 
-    private static string FindRepositoryRoot()
-    {
+    private static string FindRepositoryRoot() {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "PanelFleet.slnx")))
-            {
+        while (directory is not null) {
+            if (File.Exists(Path.Combine(directory.FullName, "PanelFleet.slnx"))) {
                 return directory.FullName;
             }
 
@@ -227,41 +208,34 @@ public sealed class P20PagesSsrGateTests
         throw new InvalidOperationException("未找到仓库根（PanelFleet.slnx）。");
     }
 
-    private static IEnumerable<string> ExtractKeyframes(string css, params string[] names)
-    {
-        foreach (var name in names)
-        {
+    private static IEnumerable<string> ExtractKeyframes(string css, params string[] names) {
+        foreach (var name in names) {
             var match = Regex.Match(css, $"@keyframes\\s+{Regex.Escape(name)}\\s*\\{{(?<body>[^@]*?)\\}}\\s*\\}}", RegexOptions.Singleline);
-            if (match.Success)
-            {
+            if (match.Success) {
                 yield return match.Groups["body"].Value;
             }
         }
     }
 
-    private static async Task<string> GetHtmlAsync(HttpClient client, string path)
-    {
+    private static async Task<string> GetHtmlAsync(HttpClient client, string path) {
         var response = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
     }
 
-    private static void AssertNoRenderError(string html)
-    {
+    private static void AssertNoRenderError(string html) {
         foreach (var marker in new[]
                  {
                      "An unhandled error has occurred",
                      "An error has occurred while processing your request",
                      "Unhandled exception",
                      "System.InvalidOperationException"
-                 })
-        {
+                 }) {
             Assert.DoesNotContain(marker, html, StringComparison.OrdinalIgnoreCase);
         }
     }
 
-    private static async Task CreateNodeAsync(HttpClient client, string name)
-    {
+    private static async Task CreateNodeAsync(HttpClient client, string name) {
         var csrf = await client.GetAsync("/api/antiforgery/token");
         csrf.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await csrf.Content.ReadAsStringAsync());
@@ -270,10 +244,8 @@ public sealed class P20PagesSsrGateTests
             ? values.First(value => value.StartsWith("PanelFleet.Antiforgery=", StringComparison.Ordinal)).Split(';')[0]
             : throw new InvalidOperationException("缺少防伪 Cookie。");
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/nodes")
-        {
-            Content = JsonContent.Create(new
-            {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/nodes") {
+            Content = JsonContent.Create(new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",

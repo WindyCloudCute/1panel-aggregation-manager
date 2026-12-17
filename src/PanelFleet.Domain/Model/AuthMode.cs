@@ -1,8 +1,7 @@
 namespace PanelFleet.Domain.Model;
 
 /// <summary>1Panel API 鉴权方式。</summary>
-public enum AuthMode
-{
+public enum AuthMode {
     /// <summary>自动：优先 HMAC-SHA256，鉴权失败时回退 MD5。</summary>
     Auto = 0,
 

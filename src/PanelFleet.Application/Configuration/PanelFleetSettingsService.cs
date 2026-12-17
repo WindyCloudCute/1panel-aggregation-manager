@@ -11,8 +11,7 @@ public sealed record PanelFleetSettingsResult(PanelFleetSettingsView View, IRead
 /// <summary>
 /// PanelFleet 设置服务（scoped）：对外提供设置视图，并负责「校验 → 持久化 → 热应用 → 审计」的更新流程。
 /// </summary>
-public sealed class PanelFleetSettingsService
-{
+public sealed class PanelFleetSettingsService {
     private static readonly JsonSerializerOptions AuditJson = new(JsonSerializerDefaults.Web);
 
     private readonly IPanelFleetSettingsRuntime _runtime;
@@ -22,8 +21,7 @@ public sealed class PanelFleetSettingsService
     public PanelFleetSettingsService(
         IPanelFleetSettingsRuntime runtime,
         IAuditStore audit,
-        ILogger<PanelFleetSettingsService> logger)
-    {
+        ILogger<PanelFleetSettingsService> logger) {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(logger);
@@ -46,8 +44,7 @@ public sealed class PanelFleetSettingsService
     public async Task<PanelFleetSettingsResult> UpdateAsync(
         PanelFleetSettingsUpdate update,
         ActorInfo actor,
-        CancellationToken cancellationToken = default)
-    {
+        CancellationToken cancellationToken = default) {
         ArgumentNullException.ThrowIfNull(update);
         ArgumentNullException.ThrowIfNull(actor);
 
@@ -64,20 +61,16 @@ public sealed class PanelFleetSettingsService
         ActorInfo actor,
         PanelFleetSettingsValues previous,
         PanelFleetSettingsChange change,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
+        CancellationToken cancellationToken) {
+        try {
             var before = new Dictionary<string, string>(StringComparer.Ordinal);
             var after = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var key in change.ChangedKeys)
-            {
+            foreach (var key in change.ChangedKeys) {
                 before[key] = PanelFleetSettingsCatalog.FormatValue(previous, key);
                 after[key] = PanelFleetSettingsCatalog.FormatValue(change.Current, key);
             }
 
-            var detail = new
-            {
+            var detail = new {
                 revision = change.Revision,
                 changedKeys = change.ChangedKeys,
                 before,
@@ -96,9 +89,7 @@ public sealed class PanelFleetSettingsService
                 JsonSerializer.Serialize(detail, AuditJson));
 
             await _audit.AddAsync(entry, cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
+        } catch (Exception exception) when (exception is not OperationCanceledException) {
             _logger.LogError(exception, "写入审计失败：{Action}", "settings.updated");
         }
     }

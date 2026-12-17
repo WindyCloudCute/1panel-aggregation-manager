@@ -32,8 +32,7 @@ public sealed record PanelFleetSettingsView(
 /// <see cref="TerminalOptions"/>（终端按会话读取，立即生效）。后台刷新宿主的 <c>PeriodicTimer</c>
 /// 在启动时创建，需宿主订阅 <see cref="Changed"/> 后重建定时器才会生效，该接线由 Host 负责。</para>
 /// </summary>
-public interface IPanelFleetSettingsRuntime
-{
+public interface IPanelFleetSettingsRuntime {
     /// <summary>当前生效值。</summary>
     PanelFleetSettingsValues Current { get; }
 
@@ -57,8 +56,7 @@ public interface IPanelFleetSettingsRuntime
 }
 
 /// <inheritdoc />
-public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
-{
+public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime {
     private readonly object _sync = new();
     private readonly IPanelFleetSettingsStore _store;
     private readonly OverviewOptions _overview;
@@ -79,8 +77,7 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
         ResourceOptions resources,
         IServiceProvider services,
         TimeProvider time,
-        ILogger<PanelFleetSettingsRuntime> logger)
-    {
+        ILogger<PanelFleetSettingsRuntime> logger) {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(overview);
         ArgumentNullException.ThrowIfNull(resources);
@@ -100,59 +97,43 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
         Apply(_current);
     }
 
-    public PanelFleetSettingsValues Current
-    {
-        get
-        {
-            lock (_sync)
-            {
+    public PanelFleetSettingsValues Current {
+        get {
+            lock (_sync) {
                 return _current;
             }
         }
     }
 
-    public PanelFleetSettingsValues Defaults
-    {
-        get
-        {
-            lock (_sync)
-            {
+    public PanelFleetSettingsValues Defaults {
+        get {
+            lock (_sync) {
                 return _defaults;
             }
         }
     }
 
-    public long Revision
-    {
-        get
-        {
-            lock (_sync)
-            {
+    public long Revision {
+        get {
+            lock (_sync) {
                 return _revision;
             }
         }
     }
 
-    public DateTimeOffset UpdatedAt
-    {
-        get
-        {
-            lock (_sync)
-            {
+    public DateTimeOffset UpdatedAt {
+        get {
+            lock (_sync) {
                 return _updatedAt;
             }
         }
     }
 
-    public IReadOnlyDictionary<string, string> Sources
-    {
-        get
-        {
-            lock (_sync)
-            {
+    public IReadOnlyDictionary<string, string> Sources {
+        get {
+            lock (_sync) {
                 var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var descriptor in PanelFleetSettingsCatalog.Fields)
-                {
+                foreach (var descriptor in PanelFleetSettingsCatalog.Fields) {
                     sources[descriptor.Key] = _storedKeys.Contains(descriptor.Key) ? "stored" : "default";
                 }
 
@@ -163,19 +144,16 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
 
     public event Action<PanelFleetSettingsChange>? Changed;
 
-    public PanelFleetSettingsChange Update(PanelFleetSettingsValues values)
-    {
+    public PanelFleetSettingsChange Update(PanelFleetSettingsValues values) {
         ArgumentNullException.ThrowIfNull(values);
 
         var errors = PanelFleetSettingsCatalog.ValidateAll(values);
-        if (errors.Count > 0)
-        {
+        if (errors.Count > 0) {
             throw new PanelFleetSettingsValidationException(errors);
         }
 
         PanelFleetSettingsChange change;
-        lock (_sync)
-        {
+        lock (_sync) {
             var previous = _current;
             var changedKeys = PanelFleetSettingsCatalog.Fields
                 .Where(descriptor => !string.Equals(
@@ -189,15 +167,11 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
             var updatedAt = _time.GetUtcNow();
 
             var storedValues = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-            foreach (var descriptor in PanelFleetSettingsCatalog.Fields)
-            {
-                if (descriptor.Kind == SettingsFieldKind.Boolean)
-                {
+            foreach (var descriptor in PanelFleetSettingsCatalog.Fields) {
+                if (descriptor.Kind == SettingsFieldKind.Boolean) {
                     storedValues[descriptor.Key] = JsonSerializer.SerializeToElement(
                         PanelFleetSettingsCatalog.ReadBoolean(values, descriptor.Key));
-                }
-                else
-                {
+                } else {
                     storedValues[descriptor.Key] = JsonSerializer.SerializeToElement(
                         PanelFleetSettingsCatalog.ReadInteger(values, descriptor.Key));
                 }
@@ -208,8 +182,7 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
             _current = values;
             _revision = revision;
             _updatedAt = updatedAt;
-            foreach (var descriptor in PanelFleetSettingsCatalog.Fields)
-            {
+            foreach (var descriptor in PanelFleetSettingsCatalog.Fields) {
                 _storedKeys.Add(descriptor.Key);
             }
 
@@ -227,33 +200,27 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
         return change;
     }
 
-    private PanelFleetSettingsValues LoadPersistedOrDefaults(PanelFleetSettingsValues defaults)
-    {
+    private PanelFleetSettingsValues LoadPersistedOrDefaults(PanelFleetSettingsValues defaults) {
         var document = _store.Load();
-        if (document is null)
-        {
+        if (document is null) {
             return defaults;
         }
 
         var values = defaults;
-        foreach (var pair in document.Values)
-        {
+        foreach (var pair in document.Values) {
             var descriptor = PanelFleetSettingsCatalog.Find(pair.Key);
-            if (descriptor is null)
-            {
+            if (descriptor is null) {
                 _logger.LogWarning("忽略未知的持久化设置项 {Key}", pair.Key);
                 continue;
             }
 
-            if (!TryConvert(pair.Value, descriptor, out var converted, out var error))
-            {
+            if (!TryConvert(pair.Value, descriptor, out var converted, out var error)) {
                 _logger.LogWarning("忽略非法的持久化设置项 {Key}：{Error}", pair.Key, error);
                 continue;
             }
 
             if (descriptor.Kind == SettingsFieldKind.Integer
-                && PanelFleetSettingsCatalog.ValidateInteger(descriptor, converted.Integer) is { } validationError)
-            {
+                && PanelFleetSettingsCatalog.ValidateInteger(descriptor, converted.Integer) is { } validationError) {
                 _logger.LogWarning("忽略越界的持久化设置项 {Key}：{Error}", pair.Key, validationError);
                 continue;
             }
@@ -273,23 +240,19 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
         JsonElement element,
         PanelFleetSettingField descriptor,
         out ConvertedValue converted,
-        out string? error)
-    {
+        out string? error) {
         converted = default;
         error = null;
 
-        switch (descriptor.Kind)
-        {
+        switch (descriptor.Kind) {
             case SettingsFieldKind.Integer:
-                if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number))
-                {
+                if (element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number)) {
                     converted = new ConvertedValue(number, false);
                     return true;
                 }
 
                 if (element.ValueKind == JsonValueKind.String
-                    && int.TryParse(element.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
-                {
+                    && int.TryParse(element.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number)) {
                     converted = new ConvertedValue(number, false);
                     return true;
                 }
@@ -298,8 +261,7 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
                 return false;
 
             case SettingsFieldKind.Boolean:
-                if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                {
+                if (element.ValueKind is JsonValueKind.True or JsonValueKind.False) {
                     converted = new ConvertedValue(0, element.GetBoolean());
                     return true;
                 }
@@ -313,8 +275,7 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
         }
     }
 
-    private void Apply(PanelFleetSettingsValues values)
-    {
+    private void Apply(PanelFleetSettingsValues values) {
         _overview.RefreshIntervalSeconds = values.OverviewRefreshIntervalSeconds;
         _overview.CacheTtlSeconds = values.OverviewCacheTtlSeconds;
 
@@ -323,8 +284,7 @@ public sealed class PanelFleetSettingsRuntime : IPanelFleetSettingsRuntime
         _resources.PerNodeLimit = values.ResourcesPerNodeLimit;
 
         var terminal = ResolveTerminalOptions();
-        if (terminal is not null)
-        {
+        if (terminal is not null) {
             terminal.Enabled = values.TerminalEnabled;
             terminal.IdleTimeoutSeconds = values.TerminalIdleTimeoutSeconds;
         }

@@ -1,15 +1,12 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace PanelFleet.Infrastructure.Persistence.Migrations
-{
+namespace PanelFleet.Infrastructure.Persistence.Migrations {
     /// <inheritdoc />
-    public partial class AddSecurityEntrance : Migration
-    {
+    public partial class AddSecurityEntrance : Migration {
         /// <inheritdoc />
-        protected override void Up(MigrationBuilder migrationBuilder)
-        {
+        protected override void Up(MigrationBuilder migrationBuilder) {
             migrationBuilder.AddColumn<string>(
                 name: "SecurityEntrance",
                 table: "Nodes",
@@ -19,8 +16,7 @@ namespace PanelFleet.Infrastructure.Persistence.Migrations
         }
 
         /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder)
-        {
+        protected override void Down(MigrationBuilder migrationBuilder) {
             migrationBuilder.DropColumn(
                 name: "SecurityEntrance",
                 table: "Nodes");

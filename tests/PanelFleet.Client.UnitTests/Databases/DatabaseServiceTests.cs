@@ -5,8 +5,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Databases;
 
-public sealed class DatabaseServiceTests
-{
+public sealed class DatabaseServiceTests {
     private const string InstancesMySqlJson = """
         [{"id":1,"type":"mysql","from":"remote","database":"MySQL","version":"8.x","address":"192.0.2.10"}]
         """;
@@ -31,8 +30,7 @@ public sealed class DatabaseServiceTests
         """;
 
     [Fact]
-    public async Task GetOverviewAsync_MergesInstancesAndDatabases_WithoutSecrets()
-    {
+    public async Task GetOverviewAsync_MergesInstancesAndDatabases_WithoutSecrets() {
         var node = ContainerTestData.Node("node-a");
         var factory = CreateOverviewFactory();
         var service = CreateService([node], factory);
@@ -60,8 +58,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetOverviewAsync_NodeFailure_IsIsolated()
-    {
+    public async Task GetOverviewAsync_NodeFailure_IsIsolated() {
         var good = ContainerTestData.Node("node-a");
         var bad = ContainerTestData.Node("bad-node");
         var factory = CreateOverviewFactory()
@@ -80,8 +77,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetUsersGrantsFormatsAsync_MapFields()
-    {
+    public async Task GetUsersGrantsFormatsAsync_MapFields() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("databases/users/search", UsersJson)
@@ -111,8 +107,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetUsersAsync_PanelError_IsReturnedNotThrown()
-    {
+    public async Task GetUsersAsync_PanelError_IsReturnedNotThrown() {
         var node = ContainerTestData.Node("node-a");
         var service = CreateService([node], new FakePanelClientFactory());
 
@@ -124,8 +119,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task CheckDeleteAsync_MapsLinkedResources()
-    {
+    public async Task CheckDeleteAsync_MapsLinkedResources() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("databases/del/check", """[{"type":"backup","name":"backup-20261116"}]""");
@@ -145,8 +139,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetStatusAsync_RemoteInstance_ReturnsUnsupportedWithoutPanelCall()
-    {
+    public async Task GetStatusAsync_RemoteInstance_ReturnsUnsupportedWithoutPanelCall() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory();
         var service = CreateService([node], factory);
@@ -164,8 +157,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetStatusAsync_LocalInstance_ParsesMetrics()
-    {
+    public async Task GetStatusAsync_LocalInstance_ParsesMetrics() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("databases/status", """
@@ -187,8 +179,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetRedisInfoAsync_RemoteOrCliMissing_IsUnsupported()
-    {
+    public async Task GetRedisInfoAsync_RemoteOrCliMissing_IsUnsupported() {
         var node = ContainerTestData.Node("node-a");
         var service = CreateService([node], new FakePanelClientFactory());
 
@@ -204,8 +195,7 @@ public sealed class DatabaseServiceTests
     }
 
     [Fact]
-    public async Task GetRedisInfoAsync_Local_ReturnsStatusAndConf()
-    {
+    public async Task GetRedisInfoAsync_Local_ReturnsStatusAndConf() {
         var node = ContainerTestData.Node("node-a");
         var factory = new FakePanelClientFactory()
             .Map("databases/redis/check", "true")

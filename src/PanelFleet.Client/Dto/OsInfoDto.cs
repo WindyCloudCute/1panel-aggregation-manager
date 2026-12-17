@@ -4,8 +4,7 @@ using System.Text.Json.Serialization;
 namespace PanelFleet.Client.Dto;
 
 /// <summary>1Panel <c>/api/v2/dashboard/base/os</c> 响应（宽松解析）。</summary>
-public sealed class OsInfoDto
-{
+public sealed class OsInfoDto {
     public string? Os { get; set; }
 
     public string? Platform { get; set; }

@@ -3,11 +3,9 @@ using PanelFleet.Infrastructure.Persistence.Entities;
 
 namespace PanelFleet.Infrastructure.Persistence;
 
-public sealed class PanelFleetDbContext : DbContext
-{
+public sealed class PanelFleetDbContext : DbContext {
     public PanelFleetDbContext(DbContextOptions<PanelFleetDbContext> options)
-        : base(options)
-    {
+        : base(options) {
     }
 
     public DbSet<NodeEntity> Nodes => Set<NodeEntity>();
@@ -18,20 +16,17 @@ public sealed class PanelFleetDbContext : DbContext
 
     public DbSet<AppSettingEntity> AppSettings => Set<AppSettingEntity>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
+    protected override void OnModelCreating(ModelBuilder modelBuilder) {
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
-        modelBuilder.Entity<NodeGroupEntity>(entity =>
-        {
+        modelBuilder.Entity<NodeGroupEntity>(entity => {
             entity.ToTable("NodeGroups");
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Name).IsRequired().HasMaxLength(64).UseCollation("NOCASE");
             entity.HasIndex(item => item.Name).IsUnique();
         });
 
-        modelBuilder.Entity<NodeEntity>(entity =>
-        {
+        modelBuilder.Entity<NodeEntity>(entity => {
             entity.ToTable("Nodes");
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Name).IsRequired().HasMaxLength(64).UseCollation("NOCASE");
@@ -48,8 +43,7 @@ public sealed class PanelFleetDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
-        modelBuilder.Entity<AuditEventEntity>(entity =>
-        {
+        modelBuilder.Entity<AuditEventEntity>(entity => {
             entity.ToTable("AuditEvents");
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Action).IsRequired().HasMaxLength(64);
@@ -58,8 +52,7 @@ public sealed class PanelFleetDbContext : DbContext
             entity.HasIndex(item => item.NodeId);
         });
 
-        modelBuilder.Entity<AppSettingEntity>(entity =>
-        {
+        modelBuilder.Entity<AppSettingEntity>(entity => {
             entity.ToTable("AppSettings");
             entity.HasKey(item => item.Key);
         });

@@ -2,11 +2,9 @@ using PanelFleet.Application.Terminal;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-public sealed class TerminalOptionsTests
-{
+public sealed class TerminalOptionsTests {
     [Fact]
-    public void Defaults_AreSecureAndPractical()
-    {
+    public void Defaults_AreSecureAndPractical() {
         var options = new TerminalOptions();
 
         Assert.True(options.Enabled);
@@ -23,10 +21,8 @@ public sealed class TerminalOptionsTests
     }
 
     [Fact]
-    public void Validate_AcceptsValidConfiguration()
-    {
-        var options = new TerminalOptions
-        {
+    public void Validate_AcceptsValidConfiguration() {
+        var options = new TerminalOptions {
             Enabled = true,
             AllowedOrigins = ["https://panelfleet.example.com"]
         };
@@ -41,11 +37,9 @@ public sealed class TerminalOptionsTests
     [InlineData(nameof(TerminalOptions.MaxInputFramesPerSecond))]
     [InlineData(nameof(TerminalOptions.MaxInputBytesPerSecond))]
     [InlineData(nameof(TerminalOptions.MaxConcurrentSessions))]
-    public void Validate_RejectsOutOfRangeValues(string property)
-    {
+    public void Validate_RejectsOutOfRangeValues(string property) {
         var options = new TerminalOptions();
-        switch (property)
-        {
+        switch (property) {
             case nameof(TerminalOptions.IdleTimeoutSeconds):
                 options.IdleTimeoutSeconds = 1;
                 break;
@@ -72,18 +66,15 @@ public sealed class TerminalOptionsTests
     }
 
     [Fact]
-    public void Validate_RejectsInvalidOrigin()
-    {
+    public void Validate_RejectsInvalidOrigin() {
         var options = new TerminalOptions { AllowedOrigins = ["not-a-url"] };
 
         Assert.Throws<ArgumentException>(options.Validate);
     }
 
     [Fact]
-    public void Validate_WhenDisabled_IsLenient()
-    {
-        var options = new TerminalOptions
-        {
+    public void Validate_WhenDisabled_IsLenient() {
+        var options = new TerminalOptions {
             Enabled = false,
             IdleTimeoutSeconds = 1,
             MaxFrameBytes = 1,

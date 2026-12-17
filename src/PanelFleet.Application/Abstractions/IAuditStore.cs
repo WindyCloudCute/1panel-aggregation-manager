@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.Abstractions;
 
-public interface IAuditStore
-{
+public interface IAuditStore {
     Task AddAsync(AuditEntry entry, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AuditEntry>> ListAsync(

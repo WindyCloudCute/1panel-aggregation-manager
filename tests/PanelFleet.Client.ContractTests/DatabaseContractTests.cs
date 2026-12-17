@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using PanelFleet.Client;
+using System.Text.Json;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Resources;
 using PanelFleet.Domain.Model;
@@ -11,11 +10,9 @@ namespace PanelFleet.Client.ContractTests;
 /// P8 数据库契约测试：真实 <see cref="PanelClientFactory"/> + 假面板，覆盖
 /// 实例/库列表映射、MySQL 用户/授权/字符集/状态、Redis CLI 检查与配置脱敏、写请求 Base64 与按引擎路由。
 /// </summary>
-public sealed class DatabaseContractTests
-{
+public sealed class DatabaseContractTests {
     [Fact]
-    public async Task InstancesAndDatabases_MapFromFakePanel()
-    {
+    public async Task InstancesAndDatabases_MapFromFakePanel() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -52,8 +49,7 @@ public sealed class DatabaseContractTests
     }
 
     [Fact]
-    public async Task EmptyEngines_ReturnNullDataWithoutError()
-    {
+    public async Task EmptyEngines_ReturnNullDataWithoutError() {
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
         await server.StartAsync();
@@ -71,12 +67,9 @@ public sealed class DatabaseContractTests
     }
 
     [Fact]
-    public async Task UsersGrantsFormatsStatus_MapFields_AndDoNotExposePasswords()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task UsersGrantsFormatsStatus_MapFields_AndDoNotExposePasswords() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [DatabaseRoutes.UsersSearch] = """
                     [{"username":"app","host":"%","password":"super-secret","description":"业务账号","isDelete":false}]
                     """,
@@ -130,12 +123,9 @@ public sealed class DatabaseContractTests
     }
 
     [Fact]
-    public async Task Redis_CheckAndConf_DoNotExposeRequirepass()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task Redis_CheckAndConf_DoNotExposeRequirepass() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [DatabaseRoutes.RedisCliCheck] = "false",
                 [DatabaseRoutes.RedisConf] = """{"timeout":"0","maxmemory":"256mb","requirepass":"super-secret"}"""
             }
@@ -158,12 +148,9 @@ public sealed class DatabaseContractTests
     }
 
     [Fact]
-    public async Task DeleteCheck_MapsLinkedResources()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task DeleteCheck_MapsLinkedResources() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [DatabaseRoutes.DeleteCheck(DatabaseRoutes.MySql)] = """
                     [{"type":"backup","name":"backup-20261116"}]
                     """
@@ -184,12 +171,9 @@ public sealed class DatabaseContractTests
     }
 
     [Fact]
-    public async Task WriteRequests_UsePasswordJsonName_AndEngineRoutes()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task WriteRequests_UsePasswordJsonName_AndEngineRoutes() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [DatabaseRoutes.UsersPassword] = "{}",
                 [DatabaseRoutes.Delete(DatabaseRoutes.PostgreSql)] = "{}"
             }
@@ -218,11 +202,9 @@ public sealed class DatabaseContractTests
         Assert.Contains("\"forceDelete\":true", deleteBody, StringComparison.Ordinal);
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options) {
         var factory = new PanelClientFactory(
-            new PanelHttpOptions
-            {
+            new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromSeconds(5),
                 ConnectTimeout = TimeSpan.FromSeconds(2)
             },

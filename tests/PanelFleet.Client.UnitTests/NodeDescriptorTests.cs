@@ -2,11 +2,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests;
 
-public sealed class NodeDescriptorTests
-{
+public sealed class NodeDescriptorTests {
     [Fact]
-    public void ToString_DoesNotLeakApiKey()
-    {
+    public void ToString_DoesNotLeakApiKey() {
         var node = new NodeDescriptor(
             NodeId.New(),
             "node-1",

@@ -3,19 +3,15 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
 using PanelFleet.Application.PanelUpdates;
-using PanelFleet.Client;
 using PanelFleet.Client.UnitTests.Operations;
 using PanelFleet.Client.UnitTests.Overview;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.PanelUpdates;
 
-public sealed class PanelUpdateOperationHandlerTests
-{
-    private sealed class Harness
-    {
-        public Harness()
-        {
+public sealed class PanelUpdateOperationHandlerTests {
+    private sealed class Harness {
+        public Harness() {
             Updates = new PanelUpdateService(
                 Nodes,
                 new FakeSecretProtector(),
@@ -49,8 +45,7 @@ public sealed class PanelUpdateOperationHandlerTests
 
         public OperationOptions KernelOptions { get; } = new();
 
-        public PanelUpdateOptions UpdateOptions { get; } = new()
-        {
+        public PanelUpdateOptions UpdateOptions { get; } = new() {
             CheckTimeoutSeconds = 5,
             HealthCheckTimeoutSeconds = 5,
             HealthCheckIntervalSeconds = 1
@@ -66,8 +61,7 @@ public sealed class PanelUpdateOperationHandlerTests
 
         public WriteOperationService Kernel { get; }
 
-        public NodeRecord AddNode(string name)
-        {
+        public NodeRecord AddNode(string name) {
             var node = PanelUpdateTestData.Node(name, Factory);
             Nodes.Nodes.Add(node);
             return node;
@@ -79,8 +73,7 @@ public sealed class PanelUpdateOperationHandlerTests
             PanelUpdateOperationHandler.HandlerKind,
             nodes.Select(node => node.Id).ToArray());
 
-        public Task<OperationStepResult> ExecuteAsync(NodeRecord node, JsonObject? parameters = null)
-        {
+        public Task<OperationStepResult> ExecuteAsync(NodeRecord node, JsonObject? parameters = null) {
             var client = Factory.Create(new NodeDescriptor(
                 node.Id,
                 node.Name,
@@ -98,8 +91,7 @@ public sealed class PanelUpdateOperationHandlerTests
 
         public Task<OperationPlan> PlanAsync(
             IReadOnlyList<NodeRecord> nodes,
-            JsonObject? parameters = null)
-        {
+            JsonObject? parameters = null) {
             var invocation = new OperationInvocation(
                 PanelUpdateOperationHandler.HandlerKind,
                 nodes.Select(node => node.Id).ToArray(),
@@ -113,8 +105,7 @@ public sealed class PanelUpdateOperationHandlerTests
     private static readonly ActorInfo Actor = PanelUpdateTestData.Actor();
 
     [Fact]
-    public async Task Plan_SingleNode_IsCriticalWithDerivedTargetVersion()
-    {
+    public async Task Plan_SingleNode_IsCriticalWithDerivedTargetVersion() {
         var harness = new Harness();
         var node = harness.AddNode("node-a");
         harness.Script("node-a").VersionAfterUpgrade = "v2.5.1";
@@ -133,8 +124,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_Batch_UsesNodeCountAsTypedConfirmationText()
-    {
+    public async Task Plan_Batch_UsesNodeCountAsTypedConfirmationText() {
         var harness = new Harness();
         var nodeA = harness.AddNode("node-a");
         var nodeB = harness.AddNode("node-b");
@@ -149,8 +139,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_AlreadyLatest_ThrowsValidation()
-    {
+    public async Task Plan_AlreadyLatest_ThrowsValidation() {
         var harness = new Harness();
         var node = harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -164,8 +153,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Plan_TargetVersionNotHigherThanCurrent_ThrowsValidation()
-    {
+    public async Task Plan_TargetVersionNotHigherThanCurrent_ThrowsValidation() {
         var harness = new Harness();
         var node = harness.AddNode("node-a");
 
@@ -176,8 +164,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Execute_Success_SubmitsTargetAndReportsVersionChange()
-    {
+    public async Task Execute_Success_SubmitsTargetAndReportsVersionChange() {
         var harness = new Harness();
         var node = harness.AddNode("node-a");
         harness.Script("node-a").VersionAfterUpgrade = "v2.5.1";
@@ -198,8 +185,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Execute_VersionNotChanged_FailsWithNoRollbackHint()
-    {
+    public async Task Execute_VersionNotChanged_FailsWithNoRollbackHint() {
         var harness = new Harness();
         harness.UpdateOptions.HealthCheckTimeoutSeconds = 2;
         var node = harness.AddNode("node-a");
@@ -217,8 +203,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Execute_PanelUnreachableAfterUpgrade_Fails()
-    {
+    public async Task Execute_PanelUnreachableAfterUpgrade_Fails() {
         var harness = new Harness();
         harness.UpdateOptions.HealthCheckTimeoutSeconds = 2;
         var node = harness.AddNode("node-a");
@@ -235,8 +220,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Execute_SubmitFails_ReturnsFailureWithoutHealthPolling()
-    {
+    public async Task Execute_SubmitFails_ReturnsFailureWithoutHealthPolling() {
         var harness = new Harness();
         var node = harness.AddNode("node-a");
         harness.Script("node-a").UpgradeSubmitSucceeds = false;
@@ -250,8 +234,7 @@ public sealed class PanelUpdateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Kernel_Batch_TypedConfirmationRejectedThenSequentialFailureStops()
-    {
+    public async Task Kernel_Batch_TypedConfirmationRejectedThenSequentialFailureStops() {
         var harness = new Harness();
         var nodeA = harness.AddNode("node-a");
         var nodeB = harness.AddNode("node-b");

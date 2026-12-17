@@ -4,8 +4,7 @@ using System.Text.Json.Serialization;
 namespace PanelFleet.Client.Dto;
 
 /// <summary>1Panel 面板基础信息与资源计数（宽松解析）。</summary>
-public sealed class DashboardBaseDto
-{
+public sealed class DashboardBaseDto {
     public string? Hostname { get; set; }
 
     public string? Os { get; set; }

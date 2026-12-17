@@ -4,13 +4,11 @@ using PanelFleet.Application.Terminal;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-public sealed class TerminalBridgeTests
-{
+public sealed class TerminalBridgeTests {
     private static TerminalBridge CreateBridge(
         FakeTerminalBackend backend,
         TerminalLimits? limits = null,
-        TerminalSessionInfo? info = null)
-    {
+        TerminalSessionInfo? info = null) {
         return new TerminalBridge(
             backend,
             TerminalTestHelpers.CreateContext(),
@@ -20,15 +18,13 @@ public sealed class TerminalBridgeTests
             NullLogger<TerminalBridge>.Instance);
     }
 
-    private static string OutputText(FakeTerminalChannel channel)
-    {
+    private static string OutputText(FakeTerminalChannel channel) {
         var outputs = channel.MessagesOfType("output");
         return string.Concat(outputs.Select(payload => Encoding.UTF8.GetString(FakeTerminalChannel.DecodeOutput(payload))));
     }
 
     [Fact]
-    public async Task Run_ForwardsUpstreamOutputToBrowser()
-    {
+    public async Task Run_ForwardsUpstreamOutputToBrowser() {
         var backend = new FakeTerminalBackend();
         var connection = new FakeTerminalConnection();
         backend.Enqueue(connection);
@@ -51,8 +47,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_ForwardsBrowserInputAndResize()
-    {
+    public async Task Run_ForwardsBrowserInputAndResize() {
         var backend = new FakeTerminalBackend();
         var connection = new FakeTerminalConnection();
         backend.Enqueue(connection);
@@ -79,8 +74,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_AnswersBrowserPing()
-    {
+    public async Task Run_AnswersBrowserPing() {
         var backend = new FakeTerminalBackend();
         backend.Enqueue(new FakeTerminalConnection());
         var channel = new FakeTerminalChannel();
@@ -95,8 +89,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_IgnoresUpstreamHeartbeatAndAiNotice()
-    {
+    public async Task Run_IgnoresUpstreamHeartbeatAndAiNotice() {
         var backend = new FakeTerminalBackend();
         var connection = new FakeTerminalConnection();
         backend.Enqueue(connection);
@@ -116,8 +109,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_IdleTimeout_ClosesSessionWithReason()
-    {
+    public async Task Run_IdleTimeout_ClosesSessionWithReason() {
         var backend = new FakeTerminalBackend();
         backend.Enqueue(new FakeTerminalConnection());
         var channel = new FakeTerminalChannel();
@@ -133,8 +125,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_MaxDuration_ClosesSessionWithReason()
-    {
+    public async Task Run_MaxDuration_ClosesSessionWithReason() {
         var backend = new FakeTerminalBackend();
         backend.Enqueue(new FakeTerminalConnection());
         var channel = new FakeTerminalChannel();
@@ -151,8 +142,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_InputFrameTooLarge_ClosesWithInputLimit()
-    {
+    public async Task Run_InputFrameTooLarge_ClosesWithInputLimit() {
         var backend = new FakeTerminalBackend();
         backend.Enqueue(new FakeTerminalConnection());
         var channel = new FakeTerminalChannel();
@@ -170,8 +160,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_InputRateExceeded_ClosesWithInputLimit()
-    {
+    public async Task Run_InputRateExceeded_ClosesWithInputLimit() {
         var backend = new FakeTerminalBackend();
         backend.Enqueue(new FakeTerminalConnection());
         var channel = new FakeTerminalChannel();
@@ -179,8 +168,7 @@ public sealed class TerminalBridgeTests
         var bridge = CreateBridge(backend, limits);
 
         var run = bridge.RunAsync(channel, new TerminalSessionTelemetry(), CancellationToken.None);
-        for (var index = 0; index < 12; index++)
-        {
+        for (var index = 0; index < 12; index++) {
             channel.PushInput(Encoding.UTF8.GetBytes("x"));
         }
 
@@ -190,8 +178,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_RevalidateCloseCode_ReattachesWithSessionAndFlag()
-    {
+    public async Task Run_RevalidateCloseCode_ReattachesWithSessionAndFlag() {
         var backend = new FakeTerminalBackend();
         var first = new FakeTerminalConnection("session-abc");
         backend.Enqueue(first);
@@ -222,8 +209,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_RevalidateFailure_ClosesWithRevalidateFailed()
-    {
+    public async Task Run_RevalidateFailure_ClosesWithRevalidateFailed() {
         var backend = new FakeTerminalBackend();
         var first = new FakeTerminalConnection("session-abc");
         backend.Enqueue(first);
@@ -247,8 +233,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_UpstreamNormalClose_ProducesUpstreamClosed()
-    {
+    public async Task Run_UpstreamNormalClose_ProducesUpstreamClosed() {
         var backend = new FakeTerminalBackend();
         var connection = new FakeTerminalConnection();
         backend.Enqueue(connection);
@@ -266,8 +251,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_UpstreamSessionNotFound_ReportsExpiredSession()
-    {
+    public async Task Run_UpstreamSessionNotFound_ReportsExpiredSession() {
         var backend = new FakeTerminalBackend();
         var connection = new FakeTerminalConnection();
         backend.Enqueue(connection);
@@ -284,8 +268,7 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_BrowserClose_ClosesUpstreamCleanly()
-    {
+    public async Task Run_BrowserClose_ClosesUpstreamCleanly() {
         var backend = new FakeTerminalBackend();
         var connection = new FakeTerminalConnection();
         backend.Enqueue(connection);
@@ -302,10 +285,8 @@ public sealed class TerminalBridgeTests
     }
 
     [Fact]
-    public async Task Run_ConnectFailure_SendsErrorAndClosesBrowser()
-    {
-        var backend = new FakeTerminalBackend
-        {
+    public async Task Run_ConnectFailure_SendsErrorAndClosesBrowser() {
+        var backend = new FakeTerminalBackend {
             Failure = new TerminalUpstreamException("upstream_auth_failed", "1Panel 终端鉴权失败。")
         };
         var channel = new FakeTerminalChannel();

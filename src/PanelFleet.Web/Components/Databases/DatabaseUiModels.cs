@@ -3,8 +3,7 @@ using PanelFleet.Application.Databases;
 namespace PanelFleet.Web.Components.Databases;
 
 /// <summary>数据库页面各弹窗的表单模型（UI 内部使用）。</summary>
-public enum DatabaseUserDialogMode
-{
+public enum DatabaseUserDialogMode {
     Create = 0,
     Password = 1
 }

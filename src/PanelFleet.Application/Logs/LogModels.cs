@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Logs;
 
 /// <summary>P10 日志范围：面板（操作/登录）、系统 journal、容器、网站。</summary>
-public enum LogScope
-{
+public enum LogScope {
     Panel = 0,
     System = 1,
     Container = 2,
@@ -12,13 +11,10 @@ public enum LogScope
 }
 
 /// <summary>日志范围解析与中文展示。</summary>
-public static class LogScopes
-{
+public static class LogScopes {
     /// <summary>解析 <c>type</c> 查询参数（panel/system/container/website，大小写不敏感）。</summary>
-    public static bool TryParse(string? value, out LogScope scope)
-    {
-        switch (value?.Trim().ToLowerInvariant())
-        {
+    public static bool TryParse(string? value, out LogScope scope) {
+        switch (value?.Trim().ToLowerInvariant()) {
             case "panel":
                 scope = LogScope.Panel;
                 return true;
@@ -37,8 +33,7 @@ public static class LogScopes
         }
     }
 
-    public static string Text(LogScope scope) => scope switch
-    {
+    public static string Text(LogScope scope) => scope switch {
         LogScope.Panel => "面板日志",
         LogScope.System => "系统日志",
         LogScope.Container => "容器日志",
@@ -73,8 +68,7 @@ public sealed record LogEntry(
     DateTimeOffset? Timestamp = null);
 
 /// <summary>单节点日志查询状态。</summary>
-public enum LogNodeState
-{
+public enum LogNodeState {
     Success = 0,
     Failed = 1
 }
@@ -91,8 +85,7 @@ public sealed record LogNodeResult(
     string? NextCursor,
     PanelError? Error,
     string? ErrorMessage,
-    TimeSpan Elapsed)
-{
+    TimeSpan Elapsed) {
     public bool Success => State == LogNodeState.Success;
 }
 
@@ -123,19 +116,15 @@ public sealed record LogFilterOptions(
     DateTimeOffset GeneratedAt);
 
 /// <summary>日志查询参数不合法（Web 层映射为 400）。</summary>
-public sealed class LogValidationException : Exception
-{
+public sealed class LogValidationException : Exception {
     public LogValidationException(string message)
-        : base(message)
-    {
+        : base(message) {
     }
 }
 
 /// <summary>节点不存在或已禁用（Web 层映射为 404）。</summary>
-public sealed class LogNodeNotFoundException : Exception
-{
+public sealed class LogNodeNotFoundException : Exception {
     public LogNodeNotFoundException(Guid nodeId)
-        : base($"节点不存在或已禁用（{nodeId}）。")
-    {
+        : base($"节点不存在或已禁用（{nodeId}）。") {
     }
 }

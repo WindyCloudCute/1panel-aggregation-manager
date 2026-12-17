@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.PanelUpdates;
 
 /// <summary>P12 面板更新模块配置（默认值适用于单节点/小批量场景，可由接线处覆盖）。</summary>
-public sealed class PanelUpdateOptions
-{
+public sealed class PanelUpdateOptions {
     /// <summary>单节点一次版本检查（在线探测 + 当前版本 + 可用版本）的总超时（秒）。</summary>
     public int CheckTimeoutSeconds { get; set; } = 30;
 
@@ -19,24 +18,20 @@ public sealed class PanelUpdateOptions
     /// </summary>
     public long MinimumFreeDiskBytes { get; set; } = 500L * 1024 * 1024;
 
-    public void Validate()
-    {
+    public void Validate() {
         RequirePositive(CheckTimeoutSeconds, nameof(CheckTimeoutSeconds));
         RequirePositive(HealthCheckTimeoutSeconds, nameof(HealthCheckTimeoutSeconds));
         RequirePositive(HealthCheckIntervalSeconds, nameof(HealthCheckIntervalSeconds));
 
-        if (MinimumFreeDiskBytes <= 0)
-        {
+        if (MinimumFreeDiskBytes <= 0) {
             throw new ArgumentOutOfRangeException(
                 nameof(MinimumFreeDiskBytes),
                 "PanelUpdate:MinimumFreeDiskBytes 必须大于 0。");
         }
     }
 
-    private static void RequirePositive(int value, string name)
-    {
-        if (value <= 0)
-        {
+    private static void RequirePositive(int value, string name) {
+        if (value <= 0) {
             throw new ArgumentOutOfRangeException(name, $"PanelUpdate:{name} 必须大于 0。");
         }
     }

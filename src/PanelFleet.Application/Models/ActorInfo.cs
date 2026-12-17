@@ -6,7 +6,6 @@ public sealed record ActorInfo(
     string? Name,
     string? Email,
     string? ClientIp,
-    string? TraceId)
-{
+    string? TraceId) {
     public static ActorInfo System { get; } = new("system", "System", null, null, null);
 }

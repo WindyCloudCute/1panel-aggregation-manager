@@ -1,7 +1,6 @@
 namespace PanelFleet.Infrastructure.Persistence.Entities;
 
-public sealed class NodeEntity
-{
+public sealed class NodeEntity {
     public string Id { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;

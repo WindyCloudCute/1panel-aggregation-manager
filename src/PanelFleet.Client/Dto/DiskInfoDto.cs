@@ -3,8 +3,7 @@ using System.Text.Json.Serialization;
 namespace PanelFleet.Client.Dto;
 
 /// <summary>磁盘信息。</summary>
-public sealed class DiskInfoDto
-{
+public sealed class DiskInfoDto {
     public string? Device { get; set; }
 
     public string? Path { get; set; }

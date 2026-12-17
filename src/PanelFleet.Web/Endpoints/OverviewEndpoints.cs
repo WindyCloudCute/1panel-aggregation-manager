@@ -1,17 +1,12 @@
 using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Domain.Model;
 using PanelFleet.Web.Auth;
 
 namespace PanelFleet.Web.Endpoints;
 
-public static class OverviewEndpoints
-{
-    public static IEndpointRouteBuilder MapOverviewEndpoints(this IEndpointRouteBuilder app)
-    {
+public static class OverviewEndpoints {
+    public static IEndpointRouteBuilder MapOverviewEndpoints(this IEndpointRouteBuilder app) {
         var overview = app.MapGroup("/api/overview").RequireAuthorization(AuthSetup.AdminPolicy);
 
         overview.MapGet(
@@ -21,10 +16,8 @@ public static class OverviewEndpoints
 
         overview.MapPost(
             "/refresh",
-            async (HttpContext context, IAntiforgery antiforgery, IOverviewRefreshQueue queue) =>
-            {
-                if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false))
-                {
+            async (HttpContext context, IAntiforgery antiforgery, IOverviewRefreshQueue queue) => {
+                if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false)) {
                     return Csrf.Reject();
                 }
 
@@ -39,22 +32,19 @@ public static class OverviewEndpoints
                 IOverviewService service,
                 HttpContext context,
                 IAntiforgery antiforgery,
-                CancellationToken cancellationToken) =>
-            {
-                if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false))
-                {
-                    return Csrf.Reject();
-                }
+                CancellationToken cancellationToken) => {
+                    if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false)) {
+                        return Csrf.Reject();
+                    }
 
-                return await EndpointHelpers.ExecuteAsync(async () =>
-                    {
+                    return await EndpointHelpers.ExecuteAsync(async () => {
                         var snapshot = await service
                             .RefreshNodeAsync(new NodeId(id), force: true, cancellationToken)
                             .ConfigureAwait(false);
                         return Results.Ok(snapshot);
                     })
-                    .ConfigureAwait(false);
-            });
+                        .ConfigureAwait(false);
+                });
 
         return app;
     }

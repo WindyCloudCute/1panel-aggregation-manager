@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Operations;
@@ -10,11 +9,9 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.IntegrationTests;
 
 /// <summary>写操作内核 HTTP 端点集成测试（用测试处理器，不访问真实 1Panel 写接口）。</summary>
-public sealed class OperationApiTests
-{
+public sealed class OperationApiTests {
     [Fact]
-    public async Task Preview_WithoutAuthentication_Returns401()
-    {
+    public async Task Preview_WithoutAuthentication_Returns401() {
         using var factory = new PanelFleetWebApplicationFactory();
         using var client = factory.CreateClient();
 
@@ -26,8 +23,7 @@ public sealed class OperationApiTests
     }
 
     [Fact]
-    public async Task PreviewAndExecute_LowRisk_WorksAndAudits()
-    {
+    public async Task PreviewAndExecute_LowRisk_WorksAndAudits() {
         using var customized = CreateFactoryWithHandlers();
         using var client = customized.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -48,7 +44,7 @@ public sealed class OperationApiTests
         using var executionDocument = await PostJsonAsync(
             client,
             $"/api/operations/{tokenId:D}/execute",
-            new { typedConfirmation = (string?)null },
+            new { typedConfirmation = (string?) null },
             token,
             cookie,
             HttpStatusCode.OK);
@@ -72,8 +68,7 @@ public sealed class OperationApiTests
     }
 
     [Fact]
-    public async Task Execute_HighRisk_WrongTypedConfirmation_Returns409()
-    {
+    public async Task Execute_HighRisk_WrongTypedConfirmation_Returns409() {
         using var customized = CreateFactoryWithHandlers();
         using var client = customized.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -102,21 +97,19 @@ public sealed class OperationApiTests
     }
 
     [Fact]
-    public async Task Execute_WithoutCsrf_Returns400()
-    {
+    public async Task Execute_WithoutCsrf_Returns400() {
         using var customized = CreateFactoryWithHandlers();
         using var client = customized.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync(
             $"/api/operations/{Guid.NewGuid():D}/execute",
-            new { typedConfirmation = (string?)null });
+            new { typedConfirmation = (string?) null });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
-    public async Task Preview_UnknownKind_Returns400()
-    {
+    public async Task Preview_UnknownKind_Returns400() {
         using var customized = CreateFactoryWithHandlers();
         using var client = customized.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -132,11 +125,9 @@ public sealed class OperationApiTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private static PanelFleetWebApplicationFactory CreateFactoryWithHandlers()
-    {
+    private static PanelFleetWebApplicationFactory CreateFactoryWithHandlers() {
         var factory = new PanelFleetWebApplicationFactory();
-        factory.AdditionalServices = services =>
-        {
+        factory.AdditionalServices = services => {
             services.AddSingleton<IOperationHandler>(new IntegrationTestOperationHandler("test.ping", OperationRisk.Low));
             services.AddSingleton<IOperationHandler>(
                 new IntegrationTestOperationHandler("test.danger", OperationRisk.High, "danger"));
@@ -149,13 +140,11 @@ public sealed class OperationApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var request = CreateJsonRequest(
             HttpMethod.Post,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -179,8 +168,7 @@ public sealed class OperationApiTests
         object body,
         string token,
         string cookie,
-        HttpStatusCode expected)
-    {
+        HttpStatusCode expected) {
         var response = await PostAsync(client, url, body, token, cookie);
         Assert.Equal(expected, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -199,11 +187,9 @@ public sealed class OperationApiTests
         string url,
         object? body,
         string token,
-        string cookie)
-    {
+        string cookie) {
         var request = new HttpRequestMessage(method, url);
-        if (body is not null)
-        {
+        if (body is not null) {
             request.Content = JsonContent.Create(body);
         }
 
@@ -212,8 +198,7 @@ public sealed class OperationApiTests
         return request;
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -231,13 +216,11 @@ public sealed class OperationApiTests
         return (token, cookie);
     }
 
-    private sealed class IntegrationTestOperationHandler : IOperationHandler
-    {
+    private sealed class IntegrationTestOperationHandler : IOperationHandler {
         private readonly OperationRisk _risk;
         private readonly string? _typedConfirmationText;
 
-        public IntegrationTestOperationHandler(string kind, OperationRisk risk, string? typedConfirmationText = null)
-        {
+        public IntegrationTestOperationHandler(string kind, OperationRisk risk, string? typedConfirmationText = null) {
             Kind = kind;
             _risk = risk;
             _typedConfirmationText = typedConfirmationText;

@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Abstractions;
 
 /// <summary>聚合总览查询与刷新用例。</summary>
-public interface IOverviewService
-{
+public interface IOverviewService {
     /// <summary>读取当前快照：数据库节点信息 + 缓存动态数据（不触发采集）。</summary>
     Task<FleetOverview> GetSnapshotAsync(CancellationToken cancellationToken);
 

@@ -17,7 +17,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
@@ -35,14 +34,12 @@ namespace PanelFleet.IntegrationTests;
 /// 终端端点集成测试：自建最小 TestServer（不依赖真实 1Panel，也不依赖 Program 接线），
 /// 覆盖鉴权/开关/Origin/参数/WS 成功路径/会话生命周期与审计。
 /// </summary>
-public sealed class TerminalApiTests
-{
+public sealed class TerminalApiTests {
     private const string AdminUser = "admin";
     private const string ViewerUser = "viewer";
 
     [Fact]
-    public async Task Terminal_WithoutAuthentication_Returns401()
-    {
+    public async Task Terminal_WithoutAuthentication_Returns401() {
         using var host = CreateHost();
         using var client = host.CreateClient();
 
@@ -52,8 +49,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_NonAdmin_Returns403()
-    {
+    public async Task Terminal_NonAdmin_Returns403() {
         using var host = CreateHost();
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-User", ViewerUser);
@@ -64,10 +60,8 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_WhenDisabled_Returns403WithMessage()
-    {
-        using var host = CreateHost(services =>
-        {
+    public async Task Terminal_WhenDisabled_Returns403WithMessage() {
+        using var host = CreateHost(services => {
             services.RemoveAll<TerminalOptions>();
             services.AddSingleton(new TerminalOptions { Enabled = false });
         });
@@ -82,8 +76,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_NonWebSocketRequest_Returns400()
-    {
+    public async Task Terminal_NonWebSocketRequest_Returns400() {
         using var host = CreateHost();
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-User", AdminUser);
@@ -94,8 +87,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_InvalidNodeId_Returns400()
-    {
+    public async Task Terminal_InvalidNodeId_Returns400() {
         using var host = CreateHost();
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-User", AdminUser);
@@ -106,8 +98,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_CrossOrigin_Returns403()
-    {
+    public async Task Terminal_CrossOrigin_Returns403() {
         using var host = CreateHost();
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-User", AdminUser);
@@ -119,8 +110,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_SameOriginNonWebSocketRequest_PassesOriginCheck()
-    {
+    public async Task Terminal_SameOriginNonWebSocketRequest_PassesOriginCheck() {
         using var host = CreateHost();
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add("X-Test-User", AdminUser);
@@ -133,8 +123,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_WebSocket_ReceivesReadyOutputAndWritesAudit()
-    {
+    public async Task Terminal_WebSocket_ReceivesReadyOutputAndWritesAudit() {
         var fixtures = new TerminalHostFixtures();
         using var host = CreateHost(services => fixtures.Register(services));
         var node = fixtures.Node;
@@ -167,8 +156,7 @@ public sealed class TerminalApiTests
     }
 
     [Fact]
-    public async Task Terminal_SessionManager_RegistersAndUnregistersSession()
-    {
+    public async Task Terminal_SessionManager_RegistersAndUnregistersSession() {
         var fixtures = new TerminalHostFixtures();
         using var host = CreateHost(services => fixtures.Register(services));
 
@@ -194,11 +182,9 @@ public sealed class TerminalApiTests
         Assert.Contains("terminal.session.end", fixtures.Audit.Entries.Select(entry => entry.Action));
     }
 
-    private static async Task<WebSocket> ConnectAsync(TestServer host, NodeId nodeId)
-    {
+    private static async Task<WebSocket> ConnectAsync(TestServer host, NodeId nodeId) {
         var client = host.CreateWebSocketClient();
-        client.ConfigureRequest = request =>
-        {
+        client.ConfigureRequest = request => {
             request.Headers["X-Test-User"] = AdminUser;
         };
 
@@ -207,11 +193,9 @@ public sealed class TerminalApiTests
             CancellationToken.None);
     }
 
-    private static TestServer CreateHost(Action<IServiceCollection>? configure = null)
-    {
+    private static TestServer CreateHost(Action<IServiceCollection>? configure = null) {
         var builder = new WebHostBuilder()
-            .ConfigureServices(services =>
-            {
+            .ConfigureServices(services => {
                 services.AddRouting();
                 services.AddAuthentication(TerminalTestAuthHandler.SchemeName)
                     .AddScheme<AuthenticationSchemeOptions, TerminalTestAuthHandler>(
@@ -234,8 +218,7 @@ public sealed class TerminalApiTests
                 services.AddSingleton<IAuditStore>(new TerminalAuditStore());
                 configure?.Invoke(services);
             })
-            .Configure(app =>
-            {
+            .Configure(app => {
                 app.UseWebSockets();
                 app.UseRouting();
                 app.UseAuthentication();
@@ -246,42 +229,34 @@ public sealed class TerminalApiTests
         return new TestServer(builder);
     }
 
-    private static async Task<JsonDocument> ReceiveJsonAsync(WebSocket socket, int timeoutMs = 5000)
-    {
+    private static async Task<JsonDocument> ReceiveJsonAsync(WebSocket socket, int timeoutMs = 5000) {
         using var cts = new CancellationTokenSource(timeoutMs);
         var buffer = new byte[64 * 1024];
         using var stream = new MemoryStream();
-        while (true)
-        {
+        while (true) {
             var result = await socket.ReceiveAsync(buffer.AsMemory(), cts.Token);
-            if (result.MessageType == WebSocketMessageType.Close)
-            {
+            if (result.MessageType == WebSocketMessageType.Close) {
                 throw new Xunit.Sdk.XunitException("WebSocket 在收到消息前被关闭。");
             }
 
             stream.Write(buffer, 0, result.Count);
-            if (result.EndOfMessage)
-            {
+            if (result.EndOfMessage) {
                 break;
             }
         }
 
-        return JsonDocument.Parse(Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length));
+        return JsonDocument.Parse(Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int) stream.Length));
     }
 
-    private static Task SendAsync(WebSocket socket, string payload)
-    {
+    private static Task SendAsync(WebSocket socket, string payload) {
         var bytes = Encoding.UTF8.GetBytes(payload);
         return socket.SendAsync(bytes.AsMemory(), WebSocketMessageType.Text, true, CancellationToken.None).AsTask();
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 5000)
-    {
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 5000) {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (DateTime.UtcNow < deadline)
-        {
-            if (condition())
-            {
+        while (DateTime.UtcNow < deadline) {
+            if (condition()) {
                 return;
             }
 
@@ -292,42 +267,33 @@ public sealed class TerminalApiTests
     }
 }
 
-internal static class ServiceCollectionExtensions
-{
-    public static void RemoveAll<TService>(this IServiceCollection services)
-    {
-        for (var index = services.Count - 1; index >= 0; index--)
-        {
-            if (services[index].ServiceType == typeof(TService))
-            {
+internal static class ServiceCollectionExtensions {
+    public static void RemoveAll<TService>(this IServiceCollection services) {
+        for (var index = services.Count - 1; index >= 0; index--) {
+            if (services[index].ServiceType == typeof(TService)) {
                 services.RemoveAt(index);
             }
         }
     }
 }
 
-internal sealed class TerminalTestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
-{
+internal sealed class TerminalTestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions> {
     public const string SchemeName = "TerminalTest";
 
     public TerminalTestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder)
-        : base(options, logger, encoder)
-    {
+        : base(options, logger, encoder) {
     }
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.Headers.TryGetValue("X-Test-User", out var values))
-        {
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() {
+        if (!Request.Headers.TryGetValue("X-Test-User", out var values)) {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
         var user = values.ToString();
-        if (string.IsNullOrWhiteSpace(user))
-        {
+        if (string.IsNullOrWhiteSpace(user)) {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
@@ -337,8 +303,7 @@ internal sealed class TerminalTestAuthHandler : AuthenticationHandler<Authentica
             new("name", user),
             new("email", user + "@example.test")
         };
-        if (string.Equals(user, "admin", StringComparison.Ordinal))
-        {
+        if (string.Equals(user, "admin", StringComparison.Ordinal)) {
             claims.Add(new Claim(AuthSetup.AdminRoleClaim, AuthSetup.AdminRoleValue));
         }
 
@@ -347,24 +312,20 @@ internal sealed class TerminalTestAuthHandler : AuthenticationHandler<Authentica
             new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
 
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
-    {
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties) {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
     }
 
-    protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
-    {
+    protected override Task HandleForbiddenAsync(AuthenticationProperties properties) {
         Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
     }
 }
 
 /// <summary>测试夹具：节点/审计/假后端。</summary>
-internal sealed class TerminalHostFixtures
-{
-    public TerminalHostFixtures()
-    {
+internal sealed class TerminalHostFixtures {
+    public TerminalHostFixtures() {
         Node = TerminalTestFakes.CreateNode();
         Connection = new TerminalFakeConnection();
         Audit = new TerminalAuditStore();
@@ -379,8 +340,7 @@ internal sealed class TerminalHostFixtures
 
     public TestTerminalBackend Backend { get; }
 
-    public void Register(IServiceCollection services)
-    {
+    public void Register(IServiceCollection services) {
         services.RemoveAll<INodeStore>();
         services.RemoveAll<IAuditStore>();
         services.RemoveAll<ITerminalBackend>();
@@ -393,10 +353,8 @@ internal sealed class TerminalHostFixtures
     }
 }
 
-internal static class TerminalTestFakes
-{
-    public static NodeRecord CreateNode()
-    {
+internal static class TerminalTestFakes {
+    public static NodeRecord CreateNode() {
         var now = DateTimeOffset.UtcNow;
         return new NodeRecord(
             NodeId.New(),
@@ -424,13 +382,11 @@ internal static class TerminalTestFakes
     }
 }
 
-internal sealed class TerminalNodeStore : INodeStore
-{
+internal sealed class TerminalNodeStore : INodeStore {
     private readonly NodeRecord _node;
 
     public TerminalNodeStore()
-        : this(TerminalTestFakes.CreateNode())
-    {
+        : this(TerminalTestFakes.CreateNode()) {
     }
 
     public TerminalNodeStore(NodeRecord node) => _node = node;
@@ -457,22 +413,18 @@ internal sealed class TerminalNodeStore : INodeStore
     public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-internal sealed class TerminalSecretProtector : INodeSecretProtector
-{
+internal sealed class TerminalSecretProtector : INodeSecretProtector {
     public ProtectedSecret Protect(string apiKey) => new("protected", "hint");
 
     public string Unprotect(string cipherText) => "it-api-key";
 }
 
-internal sealed class TerminalPanelClientFactory : IPanelClientFactory
-{
+internal sealed class TerminalPanelClientFactory : IPanelClientFactory {
     public IPanelClient Create(NodeDescriptor node) => new TerminalPanelClient(node);
 }
 
-internal sealed class TerminalPanelClient : IPanelClient
-{
-    public TerminalPanelClient(NodeDescriptor node)
-    {
+internal sealed class TerminalPanelClient : IPanelClient {
+    public TerminalPanelClient(NodeDescriptor node) {
         Node = node;
         AuthState = new PanelAuthState(AuthMode.Md5, TimeSpan.Zero, true);
     }
@@ -481,12 +433,10 @@ internal sealed class TerminalPanelClient : IPanelClient
 
     public PanelAuthState AuthState { get; }
 
-    public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default)
-    {
-        if (relativePath == TerminalRoutes.LocalSshConnection && typeof(T) == typeof(TerminalLocalSshConnectionDto))
-        {
+    public Task<PanelCallResult<T>> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default) {
+        if (relativePath == TerminalRoutes.LocalSshConnection && typeof(T) == typeof(TerminalLocalSshConnectionDto)) {
             return Task.FromResult(new PanelCallResult<T>(
-                (T)(object)new TerminalLocalSshConnectionDto { Addr = "127.0.0.1", Port = 22, User = "root" },
+                (T) (object) new TerminalLocalSshConnectionDto { Addr = "127.0.0.1", Port = 22, User = "root" },
                 null,
                 TimeSpan.Zero));
         }
@@ -494,12 +444,10 @@ internal sealed class TerminalPanelClient : IPanelClient
         return Task.FromResult(new PanelCallResult<T>(default, null, TimeSpan.Zero));
     }
 
-    public Task<PanelCallResult<T>> PostAsync<T>(string relativePath, object? body, CancellationToken cancellationToken = default)
-    {
-        if (relativePath == TerminalRoutes.ContainerSearch && typeof(T) == typeof(PagedItemsDto<ContainerItemDto>))
-        {
+    public Task<PanelCallResult<T>> PostAsync<T>(string relativePath, object? body, CancellationToken cancellationToken = default) {
+        if (relativePath == TerminalRoutes.ContainerSearch && typeof(T) == typeof(PagedItemsDto<ContainerItemDto>)) {
             return Task.FromResult(new PanelCallResult<T>(
-                (T)(object)new PagedItemsDto<ContainerItemDto> { Items = [] },
+                (T) (object) new PagedItemsDto<ContainerItemDto> { Items = [] },
                 null,
                 TimeSpan.Zero));
         }
@@ -519,30 +467,23 @@ internal sealed class TerminalPanelClient : IPanelClient
         CancellationToken cancellationToken = default) =>
         Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-    public void Dispose()
-    {
+    public void Dispose() {
     }
 }
 
-internal sealed class TerminalAuditStore : IAuditStore
-{
+internal sealed class TerminalAuditStore : IAuditStore {
     private readonly List<AuditEntry> _entries = [];
 
-    public IReadOnlyList<AuditEntry> Entries
-    {
-        get
-        {
-            lock (_entries)
-            {
+    public IReadOnlyList<AuditEntry> Entries {
+        get {
+            lock (_entries) {
                 return _entries.ToArray();
             }
         }
     }
 
-    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken)
-    {
-        lock (_entries)
-        {
+    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken) {
+        lock (_entries) {
             _entries.Add(entry);
         }
 
@@ -557,8 +498,7 @@ internal sealed class TerminalAuditStore : IAuditStore
         Task.FromResult<IReadOnlyList<AuditEntry>>(Entries);
 }
 
-internal sealed class NullTerminalBackend : ITerminalBackend
-{
+internal sealed class NullTerminalBackend : ITerminalBackend {
     public Task<ITerminalConnection> ConnectAsync(
         TerminalConnectContext context,
         string? sessionId,
@@ -567,10 +507,8 @@ internal sealed class NullTerminalBackend : ITerminalBackend
         throw new TerminalUpstreamException("upstream_unreachable", "测试未配置假终端后端。");
 }
 
-internal sealed class TestTerminalBackend : ITerminalBackend
-{
-    public TestTerminalBackend(params ITerminalConnection[] connections)
-    {
+internal sealed class TestTerminalBackend : ITerminalBackend {
+    public TestTerminalBackend(params ITerminalConnection[] connections) {
         Connections = connections;
     }
 
@@ -584,8 +522,7 @@ internal sealed class TestTerminalBackend : ITerminalBackend
         Task.FromResult(Connections[0]);
 }
 
-internal sealed class TerminalFakeConnection : ITerminalConnection
-{
+internal sealed class TerminalFakeConnection : ITerminalConnection {
     private readonly System.Threading.Channels.Channel<TerminalServerFrame> _frames =
         System.Threading.Channels.Channel.CreateUnbounded<TerminalServerFrame>();
 
@@ -603,10 +540,8 @@ internal sealed class TerminalFakeConnection : ITerminalConnection
     public async Task<TerminalServerFrame> ReceiveAsync(CancellationToken cancellationToken) =>
         await _frames.Reader.ReadAsync(cancellationToken);
 
-    public Task SendInputAsync(byte[] data, CancellationToken cancellationToken)
-    {
-        lock (Inputs)
-        {
+    public Task SendInputAsync(byte[] data, CancellationToken cancellationToken) {
+        lock (Inputs) {
             Inputs.Add(data);
         }
 
@@ -615,8 +550,7 @@ internal sealed class TerminalFakeConnection : ITerminalConnection
 
     public Task SendResizeAsync(int cols, int rows, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task CloseAsync(CancellationToken cancellationToken)
-    {
+    public Task CloseAsync(CancellationToken cancellationToken) {
         Closed = true;
         _frames.Writer.TryComplete();
         return Task.CompletedTask;
@@ -625,8 +559,7 @@ internal sealed class TerminalFakeConnection : ITerminalConnection
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
 
-internal sealed class InMemoryTerminalChannel : ITerminalChannel
-{
+internal sealed class InMemoryTerminalChannel : ITerminalChannel {
     private readonly System.Threading.Channels.Channel<TerminalChannelMessage> _incoming =
         System.Threading.Channels.Channel.CreateUnbounded<TerminalChannelMessage>();
 

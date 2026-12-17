@@ -11,8 +11,7 @@ public sealed record PanelFleetSettingsDocument(
     IReadOnlyDictionary<string, JsonElement> Values);
 
 /// <summary>PanelFleet 设置持久化抽象（默认实现为本地 JSON 文件；可替换为 EF 表实现）。</summary>
-public interface IPanelFleetSettingsStore
-{
+public interface IPanelFleetSettingsStore {
     /// <summary>读取持久化文档；文件不存在或损坏时返回 <c>null</c>（损坏时记录日志并忽略）。</summary>
     PanelFleetSettingsDocument? Load();
 
@@ -24,10 +23,8 @@ public interface IPanelFleetSettingsStore
 /// 基于单文件 JSON 的 PanelFleet 设置存储。
 /// <para>写入先落同目录临时文件再原子替换，避免进程中断留下半截文件；读取失败视为「无持久化设置」。</para>
 /// </summary>
-public sealed class JsonFilePanelFleetSettingsStore : IPanelFleetSettingsStore
-{
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
-    {
+public sealed class JsonFilePanelFleetSettingsStore : IPanelFleetSettingsStore {
+    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web) {
         WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
@@ -35,8 +32,7 @@ public sealed class JsonFilePanelFleetSettingsStore : IPanelFleetSettingsStore
     private readonly string _filePath;
     private readonly ILogger<JsonFilePanelFleetSettingsStore> _logger;
 
-    public JsonFilePanelFleetSettingsStore(string filePath, ILogger<JsonFilePanelFleetSettingsStore> logger)
-    {
+    public JsonFilePanelFleetSettingsStore(string filePath, ILogger<JsonFilePanelFleetSettingsStore> logger) {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
         _filePath = Path.GetFullPath(filePath);
@@ -46,50 +42,40 @@ public sealed class JsonFilePanelFleetSettingsStore : IPanelFleetSettingsStore
     /// <summary>设置文件绝对路径（供启动日志与设置页展示）。</summary>
     public string FilePath => _filePath;
 
-    public PanelFleetSettingsDocument? Load()
-    {
-        if (!File.Exists(_filePath))
-        {
+    public PanelFleetSettingsDocument? Load() {
+        if (!File.Exists(_filePath)) {
             return null;
         }
 
-        try
-        {
+        try {
             var json = File.ReadAllText(_filePath);
-            if (string.IsNullOrWhiteSpace(json))
-            {
+            if (string.IsNullOrWhiteSpace(json)) {
                 return null;
             }
 
             var document = JsonSerializer.Deserialize<PanelFleetSettingsDocument>(json, SerializerOptions);
-            if (document is null)
-            {
+            if (document is null) {
                 return null;
             }
 
             var values = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-            foreach (var pair in document.Values)
-            {
+            foreach (var pair in document.Values) {
                 values[pair.Key] = pair.Value;
             }
 
             _logger.LogInformation("已加载 PanelFleet 设置文件 {FilePath}（revision {Revision}）", _filePath, document.Revision);
             return document with { Values = values };
-        }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-        {
+        } catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) {
             _logger.LogWarning(exception, "读取 PanelFleet 设置文件失败，将回退到默认/配置值：{FilePath}", _filePath);
             return null;
         }
     }
 
-    public void Save(PanelFleetSettingsDocument document)
-    {
+    public void Save(PanelFleetSettingsDocument document) {
         ArgumentNullException.ThrowIfNull(document);
 
         var directory = Path.GetDirectoryName(_filePath);
-        if (!string.IsNullOrEmpty(directory))
-        {
+        if (!string.IsNullOrEmpty(directory)) {
             Directory.CreateDirectory(directory);
         }
 

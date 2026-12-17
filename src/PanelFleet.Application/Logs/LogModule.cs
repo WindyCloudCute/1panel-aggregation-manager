@@ -4,8 +4,7 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.Logs;
 
 /// <summary>P10 系统日志模块 DI 扩展（由组合根接线调用）。</summary>
-public static class LogModule
-{
+public static class LogModule {
     /// <summary>注册日志查询服务与容器日志客户端工厂回退。</summary>
     public static IServiceCollection AddLogModule(this IServiceCollection services) =>
         AddLogModule(services, configure: null);
@@ -16,12 +15,10 @@ public static class LogModule
     /// </summary>
     public static IServiceCollection AddLogModule(
         this IServiceCollection services,
-        Action<LogOptions>? configure)
-    {
+        Action<LogOptions>? configure) {
         ArgumentNullException.ThrowIfNull(services);
 
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(LogOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(LogOptions))) {
             return services;
         }
 
@@ -33,8 +30,7 @@ public static class LogModule
         services.AddScoped<ILogService, LogService>();
 
         // 容器日志复用 P6 的 SSE 域客户端；若容器模块尚未注册则补一个默认实现，保证本模块可独立使用。
-        if (!services.Any(descriptor => descriptor.ServiceType == typeof(IContainerLogClientFactory)))
-        {
+        if (!services.Any(descriptor => descriptor.ServiceType == typeof(IContainerLogClientFactory))) {
             services.AddSingleton<IContainerLogClientFactory, ContainerLogClientFactory>();
         }
 

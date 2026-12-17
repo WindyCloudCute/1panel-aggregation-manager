@@ -1,8 +1,3 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using PanelFleet.Application.Terminal;
 using PanelFleet.Domain.Model;
 using PanelFleet.Web.Auth;
@@ -10,8 +5,7 @@ using PanelFleet.Web.Auth;
 namespace PanelFleet.Web.Terminal;
 
 /// <summary>终端 WS 端点映射（由 Program 调用；需要 <c>app.UseWebSockets()</c>）。</summary>
-public static class TerminalEndpoints
-{
+public static class TerminalEndpoints {
     /// <summary>浏览器终端 WebSocket 路径。</summary>
     public const string WebSocketPath = "/ws/terminal";
 
@@ -19,8 +13,7 @@ public static class TerminalEndpoints
     /// 映射 <c>GET /ws/terminal</c>（Admin only）。
     /// 调用要求：Program 已注册认证/授权中间件，并调用过 <c>app.UseWebSockets()</c>。
     /// </summary>
-    public static IEndpointRouteBuilder MapTerminalEndpoints(this IEndpointRouteBuilder app)
-    {
+    public static IEndpointRouteBuilder MapTerminalEndpoints(this IEndpointRouteBuilder app) {
         ArgumentNullException.ThrowIfNull(app);
 
         app.Map(WebSocketPath, TerminalWebSocketHandler.HandleAsync)
@@ -31,15 +24,12 @@ public static class TerminalEndpoints
 }
 
 /// <summary>终端 WS 握手处理：鉴权后校验开关/Origin/参数，再交给会话管理器与桥。</summary>
-internal static class TerminalWebSocketHandler
-{
-    public static async Task HandleAsync(HttpContext context)
-    {
+internal static class TerminalWebSocketHandler {
+    public static async Task HandleAsync(HttpContext context) {
         ArgumentNullException.ThrowIfNull(context);
 
         var options = context.RequestServices.GetRequiredService<TerminalOptions>();
-        if (!options.Enabled)
-        {
+        if (!options.Enabled) {
             await WriteProblemAsync(
                     context,
                     StatusCodes.Status403Forbidden,
@@ -57,8 +47,7 @@ internal static class TerminalWebSocketHandler
             context.Request.Scheme,
             options.AllowMissingOrigin,
             options.AllowedOrigins);
-        if (!originDecision.Allowed)
-        {
+        if (!originDecision.Allowed) {
             await WriteProblemAsync(
                     context,
                     StatusCodes.Status403Forbidden,
@@ -68,8 +57,7 @@ internal static class TerminalWebSocketHandler
             return;
         }
 
-        if (!context.WebSockets.IsWebSocketRequest)
-        {
+        if (!context.WebSockets.IsWebSocketRequest) {
             await WriteProblemAsync(
                     context,
                     StatusCodes.Status400BadRequest,
@@ -79,8 +67,7 @@ internal static class TerminalWebSocketHandler
             return;
         }
 
-        if (!TryParseRequest(context, out var request, out var validationError))
-        {
+        if (!TryParseRequest(context, out var request, out var validationError)) {
             await WriteProblemAsync(
                     context,
                     StatusCodes.Status400BadRequest,
@@ -100,41 +87,27 @@ internal static class TerminalWebSocketHandler
         var channel = new WebSocketTerminalChannel(socket);
 
         TerminalSessionHandle handle;
-        try
-        {
+        try {
             handle = await manager.OpenAsync(request, actor, context.RequestAborted).ConfigureAwait(false);
-        }
-        catch (TerminalException exception)
-        {
+        } catch (TerminalException exception) {
             await SendFailureAsync(channel, exception.Code, exception.Message).ConfigureAwait(false);
             return;
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             return;
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             logger.LogWarning(exception, "终端会话初始化失败");
             await SendFailureAsync(channel, "internal_error", "终端初始化失败，请稍后重试。").ConfigureAwait(false);
             return;
         }
 
-        try
-        {
+        try {
             await handle.RunAsync(channel, context.RequestAborted).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
+        } catch (OperationCanceledException) {
             // 浏览器断开/服务器停止，属正常结束路径。
-        }
-        finally
-        {
-            try
-            {
+        } finally {
+            try {
                 if (socket.State is System.Net.WebSockets.WebSocketState.Open
-                    or System.Net.WebSockets.WebSocketState.CloseReceived)
-                {
+                    or System.Net.WebSockets.WebSocketState.CloseReceived) {
                     await socket
                         .CloseAsync(
                             System.Net.WebSockets.WebSocketCloseStatus.NormalClosure,
@@ -142,18 +115,14 @@ internal static class TerminalWebSocketHandler
                             CancellationToken.None)
                         .ConfigureAwait(false);
                 }
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
+            } catch (Exception exception) when (exception is not OutOfMemoryException) {
                 logger.LogDebug(exception, "关闭终端 WebSocket 时出错");
             }
         }
     }
 
-    private static async Task SendFailureAsync(WebSocketTerminalChannel channel, string code, string message)
-    {
-        try
-        {
+    private static async Task SendFailureAsync(WebSocketTerminalChannel channel, string code, string message) {
+        try {
             await channel
                 .SendTextAsync(TerminalProtocol.EncodeError(code, message), CancellationToken.None)
                 .ConfigureAwait(false);
@@ -163,9 +132,7 @@ internal static class TerminalWebSocketHandler
                     CancellationToken.None)
                 .ConfigureAwait(false);
             await channel.CloseAsync(1011, message, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
+        } catch (Exception exception) when (exception is not OutOfMemoryException) {
             // 浏览器已断开时忽略。
         }
     }
@@ -173,35 +140,30 @@ internal static class TerminalWebSocketHandler
     private static bool TryParseRequest(
         HttpContext context,
         out TerminalSessionRequest request,
-        out string? error)
-    {
+        out string? error) {
         request = null!;
         error = null;
 
         var query = context.Request.Query;
-        if (!Guid.TryParse(query["nodeId"], out var nodeId))
-        {
+        if (!Guid.TryParse(query["nodeId"], out var nodeId)) {
             error = "缺少或非法的 nodeId（需要 Guid）。";
             return false;
         }
 
         var container = Normalize(query["container"]);
-        if (container is { Length: > 128 })
-        {
+        if (container is { Length: > 128 }) {
             error = "container 过长（最多 128 字符）。";
             return false;
         }
 
         var command = Normalize(query["command"]) ?? "/bin/sh";
-        if (command.Length > 128)
-        {
+        if (command.Length > 128) {
             error = "command 过长（最多 128 字符）。";
             return false;
         }
 
         var user = Normalize(query["user"]) ?? string.Empty;
-        if (user.Length > 64)
-        {
+        if (user.Length > 64) {
             error = "user 过长（最多 64 字符）。";
             return false;
         }

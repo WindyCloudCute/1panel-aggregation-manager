@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Models;
 
 /// <summary>P4 五类只读资源。</summary>
-public enum ResourceKind
-{
+public enum ResourceKind {
     Websites = 0,
     Apps = 1,
     Containers = 2,
@@ -13,8 +12,7 @@ public enum ResourceKind
 }
 
 /// <summary>单节点单类资源的采集状态。</summary>
-public enum ResourceNodeState
-{
+public enum ResourceNodeState {
     Success = 0,
     Partial = 1,
     Failed = 2,
@@ -82,8 +80,7 @@ public sealed record ResourceQuery(
     NodeId? NodeId);
 
 /// <summary>查询模式：EnsureFresh 会触发采集，CacheOnly 只读缓存。</summary>
-public enum ResourceQueryMode
-{
+public enum ResourceQueryMode {
     EnsureFresh = 0,
     CacheOnly = 1
 }

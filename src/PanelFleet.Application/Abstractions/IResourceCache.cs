@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Abstractions;
 
 /// <summary>P4 资源列表/详情缓存（单例，线程安全）。</summary>
-public interface IResourceCache
-{
+public interface IResourceCache {
     bool TryGet(NodeId nodeId, ResourceKind kind, out NodeResourceResult result);
 
     /// <summary>AttemptedAt 时序保护：旧结果不覆盖新结果。</summary>

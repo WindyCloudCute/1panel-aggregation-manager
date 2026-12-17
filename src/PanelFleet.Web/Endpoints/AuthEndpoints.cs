@@ -2,31 +2,26 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Web.Auth;
 
 namespace PanelFleet.Web.Endpoints;
 
-public static class AuthEndpoints
-{
-    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
-    {
+public static class AuthEndpoints {
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app) {
         app.MapGet("/login", (HttpContext context) =>
             context.User.Identity?.IsAuthenticated == true
                 ? Results.Redirect("/")
                 : Results.Content(HtmlPages.Login, "text/html; charset=utf-8"))
             .AllowAnonymous();
 
-        app.MapGet("/auth/login", (string? returnUrl) =>
-            {
-                var target = string.IsNullOrWhiteSpace(returnUrl) ? "/" : returnUrl;
-                return Results.Challenge(
-                    new AuthenticationProperties { RedirectUri = target },
-                    [OpenIdConnectDefaults.AuthenticationScheme]);
-            })
+        app.MapGet("/auth/login", (string? returnUrl) => {
+            var target = string.IsNullOrWhiteSpace(returnUrl) ? "/" : returnUrl;
+            return Results.Challenge(
+                new AuthenticationProperties { RedirectUri = target },
+                [OpenIdConnectDefaults.AuthenticationScheme]);
+        })
             .AllowAnonymous();
 
         app.MapPost("/logout", async (
@@ -34,36 +29,31 @@ public static class AuthEndpoints
                 IAntiforgery antiforgery,
                 IActorProvider actors,
                 IAuditStore auditStore,
-                CancellationToken cancellationToken) =>
-            {
-                if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false))
-                {
-                    return Csrf.Reject();
-                }
+                CancellationToken cancellationToken) => {
+                    if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false)) {
+                        return Csrf.Reject();
+                    }
 
-                try
-                {
-                    var actor = await actors.GetAsync().ConfigureAwait(false);
-                    await auditStore.AddAsync(
-                        new AuditEntry(
-                            Guid.NewGuid(),
-                            DateTimeOffset.UtcNow,
-                            actor,
-                            "auth.logout",
-                            "user",
-                            actor.Subject,
-                            null,
-                            null),
-                        cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception)
-                {
-                    // 审计失败不阻断登出。
-                }
+                    try {
+                        var actor = await actors.GetAsync().ConfigureAwait(false);
+                        await auditStore.AddAsync(
+                            new AuditEntry(
+                                Guid.NewGuid(),
+                                DateTimeOffset.UtcNow,
+                                actor,
+                                "auth.logout",
+                                "user",
+                                actor.Subject,
+                                null,
+                                null),
+                            cancellationToken).ConfigureAwait(false);
+                    } catch (Exception) {
+                        // 审计失败不阻断登出。
+                    }
 
-                await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
-                return Results.Redirect("/login");
-            })
+                    await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
+                    return Results.Redirect("/login");
+                })
             .RequireAuthorization();
 
         app.MapGet(
@@ -85,8 +75,7 @@ public static class AuthEndpoints
         return app;
     }
 
-    private static class HtmlPages
-    {
+    private static class HtmlPages {
         private const string Head =
             """
             <!doctype html>

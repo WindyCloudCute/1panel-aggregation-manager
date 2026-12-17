@@ -8,8 +8,7 @@ namespace PanelFleet.Application.Terminal;
 /// 负责输出转发、输入转发、窗口尺寸、空闲/最长时长、输入限流、
 /// 以及对 1Panel「每 60 秒 4410 授权重校验」的透明重连续租。
 /// </summary>
-public sealed class TerminalBridge
-{
+public sealed class TerminalBridge {
     private const int RevalidateCloseCode = 4410;
     private const int SessionNotFoundCloseCode = 4404;
     private const int AttachedElsewhereCloseCode = 4409;
@@ -37,8 +36,7 @@ public sealed class TerminalBridge
         TerminalSessionInfo info,
         TerminalLimits limits,
         TimeProvider time,
-        ILogger<TerminalBridge> logger)
-    {
+        ILogger<TerminalBridge> logger) {
         ArgumentNullException.ThrowIfNull(backend);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(info);
@@ -59,8 +57,7 @@ public sealed class TerminalBridge
     public async Task<TerminalCloseOutcome> RunAsync(
         ITerminalChannel browser,
         TerminalSessionTelemetry telemetry,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(browser);
         ArgumentNullException.ThrowIfNull(telemetry);
 
@@ -70,26 +67,19 @@ public sealed class TerminalBridge
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var token = sessionCts.Token;
 
-        try
-        {
+        try {
             var connection = await _backend
                 .ConnectAsync(_context, sessionId: null, revalidate: false, token)
                 .ConfigureAwait(false);
             Interlocked.Exchange(ref _upstream, connection);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
             return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
-        }
-        catch (TerminalException exception)
-        {
+        } catch (TerminalException exception) {
             _errorCode = exception.Code;
             var outcome = new TerminalCloseOutcome(TerminalCloseReasons.UpstreamError, exception.Message, false);
             await FinalizeAsync(browser, outcome, sendClosed: true).ConfigureAwait(false);
             return outcome;
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             _logger.LogWarning(exception, "终端 {SessionId} 连接 1Panel 失败", _info.SessionId);
             _errorCode = "upstream_unreachable";
             const string message = "无法连接 1Panel 终端，请检查节点状态与网络。";
@@ -107,8 +97,7 @@ public sealed class TerminalBridge
             _info.Cols,
             _info.Rows);
 
-        if (!await TrySendAsync(browser, ready, token).ConfigureAwait(false))
-        {
+        if (!await TrySendAsync(browser, ready, token).ConfigureAwait(false)) {
             var outcome = new TerminalCloseOutcome(TerminalCloseReasons.User, "浏览器连接已断开。", false);
             await FinalizeAsync(browser, outcome, sendClosed: false).ConfigureAwait(false);
             return outcome;
@@ -131,27 +120,19 @@ public sealed class TerminalBridge
     private async Task<TerminalCloseOutcome> PumpUpstreamAsync(
         ITerminalChannel browser,
         TerminalSessionTelemetry telemetry,
-        CancellationToken token)
-    {
-        while (!token.IsCancellationRequested)
-        {
+        CancellationToken token) {
+        while (!token.IsCancellationRequested) {
             var upstream = Volatile.Read(ref _upstream);
-            if (upstream is null)
-            {
+            if (upstream is null) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.UpstreamError, "1Panel 终端连接已中断。", true);
             }
 
             TerminalServerFrame frame;
-            try
-            {
+            try {
                 frame = await upstream.ReceiveAsync(token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (token.IsCancellationRequested) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
-            }
-            catch (Exception exception)
-            {
+            } catch (Exception exception) {
                 _logger.LogInformation(exception, "终端 {SessionId} 上游连接中断", _info.SessionId);
                 _errorCode = "upstream_error";
                 return new TerminalCloseOutcome(
@@ -160,15 +141,12 @@ public sealed class TerminalBridge
                     true);
             }
 
-            switch (frame.Kind)
-            {
+            switch (frame.Kind) {
                 case TerminalServerFrameKind.Output:
-                    if (frame.Data is { Length: > 0 })
-                    {
+                    if (frame.Data is { Length: > 0 }) {
                         telemetry.AddOutput(frame.Data.Length);
                         if (!await TrySendAsync(browser, TerminalProtocol.EncodeOutput(frame.Data), token)
-                            .ConfigureAwait(false))
-                        {
+                            .ConfigureAwait(false)) {
                             return new TerminalCloseOutcome(TerminalCloseReasons.User, "浏览器连接已断开。", false);
                         }
                     }
@@ -176,10 +154,8 @@ public sealed class TerminalBridge
                     break;
 
                 case TerminalServerFrameKind.Closed:
-                    if (frame.CloseCode == RevalidateCloseCode)
-                    {
-                        if (await TryRevalidateAsync(telemetry, token).ConfigureAwait(false))
-                        {
+                    if (frame.CloseCode == RevalidateCloseCode) {
+                        if (await TryRevalidateAsync(telemetry, token).ConfigureAwait(false)) {
                             continue;
                         }
 
@@ -207,132 +183,103 @@ public sealed class TerminalBridge
     private async Task<TerminalCloseOutcome> PumpBrowserAsync(
         ITerminalChannel browser,
         TerminalSessionTelemetry telemetry,
-        CancellationToken token)
-    {
-        while (!token.IsCancellationRequested)
-        {
+        CancellationToken token) {
+        while (!token.IsCancellationRequested) {
             TerminalChannelMessage message;
-            try
-            {
+            try {
                 message = await browser.ReceiveAsync(token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (token.IsCancellationRequested) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
-            }
-            catch (Exception)
-            {
+            } catch (Exception) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.User, "浏览器连接已断开。", false);
             }
 
-            if (message.Kind != TerminalChannelMessageKind.Text)
-            {
+            if (message.Kind != TerminalChannelMessageKind.Text) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.User, "终端已断开。", true);
             }
 
-            if (!TerminalProtocol.TryParseBrowserFrame(message.Text!, out var frame))
-            {
+            if (!TerminalProtocol.TryParseBrowserFrame(message.Text!, out var frame)) {
                 continue;
             }
 
             MarkActivity();
 
-            try
-            {
-                switch (frame.Kind)
-                {
+            try {
+                switch (frame.Kind) {
                     case TerminalBrowserFrameKind.Ping:
                         await TrySendAsync(browser, TerminalProtocol.EncodePong(frame.Timestamp), token).ConfigureAwait(false);
                         break;
 
-                    case TerminalBrowserFrameKind.Resize:
-                    {
-                        var cols = Math.Clamp(frame.Cols, 20, 500);
-                        var rows = Math.Clamp(frame.Rows, 5, 200);
-                        var upstream = Volatile.Read(ref _upstream);
-                        if (upstream is not null && !Volatile.Read(ref _revalidating))
-                        {
-                            await upstream.SendResizeAsync(cols, rows, token).ConfigureAwait(false);
+                    case TerminalBrowserFrameKind.Resize: {
+                            var cols = Math.Clamp(frame.Cols, 20, 500);
+                            var rows = Math.Clamp(frame.Rows, 5, 200);
+                            var upstream = Volatile.Read(ref _upstream);
+                            if (upstream is not null && !Volatile.Read(ref _revalidating)) {
+                                await upstream.SendResizeAsync(cols, rows, token).ConfigureAwait(false);
+                            }
+
+                            break;
                         }
 
-                        break;
-                    }
-
-                    case TerminalBrowserFrameKind.Input:
-                    {
-                        var data = frame.Data ?? [];
-                        if (data.Length > _limits.MaxFrameBytes)
-                        {
-                            _errorCode = "input_limit";
-                            return new TerminalCloseOutcome(
-                                TerminalCloseReasons.InputLimit,
-                                "单个输入帧超过大小上限，已断开终端。",
-                                false);
-                        }
-
-                        if (!_limiter.TryAcquire(data.Length))
-                        {
-                            _errorCode = "input_limit";
-                            return new TerminalCloseOutcome(
-                                TerminalCloseReasons.InputLimit,
-                                "输入过于频繁，已断开终端。",
-                                false);
-                        }
-
-                        telemetry.AddInput(data.Length);
-                        if (Volatile.Read(ref _revalidating))
-                        {
-                            if (!BufferInput(data))
-                            {
+                    case TerminalBrowserFrameKind.Input: {
+                            var data = frame.Data ?? [];
+                            if (data.Length > _limits.MaxFrameBytes) {
                                 _errorCode = "input_limit";
                                 return new TerminalCloseOutcome(
                                     TerminalCloseReasons.InputLimit,
-                                    "终端续租期间输入过多，已断开连接。",
+                                    "单个输入帧超过大小上限，已断开终端。",
                                     false);
                             }
 
-                            break;
-                        }
-
-                        var upstream = Volatile.Read(ref _upstream);
-                        if (upstream is null)
-                        {
-                            break;
-                        }
-
-                        try
-                        {
-                            await upstream.SendInputAsync(data, token).ConfigureAwait(false);
-                        }
-                        catch (Exception) when (!token.IsCancellationRequested)
-                        {
-                            if (!BufferInput(data))
-                            {
+                            if (!_limiter.TryAcquire(data.Length)) {
+                                _errorCode = "input_limit";
                                 return new TerminalCloseOutcome(
-                                    TerminalCloseReasons.UpstreamError,
-                                    "与 1Panel 的终端连接已中断。",
-                                    true);
+                                    TerminalCloseReasons.InputLimit,
+                                    "输入过于频繁，已断开终端。",
+                                    false);
                             }
-                        }
 
-                        break;
-                    }
+                            telemetry.AddInput(data.Length);
+                            if (Volatile.Read(ref _revalidating)) {
+                                if (!BufferInput(data)) {
+                                    _errorCode = "input_limit";
+                                    return new TerminalCloseOutcome(
+                                        TerminalCloseReasons.InputLimit,
+                                        "终端续租期间输入过多，已断开连接。",
+                                        false);
+                                }
+
+                                break;
+                            }
+
+                            var upstream = Volatile.Read(ref _upstream);
+                            if (upstream is null) {
+                                break;
+                            }
+
+                            try {
+                                await upstream.SendInputAsync(data, token).ConfigureAwait(false);
+                            } catch (Exception) when (!token.IsCancellationRequested) {
+                                if (!BufferInput(data)) {
+                                    return new TerminalCloseOutcome(
+                                        TerminalCloseReasons.UpstreamError,
+                                        "与 1Panel 的终端连接已中断。",
+                                        true);
+                                }
+                            }
+
+                            break;
+                        }
 
                     default:
                         break;
                 }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
+            } catch (OperationCanceledException) when (token.IsCancellationRequested) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
-            }
-            catch (TerminalException exception)
-            {
+            } catch (TerminalException exception) {
                 _errorCode = exception.Code;
                 return new TerminalCloseOutcome(TerminalCloseReasons.UpstreamError, exception.Message, true);
-            }
-            catch (Exception)
-            {
+            } catch (Exception) {
                 _errorCode = "upstream_error";
                 return new TerminalCloseOutcome(
                     TerminalCloseReasons.UpstreamError,
@@ -344,31 +291,24 @@ public sealed class TerminalBridge
         return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
     }
 
-    private async Task<TerminalCloseOutcome> MonitorAsync(DateTimeOffset startedAt, CancellationToken token)
-    {
+    private async Task<TerminalCloseOutcome> MonitorAsync(DateTimeOffset startedAt, CancellationToken token) {
         var interval = TimeSpan.FromMilliseconds(
             Math.Clamp(_limits.IdleTimeout.TotalMilliseconds / 20, 50, 500));
 
-        while (!token.IsCancellationRequested)
-        {
-            try
-            {
+        while (!token.IsCancellationRequested) {
+            try {
                 await Task.Delay(interval, token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+            } catch (OperationCanceledException) {
                 return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
             }
 
             var now = _time.GetUtcNow();
-            if (now - startedAt >= _limits.MaxDuration)
-            {
+            if (now - startedAt >= _limits.MaxDuration) {
                 return TerminalCloseOutcome.MaxDuration;
             }
 
             var lastActivity = new DateTimeOffset(Interlocked.Read(ref _lastActivityTicks), TimeSpan.Zero);
-            if (now - lastActivity >= _limits.IdleTimeout)
-            {
+            if (now - lastActivity >= _limits.IdleTimeout) {
                 return TerminalCloseOutcome.Idle;
             }
         }
@@ -376,22 +316,17 @@ public sealed class TerminalBridge
         return new TerminalCloseOutcome(TerminalCloseReasons.Server, "终端连接已取消。", false);
     }
 
-    private async Task<bool> TryRevalidateAsync(TerminalSessionTelemetry telemetry, CancellationToken token)
-    {
+    private async Task<bool> TryRevalidateAsync(TerminalSessionTelemetry telemetry, CancellationToken token) {
         var current = Volatile.Read(ref _upstream);
         var sessionId = current?.SessionId;
-        if (string.IsNullOrEmpty(sessionId))
-        {
+        if (string.IsNullOrEmpty(sessionId)) {
             return false;
         }
 
         Volatile.Write(ref _revalidating, true);
-        try
-        {
-            for (var attempt = 1; attempt <= 3; attempt++)
-            {
-                try
-                {
+        try {
+            for (var attempt = 1; attempt <= 3; attempt++) {
+                try {
                     await Task.Delay(
                             TimeSpan.FromMilliseconds(_limits.RevalidationDelayMs * attempt),
                             token)
@@ -401,21 +336,16 @@ public sealed class TerminalBridge
                         .ConnectAsync(_context, sessionId, revalidate: true, token)
                         .ConfigureAwait(false);
                     var previous = Interlocked.Exchange(ref _upstream, connection);
-                    if (previous is not null)
-                    {
+                    if (previous is not null) {
                         await previous.DisposeAsync().ConfigureAwait(false);
                     }
 
                     telemetry.IncrementRevalidate();
                     await FlushPendingInputAsync(token).ConfigureAwait(false);
                     return true;
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested)
-                {
+                } catch (OperationCanceledException) when (token.IsCancellationRequested) {
                     return false;
-                }
-                catch (TerminalException exception)
-                {
+                } catch (TerminalException exception) {
                     _logger.LogWarning(
                         "终端 {SessionId} 第 {Attempt} 次续租失败：{Code}",
                         _info.SessionId,
@@ -425,20 +355,15 @@ public sealed class TerminalBridge
             }
 
             return false;
-        }
-        finally
-        {
+        } finally {
             Volatile.Write(ref _revalidating, false);
         }
     }
 
-    private async Task FlushPendingInputAsync(CancellationToken token)
-    {
+    private async Task FlushPendingInputAsync(CancellationToken token) {
         byte[][] pending;
-        lock (_inputGate)
-        {
-            if (_pendingInputs.Count == 0)
-            {
+        lock (_inputGate) {
+            if (_pendingInputs.Count == 0) {
                 return;
             }
 
@@ -448,36 +373,27 @@ public sealed class TerminalBridge
         }
 
         var upstream = Volatile.Read(ref _upstream);
-        if (upstream is null)
-        {
+        if (upstream is null) {
             return;
         }
 
-        foreach (var data in pending)
-        {
-            if (token.IsCancellationRequested)
-            {
+        foreach (var data in pending) {
+            if (token.IsCancellationRequested) {
                 return;
             }
 
-            try
-            {
+            try {
                 await upstream.SendInputAsync(data, token).ConfigureAwait(false);
-            }
-            catch (Exception) when (!token.IsCancellationRequested)
-            {
+            } catch (Exception) when (!token.IsCancellationRequested) {
                 BufferInput(data);
                 return;
             }
         }
     }
 
-    private bool BufferInput(byte[] data)
-    {
-        lock (_inputGate)
-        {
-            if (_pendingInputBytes + data.Length > _limits.RevalidationBufferBytes)
-            {
+    private bool BufferInput(byte[] data) {
+        lock (_inputGate) {
+            if (_pendingInputBytes + data.Length > _limits.RevalidationBufferBytes) {
                 return false;
             }
 
@@ -487,27 +403,20 @@ public sealed class TerminalBridge
         }
     }
 
-    private async Task FinalizeAsync(ITerminalChannel browser, TerminalCloseOutcome outcome, bool sendClosed)
-    {
+    private async Task FinalizeAsync(ITerminalChannel browser, TerminalCloseOutcome outcome, bool sendClosed) {
         var upstream = Interlocked.Exchange(ref _upstream, null);
-        if (upstream is not null)
-        {
-            try
-            {
+        if (upstream is not null) {
+            try {
                 await upstream.CloseAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (Exception exception)
-            {
+            } catch (Exception exception) {
                 _logger.LogDebug(exception, "终端 {SessionId} 关闭上游时出错", _info.SessionId);
             }
 
             await upstream.DisposeAsync().ConfigureAwait(false);
         }
 
-        if (sendClosed)
-        {
-            if (!string.IsNullOrEmpty(_errorCode))
-            {
+        if (sendClosed) {
+            if (!string.IsNullOrEmpty(_errorCode)) {
                 await TrySendAsync(
                         browser,
                         TerminalProtocol.EncodeError(_errorCode, outcome.Message ?? "终端连接已结束。"),
@@ -522,8 +431,7 @@ public sealed class TerminalBridge
                 .ConfigureAwait(false);
         }
 
-        try
-        {
+        try {
             var statusCode = outcome.Reason is TerminalCloseReasons.UpstreamError
                 or TerminalCloseReasons.RevalidateFailed
                 or TerminalCloseReasons.InputLimit
@@ -532,17 +440,13 @@ public sealed class TerminalBridge
             await browser
                 .CloseAsync(statusCode, outcome.Message ?? "terminal closed", CancellationToken.None)
                 .ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
+        } catch (Exception exception) {
             _logger.LogDebug(exception, "终端 {SessionId} 关闭浏览器通道时出错", _info.SessionId);
         }
     }
 
-    private static TerminalCloseOutcome MapUpstreamClose(TerminalServerFrame frame)
-    {
-        return frame.CloseCode switch
-        {
+    private static TerminalCloseOutcome MapUpstreamClose(TerminalServerFrame frame) {
+        return frame.CloseCode switch {
             1000 => new TerminalCloseOutcome(
                 TerminalCloseReasons.UpstreamClosed,
                 "1Panel 终端已结束（shell 退出或面板关闭了会话）。",
@@ -571,29 +475,20 @@ public sealed class TerminalBridge
     private static async Task<bool> TrySendAsync(
         ITerminalChannel channel,
         string payload,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
+        CancellationToken cancellationToken) {
+        try {
             await channel.SendTextAsync(payload, cancellationToken).ConfigureAwait(false);
             return true;
-        }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
-        {
+        } catch (Exception) when (!cancellationToken.IsCancellationRequested) {
             return false;
         }
     }
 
-    private static async Task IgnoreAsync(params Task[] tasks)
-    {
-        foreach (var task in tasks)
-        {
-            try
-            {
+    private static async Task IgnoreAsync(params Task[] tasks) {
+        foreach (var task in tasks) {
+            try {
                 await task.ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
+            } catch (Exception) {
                 // 结束阶段忽略各泵的异常，结束原因已由获胜任务给出。
             }
         }

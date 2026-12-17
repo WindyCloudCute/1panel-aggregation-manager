@@ -4,8 +4,7 @@ using System.Text.Json.Serialization;
 namespace PanelFleet.Client.Dto;
 
 /// <summary>1Panel 当前资源指标（宽松解析）。</summary>
-public sealed class DashboardCurrentDto
-{
+public sealed class DashboardCurrentDto {
     public double CpuUsedPercent { get; set; }
 
     public double MemoryUsedPercent { get; set; }

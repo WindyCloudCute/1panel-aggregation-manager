@@ -4,16 +4,13 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Settings;
 
 namespace PanelFleet.IntegrationTests;
 
-public sealed class SettingsApiTests
-{
+public sealed class SettingsApiTests {
     [Fact]
-    public async Task GetPanelFleetSettings_ReturnsValuesDefaultsAndEnvironment()
-    {
+    public async Task GetPanelFleetSettings_ReturnsValuesDefaultsAndEnvironment() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
         using var client = factory.CreateAdminClient();
@@ -40,8 +37,7 @@ public sealed class SettingsApiTests
     }
 
     [Fact]
-    public async Task PutPanelFleetSettings_WithoutCsrfToken_IsRejected()
-    {
+    public async Task PutPanelFleetSettings_WithoutCsrfToken_IsRejected() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
         using var client = factory.CreateAdminClient();
@@ -54,15 +50,13 @@ public sealed class SettingsApiTests
     }
 
     [Fact]
-    public async Task PutPanelFleetSettings_WithCsrfToken_AppliesAndAudits()
-    {
+    public async Task PutPanelFleetSettings_WithCsrfToken_AppliesAndAudits() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
         using var client = factory.CreateAdminClient();
 
         var token = await GetCsrfTokenAsync(client);
-        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/settings/panelfleet")
-        {
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/settings/panelfleet") {
             Content = JsonContent.Create(new { resourcesPageSize = 120, terminalEnabled = false })
         };
         request.Headers.Add("X-CSRF-TOKEN", token);
@@ -87,15 +81,13 @@ public sealed class SettingsApiTests
     }
 
     [Fact]
-    public async Task PutPanelFleetSettings_InvalidValue_ReturnsValidationProblem()
-    {
+    public async Task PutPanelFleetSettings_InvalidValue_ReturnsValidationProblem() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
         using var client = factory.CreateAdminClient();
 
         var token = await GetCsrfTokenAsync(client);
-        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/settings/panelfleet")
-        {
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/settings/panelfleet") {
             Content = JsonContent.Create(new { resourcesPageSize = 1 })
         };
         request.Headers.Add("X-CSRF-TOKEN", token);
@@ -106,8 +98,7 @@ public sealed class SettingsApiTests
     }
 
     [Fact]
-    public async Task GetPanelSettings_UnknownNode_ReturnsNotFound()
-    {
+    public async Task GetPanelSettings_UnknownNode_ReturnsNotFound() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
         using var client = factory.CreateAdminClient();
@@ -118,8 +109,7 @@ public sealed class SettingsApiTests
     }
 
     [Fact]
-    public async Task GetPanelFleetSettings_Anonymous_IsUnauthorized()
-    {
+    public async Task GetPanelFleetSettings_Anonymous_IsUnauthorized() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
         using var client = factory.CreateClient();
@@ -134,8 +124,7 @@ public sealed class SettingsApiTests
     /// 因此无法用假登录用户验证 403；这里改为断言端点元数据确实要求 Admin 策略。
     /// </summary>
     [Fact]
-    public void SettingsEndpoints_RequireAdminPolicy()
-    {
+    public void SettingsEndpoints_RequireAdminPolicy() {
         var settingsPath = CreateSettingsPath();
         using var factory = CreateFactory(settingsPath);
 
@@ -156,12 +145,9 @@ public sealed class SettingsApiTests
         Assert.Contains(policies, policy => policy!.Contains("Admin", StringComparison.Ordinal));
     }
 
-    private static PanelFleetWebApplicationFactory CreateFactory(string settingsPath)
-    {
-        var factory = new PanelFleetWebApplicationFactory
-        {
-            AdditionalServices = services =>
-            {
+    private static PanelFleetWebApplicationFactory CreateFactory(string settingsPath) {
+        var factory = new PanelFleetWebApplicationFactory {
+            AdditionalServices = services => {
                 services.RemoveAll<SettingsModuleOptions>();
                 services.AddSingleton(new SettingsModuleOptions { FilePath = settingsPath });
             }
@@ -170,15 +156,13 @@ public sealed class SettingsApiTests
         return factory;
     }
 
-    private static string CreateSettingsPath()
-    {
+    private static string CreateSettingsPath() {
         var directory = Path.Combine(Path.GetTempPath(), $"panelfleet-settings-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         return Path.Combine(directory, "settings.json");
     }
 
-    private static async Task<string> GetCsrfTokenAsync(HttpClient client)
-    {
+    private static async Task<string> GetCsrfTokenAsync(HttpClient client) {
         using var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

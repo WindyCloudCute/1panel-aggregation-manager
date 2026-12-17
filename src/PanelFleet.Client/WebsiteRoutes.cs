@@ -4,8 +4,7 @@ namespace PanelFleet.Client;
 /// P7 网站管理相关 1Panel v2 路由。
 /// <para>读接口经真实 1Panel v2.3.2 只读探测确认；写接口按同版本源码/前端核对（docs/14）。</para>
 /// </summary>
-public static class WebsiteRoutes
-{
+public static class WebsiteRoutes {
     /// <summary>创建网站（POST，body 见 WebsiteCreate 契约；成功无 data，需按 taskID 轮询任务）。</summary>
     public const string Create = "api/v2/websites";
 

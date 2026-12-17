@@ -8,19 +8,16 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Nodes;
 
 /// <summary>通过最轻量接口验证节点可达性与鉴权。</summary>
-public sealed class ConnectionTester : IConnectionTester
-{
+public sealed class ConnectionTester : IConnectionTester {
     private readonly IPanelClientFactory _clientFactory;
     private readonly ILogger<ConnectionTester> _logger;
 
-    public ConnectionTester(IPanelClientFactory clientFactory, ILogger<ConnectionTester> logger)
-    {
+    public ConnectionTester(IPanelClientFactory clientFactory, ILogger<ConnectionTester> logger) {
         _clientFactory = clientFactory;
         _logger = logger;
     }
 
-    public async Task<NodeTestResult> TestAsync(NodeConnectionInput input, CancellationToken cancellationToken)
-    {
+    public async Task<NodeTestResult> TestAsync(NodeConnectionInput input, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(input);
 
         var stopwatch = Stopwatch.StartNew();
@@ -39,8 +36,7 @@ public sealed class ConnectionTester : IConnectionTester
 
         var auth = client.AuthState;
 
-        if (probeResult.Error is not null)
-        {
+        if (probeResult.Error is not null) {
             _logger.LogInformation(
                 "节点 {NodeId} 连接测试失败: {Kind}",
                 client.Node.Id,
@@ -50,7 +46,7 @@ public sealed class ConnectionTester : IConnectionTester
         return new NodeTestResult(
             Reachable: probeResult.Reachable,
             Authorized: probeResult.Authorized,
-            LatencyMs: (long)stopwatch.Elapsed.TotalMilliseconds,
+            LatencyMs: (long) stopwatch.Elapsed.TotalMilliseconds,
             DetectedAuthMode: auth.Resolved ? auth.EffectiveMode : null,
             ClockOffsetSeconds: auth.Resolved ? auth.ClockOffset.TotalSeconds : null,
             PanelVersion: probeResult.PanelVersion,

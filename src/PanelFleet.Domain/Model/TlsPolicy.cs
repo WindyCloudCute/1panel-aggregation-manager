@@ -1,8 +1,7 @@
 namespace PanelFleet.Domain.Model;
 
 /// <summary>节点 TLS 校验策略。</summary>
-public enum TlsPolicy
-{
+public enum TlsPolicy {
     /// <summary>严格校验证书与主机名（默认）。</summary>
     Strict = 0,
 

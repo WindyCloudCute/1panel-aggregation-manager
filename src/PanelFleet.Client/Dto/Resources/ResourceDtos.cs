@@ -5,8 +5,7 @@ namespace PanelFleet.Client.Dto.Resources;
 
 // P4 资源列表 DTO：全部宽松解析（字段缺失/类型变化不抛异常），只映射展示需要的字段。
 
-public sealed class PagedItemsDto<T>
-{
+public sealed class PagedItemsDto<T> {
     public long Total { get; set; }
 
     public List<T>? Items { get; set; }
@@ -15,8 +14,7 @@ public sealed class PagedItemsDto<T>
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class WebsiteItemDto
-{
+public sealed class WebsiteItemDto {
     public long Id { get; set; }
 
     public string? PrimaryDomain { get; set; }
@@ -43,8 +41,7 @@ public sealed class WebsiteItemDto
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class AppInstalledItemDto
-{
+public sealed class AppInstalledItemDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -71,8 +68,7 @@ public sealed class AppInstalledItemDto
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class ContainerItemDto
-{
+public sealed class ContainerItemDto {
     public string? ContainerID { get; set; }
 
     public string? Name { get; set; }
@@ -99,8 +95,7 @@ public sealed class ContainerItemDto
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class DatabaseInstanceDto
-{
+public sealed class DatabaseInstanceDto {
     public long Id { get; set; }
 
     public string? Type { get; set; }
@@ -117,8 +112,7 @@ public sealed class DatabaseInstanceDto
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class DatabaseItemDto
-{
+public sealed class DatabaseItemDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -143,8 +137,7 @@ public sealed class DatabaseItemDto
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class GroupItemDto
-{
+public sealed class GroupItemDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }
@@ -157,8 +150,7 @@ public sealed class GroupItemDto
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
-public sealed class CronjobItemDto
-{
+public sealed class CronjobItemDto {
     public long Id { get; set; }
 
     public string? Name { get; set; }

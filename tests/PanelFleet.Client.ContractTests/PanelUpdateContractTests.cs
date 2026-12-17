@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Updates;
 using PanelFleet.Domain.Model;
@@ -10,15 +9,11 @@ namespace PanelFleet.Client.ContractTests;
 /// P12 面板更新契约测试：用真实 <see cref="PanelClientFactory"/> + 真实 HTTP 打到假面板，
 /// 验证 core 路由（/api/v2/core）、只读版本查询、可用版本/更新说明与升级提交参数。
 /// </summary>
-public sealed class PanelUpdateContractTests
-{
+public sealed class PanelUpdateContractTests {
     [Fact]
-    public async Task UpgradeInfo_ReturnsAvailableVersionAndReleaseNote()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task UpgradeInfo_ReturnsAvailableVersionAndReleaseNote() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [UpdateRoutes.UpgradeInfo] =
                     """{"testVersion":"","newVersion":"","latestVersion":"v2.5.1","releaseNote":"## 更新内容\n\n- 修复若干问题"}"""
             }
@@ -39,12 +34,9 @@ public sealed class PanelUpdateContractTests
     }
 
     [Fact]
-    public async Task PanelSettingBase_ReadOnlyPostQuery_ReturnsSystemVersion()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task PanelSettingBase_ReadOnlyPostQuery_ReturnsSystemVersion() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [UpdateRoutes.PanelSettingBase] = """{"systemVersion":"v2.3.2","edition":"community"}"""
             }
         };
@@ -64,10 +56,8 @@ public sealed class PanelUpdateContractTests
     }
 
     [Fact]
-    public async Task UpgradeExecute_PostsTargetVersionToCoreRoute()
-    {
-        var options = new FakePanelOptions
-        {
+    public async Task UpgradeExecute_PostsTargetVersionToCoreRoute() {
+        var options = new FakePanelOptions {
             // 升级接口返回 data:null（异步执行，无任务 ID）。
             JsonRoutes = new Dictionary<string, string?> { [UpdateRoutes.UpgradeExecute] = null }
         };
@@ -86,12 +76,9 @@ public sealed class PanelUpdateContractTests
     }
 
     [Fact]
-    public async Task UpgradeInfo_EmptyVersions_MeansAlreadyLatest()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task UpgradeInfo_EmptyVersions_MeansAlreadyLatest() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [UpdateRoutes.UpgradeInfo] =
                     """{"testVersion":"","newVersion":"","latestVersion":"","releaseNote":""}"""
             }
@@ -109,16 +96,14 @@ public sealed class PanelUpdateContractTests
     }
 
     [Fact]
-    public void Routes_KeepCorePrefix_AndMatchProbedEndpoints()
-    {
+    public void Routes_KeepCorePrefix_AndMatchProbedEndpoints() {
         Assert.Equal("api/v2/core/settings/search/base", UpdateRoutes.PanelSettingBase);
         Assert.Equal("api/v2/core/settings/upgrade", UpdateRoutes.UpgradeInfo);
         Assert.Equal("api/v2/core/settings/upgrade", UpdateRoutes.UpgradeExecute);
         Assert.Equal("api/v2/dashboard/base/all/all", UpdateRoutes.HealthProbe);
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server) {
         var factory = new PanelClientFactory(
             new PanelHttpOptions { RequestTimeout = TimeSpan.FromSeconds(5) },
             TimeProvider.System,

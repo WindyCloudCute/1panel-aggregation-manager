@@ -20,15 +20,13 @@ namespace PanelFleet.Client.ContractTests.FakePanel;
 /// 除 P1/P3 的 dashboard/settings 路由外，还提供 P4 五类只读资源的列表与详情假数据；
 /// 所有 POST 请求体按路径记录在 <see cref="LastRequestBodies"/>，供契约测试断言客户端发出的参数。
 /// </summary>
-public sealed class FakePanelServer : IAsyncDisposable
-{
+public sealed class FakePanelServer : IAsyncDisposable {
     private readonly FakePanelOptions _options;
     private readonly WebApplication _app;
     private readonly ConcurrentDictionary<string, string> _lastRequestBodies = new(StringComparer.Ordinal);
     private int _requestCount;
 
-    public FakePanelServer(FakePanelOptions options)
-    {
+    public FakePanelServer(FakePanelOptions options) {
         _options = options;
 
         var builder = WebApplication.CreateSlimBuilder();
@@ -76,8 +74,7 @@ public sealed class FakePanelServer : IAsyncDisposable
     public string? GetLastRequestBody(string path) =>
         _lastRequestBodies.TryGetValue(NormalizePath(path), out var body) ? body : null;
 
-    public async Task<Uri> StartAsync()
-    {
+    public async Task<Uri> StartAsync() {
         await _app.StartAsync();
         var server = _app.Services.GetRequiredService<IServer>();
         var addresses = server.Features.Get<IServerAddressesFeature>()?.Addresses;
@@ -87,29 +84,22 @@ public sealed class FakePanelServer : IAsyncDisposable
         return BaseUri;
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
+    public async ValueTask DisposeAsync() {
+        try {
             await _app.StopAsync();
-        }
-        catch (InvalidOperationException)
-        {
+        } catch (InvalidOperationException) {
             // 未启动或已停止时忽略。
         }
 
         await _app.DisposeAsync();
     }
 
-    private void MapResourceRoutes()
-    {
+    private void MapResourceRoutes() {
         // ---- 网站 ----
         _app.MapPost(
             "/api/v2/websites/search",
-            async (HttpContext context) =>
-            {
-                if (!await ValidateRequiredAsync(context, "page", "pageSize", "orderBy", "order").ConfigureAwait(false))
-                {
+            async (HttpContext context) => {
+                if (!await ValidateRequiredAsync(context, "page", "pageSize", "orderBy", "order").ConfigureAwait(false)) {
                     return;
                 }
 
@@ -118,10 +108,8 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapGet(
             "/api/v2/websites/{id}",
-            async (HttpContext context, string id) =>
-            {
-                if (!long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var websiteId))
-                {
+            async (HttpContext context, string id) => {
+                if (!long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var websiteId)) {
                     await RespondNotFoundAsync(context, "网站 id 非法。").ConfigureAwait(false);
                     return;
                 }
@@ -132,10 +120,8 @@ public sealed class FakePanelServer : IAsyncDisposable
         // ---- 应用（已安装） ----
         _app.MapPost(
             "/api/v2/apps/installed/search",
-            async (HttpContext context) =>
-            {
-                if (!await ValidateRequiredAsync(context, "page", "pageSize").ConfigureAwait(false))
-                {
+            async (HttpContext context) => {
+                if (!await ValidateRequiredAsync(context, "page", "pageSize").ConfigureAwait(false)) {
                     return;
                 }
 
@@ -144,10 +130,8 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapGet(
             "/api/v2/apps/installed/info/{id}",
-            async (HttpContext context, string id) =>
-            {
-                if (!long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId))
-                {
+            async (HttpContext context, string id) => {
+                if (!long.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var appId)) {
                     await RespondNotFoundAsync(context, "应用 id 非法。").ConfigureAwait(false);
                     return;
                 }
@@ -158,10 +142,8 @@ public sealed class FakePanelServer : IAsyncDisposable
         // ---- 容器 ----
         _app.MapPost(
             "/api/v2/containers/search",
-            async (HttpContext context) =>
-            {
-                if (!await ValidateRequiredAsync(context, "page", "pageSize", "state", "orderBy", "order").ConfigureAwait(false))
-                {
+            async (HttpContext context) => {
+                if (!await ValidateRequiredAsync(context, "page", "pageSize", "state", "orderBy", "order").ConfigureAwait(false)) {
                     return;
                 }
 
@@ -170,8 +152,7 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapPost(
             "/api/v2/containers/info",
-            async (HttpContext context) =>
-            {
+            async (HttpContext context) => {
                 var body = await TryReadBodyAsync(context).ConfigureAwait(false);
                 var name = body is { ValueKind: JsonValueKind.Object } element
                     && element.TryGetProperty("name", out var nameProperty)
@@ -184,10 +165,8 @@ public sealed class FakePanelServer : IAsyncDisposable
         // ---- 数据库：实例列表 + 库列表 ----
         _app.MapGet(
             "/api/v2/databases/db/list/{engine}",
-            async (HttpContext context, string engine) =>
-            {
-                var json = engine.ToLowerInvariant() switch
-                {
+            async (HttpContext context, string engine) => {
+                var json = engine.ToLowerInvariant() switch {
                     "mysql" or "mariadb" => DataEnvelope(MysqlInstancesJson),
                     // 真实节点未安装 PG/Mongo 时返回 data:null（不是空数组）。
                     "postgresql" or "mongodb" => DataEnvelope("null"),
@@ -198,11 +177,9 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapPost(
             "/api/v2/databases/search",
-            async (HttpContext context) =>
-            {
+            async (HttpContext context) => {
                 if (!await ValidateRequiredAsync(context, "page", "pageSize", "database", "orderBy", "order")
-                        .ConfigureAwait(false))
-                {
+                        .ConfigureAwait(false)) {
                     return;
                 }
 
@@ -211,11 +188,9 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapPost(
             "/api/v2/databases/pg/search",
-            async (HttpContext context) =>
-            {
+            async (HttpContext context) => {
                 if (!await ValidateRequiredAsync(context, "page", "pageSize", "database", "orderBy", "order")
-                        .ConfigureAwait(false))
-                {
+                        .ConfigureAwait(false)) {
                     return;
                 }
 
@@ -224,11 +199,9 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapPost(
             "/api/v2/databases/mongodb/search",
-            async (HttpContext context) =>
-            {
+            async (HttpContext context) => {
                 if (!await ValidateRequiredAsync(context, "page", "pageSize", "database", "orderBy", "order")
-                        .ConfigureAwait(false))
-                {
+                        .ConfigureAwait(false)) {
                     return;
                 }
 
@@ -238,10 +211,8 @@ public sealed class FakePanelServer : IAsyncDisposable
         // ---- 计划任务 ----
         _app.MapPost(
             "/api/v2/cronjobs/search",
-            async (HttpContext context) =>
-            {
-                if (!await ValidateRequiredAsync(context, "page", "pageSize", "orderBy", "order").ConfigureAwait(false))
-                {
+            async (HttpContext context) => {
+                if (!await ValidateRequiredAsync(context, "page", "pageSize", "orderBy", "order").ConfigureAwait(false)) {
                     return;
                 }
 
@@ -250,8 +221,7 @@ public sealed class FakePanelServer : IAsyncDisposable
 
         _app.MapPost(
             "/api/v2/cronjobs/load/info",
-            async (HttpContext context) =>
-            {
+            async (HttpContext context) => {
                 var body = await TryReadBodyAsync(context).ConfigureAwait(false);
                 var id = body is { ValueKind: JsonValueKind.Object } element
                     && element.TryGetProperty("id", out var idProperty)
@@ -263,16 +233,13 @@ public sealed class FakePanelServer : IAsyncDisposable
     }
 
     /// <summary>各阶段契约测试通过 <see cref="FakePanelOptions.JsonRoutes"/> / <see cref="FakePanelOptions.RawJsonRoutes"/> 注入的额外路由。</summary>
-    private void MapExtraRoutes()
-    {
+    private void MapExtraRoutes() {
         var methods = new[] { HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete };
 
-        foreach (var (path, dataJson) in _options.JsonRoutes)
-        {
+        foreach (var (path, dataJson) in _options.JsonRoutes) {
             var body = dataJson is null
                 ? """{"code":200,"message":"","data":null}"""
-                : JsonSerializer.Serialize(new
-                {
+                : JsonSerializer.Serialize(new {
                     code = 200,
                     message = string.Empty,
                     data = JsonSerializer.Deserialize<JsonElement>(dataJson)
@@ -280,33 +247,27 @@ public sealed class FakePanelServer : IAsyncDisposable
             _app.MapMethods("/" + path.TrimStart('/'), methods, (HttpContext context) => RespondAsync(context, body));
         }
 
-        foreach (var (path, rawJson) in _options.RawJsonRoutes)
-        {
+        foreach (var (path, rawJson) in _options.RawJsonRoutes) {
             _app.MapMethods("/" + path.TrimStart('/'), methods, (HttpContext context) => WriteJsonAsync(context, rawJson));
         }
     }
 
-    private async Task ValidateSignatureAsync(HttpContext context, Func<Task> next)
-    {
+    private async Task ValidateSignatureAsync(HttpContext context, Func<Task> next) {
         Interlocked.Increment(ref _requestCount);
 
-        if (_options.Redirect)
-        {
-            context.Response.StatusCode = (int)HttpStatusCode.Redirect;
+        if (_options.Redirect) {
+            context.Response.StatusCode = (int) HttpStatusCode.Redirect;
             context.Response.Headers.Location = "/login";
             return;
         }
 
-        if (_options.Delay > TimeSpan.Zero)
-        {
+        if (_options.Delay > TimeSpan.Zero) {
             await Task.Delay(_options.Delay, context.RequestAborted);
         }
 
-        if (_options.RejectAll || (_options.RejectFirstRequest && RequestCount == 1))
-        {
-            context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
-            if (_options.RejectFirstRequest)
-            {
+        if (_options.RejectAll || (_options.RejectFirstRequest && RequestCount == 1)) {
+            context.Response.StatusCode = (int) HttpStatusCode.Unauthorized;
+            if (_options.RejectFirstRequest) {
                 context.Response.Headers["Date"] = DateTimeOffset.UtcNow
                     .AddMinutes(5)
                     .ToString("R", CultureInfo.InvariantCulture);
@@ -315,9 +276,8 @@ public sealed class FakePanelServer : IAsyncDisposable
             return;
         }
 
-        if (!IsSignatureValid(context.Request))
-        {
-            context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+        if (!IsSignatureValid(context.Request)) {
+            context.Response.StatusCode = (int) HttpStatusCode.Unauthorized;
             return;
         }
 
@@ -325,12 +285,10 @@ public sealed class FakePanelServer : IAsyncDisposable
     }
 
     /// <summary>记录 POST/PUT/PATCH 的请求体，供契约测试断言客户端发出的必填参数。</summary>
-    private async Task RecordRequestBodyAsync(HttpContext context, Func<Task> next)
-    {
+    private async Task RecordRequestBodyAsync(HttpContext context, Func<Task> next) {
         var method = context.Request.Method;
         if ((HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsPatch(method))
-            && context.Request.ContentLength is not 0)
-        {
+            && context.Request.ContentLength is not 0) {
             context.Request.EnableBuffering();
             context.Request.Body.Position = 0;
             using var reader = new StreamReader(
@@ -342,8 +300,7 @@ public sealed class FakePanelServer : IAsyncDisposable
             var requestBody = await reader.ReadToEndAsync(context.RequestAborted).ConfigureAwait(false);
             context.Request.Body.Position = 0;
 
-            if (!string.IsNullOrWhiteSpace(requestBody))
-            {
+            if (!string.IsNullOrWhiteSpace(requestBody)) {
                 _lastRequestBodies[NormalizePath(context.Request.Path.Value)] = requestBody;
             }
         }
@@ -351,40 +308,33 @@ public sealed class FakePanelServer : IAsyncDisposable
         await next().ConfigureAwait(false);
     }
 
-    private bool IsSignatureValid(HttpRequest request)
-    {
+    private bool IsSignatureValid(HttpRequest request) {
         var timestampValue = request.Headers["1Panel-Timestamp"].ToString();
-        if (!long.TryParse(timestampValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timestamp))
-        {
+        if (!long.TryParse(timestampValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timestamp)) {
             return false;
         }
 
         var token = request.Headers["1Panel-Token"].ToString();
-        if (string.IsNullOrEmpty(token))
-        {
+        if (string.IsNullOrEmpty(token)) {
             return false;
         }
 
         var timestampText = timestamp.ToString(CultureInfo.InvariantCulture);
 
-        if (_options.AcceptHmac)
-        {
+        if (_options.AcceptHmac) {
             var expected = Convert.ToHexStringLower(
                 HMACSHA256.HashData(
                     Encoding.UTF8.GetBytes(_options.ApiKey),
                     Encoding.UTF8.GetBytes("1panel:" + timestampText)));
-            if (string.Equals(token, expected, StringComparison.Ordinal))
-            {
+            if (string.Equals(token, expected, StringComparison.Ordinal)) {
                 return true;
             }
         }
 
-        if (_options.AcceptMd5)
-        {
+        if (_options.AcceptMd5) {
             var expected = Convert.ToHexStringLower(
                 MD5.HashData(Encoding.UTF8.GetBytes("1panel" + _options.ApiKey + timestampText)));
-            if (string.Equals(token, expected, StringComparison.Ordinal))
-            {
+            if (string.Equals(token, expected, StringComparison.Ordinal)) {
                 return true;
             }
         }
@@ -416,49 +366,40 @@ public sealed class FakePanelServer : IAsyncDisposable
 
     private static string NormalizePath(string? path) => (path ?? string.Empty).TrimStart('/');
 
-    private static async Task<JsonElement?> TryReadBodyAsync(HttpContext context)
-    {
-        if (context.Request.ContentLength is 0)
-        {
+    private static async Task<JsonElement?> TryReadBodyAsync(HttpContext context) {
+        if (context.Request.ContentLength is 0) {
             return null;
         }
 
         context.Request.EnableBuffering();
         context.Request.Body.Position = 0;
-        try
-        {
+        try {
             using var document = await JsonDocument
                 .ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted)
                 .ConfigureAwait(false);
             context.Request.Body.Position = 0;
             return document.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
+        } catch (JsonException) {
             context.Request.Body.Position = 0;
             return null;
         }
     }
 
     /// <summary>校验请求体包含所有必填字段；缺失时写 HTTP 200 + body code=400 并返回 false（与 1Panel 行为一致）。</summary>
-    private async Task<bool> ValidateRequiredAsync(HttpContext context, params string[] requiredFields)
-    {
+    private async Task<bool> ValidateRequiredAsync(HttpContext context, params string[] requiredFields) {
         var body = await TryReadBodyAsync(context).ConfigureAwait(false);
         JsonElement? root = body is { ValueKind: JsonValueKind.Object } element ? element : null;
         var missing = new List<string>();
 
-        foreach (var field in requiredFields)
-        {
+        foreach (var field in requiredFields) {
             if (root is not { } objectBody
                 || !objectBody.TryGetProperty(field, out var value)
-                || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
-            {
+                || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) {
                 missing.Add(field);
             }
         }
 
-        if (missing.Count == 0)
-        {
+        if (missing.Count == 0) {
             return true;
         }
 
@@ -466,18 +407,12 @@ public sealed class FakePanelServer : IAsyncDisposable
         return false;
     }
 
-    private async Task RespondAsync(HttpContext context, string json)
-    {
-        if (_options.BusinessErrorCode is { } businessCode)
-        {
+    private async Task RespondAsync(HttpContext context, string json) {
+        if (_options.BusinessErrorCode is { } businessCode) {
             json = $$"""{"code":{{businessCode}},"message":"boom"}""";
-        }
-        else if (_options.MalformedJson)
-        {
+        } else if (_options.MalformedJson) {
             json = "not-json";
-        }
-        else if (_options.ReturnHtml)
-        {
+        } else if (_options.ReturnHtml) {
             json = "<html><body>Access Temporarily Unavailable</body></html>";
             await WriteJsonAsync(context, json, "text/html").ConfigureAwait(false);
             return;
@@ -486,28 +421,23 @@ public sealed class FakePanelServer : IAsyncDisposable
         await WriteJsonAsync(context, json).ConfigureAwait(false);
     }
 
-    private async Task RespondValidationAsync(HttpContext context, string message)
-    {
+    private async Task RespondValidationAsync(HttpContext context, string message) {
         var json = JsonSerializer.Serialize(new { code = 400, message, data = new { } });
         await WriteJsonAsync(context, json).ConfigureAwait(false);
     }
 
-    private async Task RespondNotFoundAsync(HttpContext context, string message)
-    {
+    private async Task RespondNotFoundAsync(HttpContext context, string message) {
         var json = JsonSerializer.Serialize(new { code = 404, message, data = new { } });
         await WriteJsonAsync(context, json).ConfigureAwait(false);
     }
 
-    private async Task WriteJsonAsync(HttpContext context, string json, string contentType = "application/json")
-    {
+    private async Task WriteJsonAsync(HttpContext context, string json, string contentType = "application/json") {
         var payload = Encoding.UTF8.GetBytes(json);
         context.Response.ContentType = contentType;
 
-        if (_options.UseGzip)
-        {
+        if (_options.UseGzip) {
             using var output = new MemoryStream();
-            await using (var gzip = new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true))
-            {
+            await using (var gzip = new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true)) {
                 await gzip.WriteAsync(payload, context.RequestAborted);
             }
 

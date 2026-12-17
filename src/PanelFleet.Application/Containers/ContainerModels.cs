@@ -3,8 +3,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Containers;
 
 /// <summary>容器状态字符串常量（与 1Panel v2.3.2 返回一致）。</summary>
-public static class ContainerStates
-{
+public static class ContainerStates {
     public const string Running = "running";
     public const string Exited = "exited";
     public const string Paused = "paused";
@@ -31,8 +30,7 @@ public static class ContainerStates
 }
 
 /// <summary>单节点容器采集状态。</summary>
-public enum ContainerNodeState
-{
+public enum ContainerNodeState {
     Success = 0,
     Failed = 1
 }
@@ -193,28 +191,22 @@ public sealed record ComposeListResult(
     DateTimeOffset GeneratedAt);
 
 /// <summary>节点不存在或已禁用（Web 层映射为 404）。</summary>
-public sealed class ContainerNodeNotFoundException : Exception
-{
+public sealed class ContainerNodeNotFoundException : Exception {
     public ContainerNodeNotFoundException(Guid nodeId)
-        : base($"节点不存在或已禁用（{nodeId}）。")
-    {
+        : base($"节点不存在或已禁用（{nodeId}）。") {
     }
 }
 
 /// <summary>Compose 项目不存在（Web 层映射为 404）。</summary>
-public sealed class ContainerComposeNotFoundException : Exception
-{
+public sealed class ContainerComposeNotFoundException : Exception {
     public ContainerComposeNotFoundException(Guid nodeId, string name)
-        : base($"Compose 项目不存在：{name}（节点 {nodeId}）。")
-    {
+        : base($"Compose 项目不存在：{name}（节点 {nodeId}）。") {
     }
 }
 
 /// <summary>无法安全读取或编辑该 Compose 文件（Web 层映射为 400）。</summary>
-public sealed class ComposeContentUnsupportedException : Exception
-{
+public sealed class ComposeContentUnsupportedException : Exception {
     public ComposeContentUnsupportedException(string message)
-        : base(message)
-    {
+        : base(message) {
     }
 }

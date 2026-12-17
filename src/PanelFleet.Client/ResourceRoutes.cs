@@ -1,8 +1,7 @@
 namespace PanelFleet.Client;
 
 /// <summary>P4 五类资源相关路由。</summary>
-public static class ResourceRoutes
-{
+public static class ResourceRoutes {
     public const string WebsitesSearch = "api/v2/websites/search";
 
     public const string AppsInstalledSearch = "api/v2/apps/installed/search";
@@ -24,8 +23,7 @@ public static class ResourceRoutes
 
     public static string DatabaseInstances(string engine) => $"api/v2/databases/db/list/{engine}";
 
-    public static string DatabaseSearch(string engine) => engine switch
-    {
+    public static string DatabaseSearch(string engine) => engine switch {
         "mysql" => "api/v2/databases/search",
         "postgresql" => "api/v2/databases/pg/search",
         "mongodb" => "api/v2/databases/mongodb/search",

@@ -8,8 +8,7 @@ namespace PanelFleet.Client.Dto.Updates;
 /// <summary>
 /// <c>POST /api/v2/core/settings/search/base</c> 响应：只取当前版本等基础设置字段。
 /// </summary>
-public sealed class PanelSettingBaseDto
-{
+public sealed class PanelSettingBaseDto {
     /// <summary>当前面板版本，如 <c>v2.3.2</c>。</summary>
     public string? SystemVersion { get; set; }
 
@@ -27,8 +26,7 @@ public sealed class PanelSettingBaseDto
 /// <para><c>latestVersion</c> 为跨版本线的最新版本，<c>newVersion</c> 为当前版本线内的最新小版本；
 /// 两者都为空表示当前已是最新（或面板离线/开发模式）。</para>
 /// </summary>
-public sealed class PanelUpgradeInfoDto
-{
+public sealed class PanelUpgradeInfoDto {
     /// <summary>开发模式/测试版可用版本（通常为空）。</summary>
     public string? TestVersion { get; set; }
 
@@ -46,8 +44,7 @@ public sealed class PanelUpgradeInfoDto
 }
 
 /// <summary>升级等命令类接口的空数据确认（1Panel 返回 <c>data:null</c>）。</summary>
-public sealed class PanelUpdateAckDto
-{
+public sealed class PanelUpdateAckDto {
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }

@@ -2,13 +2,11 @@ using System.Text.Json.Nodes;
 using PanelFleet.Application.Cronjobs;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
-using PanelFleet.Client;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Cronjobs;
 
-public sealed class CronjobOperationHandlerTests
-{
+public sealed class CronjobOperationHandlerTests {
     private static readonly CronjobOptions Options = new();
 
     private static OperationPlanContext PlanContext(
@@ -26,8 +24,7 @@ public sealed class CronjobOperationHandlerTests
         JsonObject parameters) =>
         new(Guid.NewGuid(), node, client, OperationParameters.From(parameters));
 
-    private static JsonObject ShellPayload(string name = "daily-backup") => new()
-    {
+    private static JsonObject ShellPayload(string name = "daily-backup") => new() {
         ["name"] = name,
         ["type"] = CronjobTypes.Shell,
         ["groupID"] = 0,
@@ -43,8 +40,7 @@ public sealed class CronjobOperationHandlerTests
     };
 
     [Fact]
-    public async Task Create_Plan_IsMediumAndShowsName()
-    {
+    public async Task Create_Plan_IsMediumAndShowsName() {
         var node = CronjobTestData.Node("node-a");
         var handler = new CronjobCreateHandler(Options);
 
@@ -59,8 +55,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_RequiresSingleNode()
-    {
+    public async Task Create_RequiresSingleNode() {
         var handler = new CronjobCreateHandler(Options);
         var nodes = new[] { CronjobTestData.Node("node-a"), CronjobTestData.Node("node-b") };
 
@@ -73,8 +68,7 @@ public sealed class CronjobOperationHandlerTests
     [Theory]
     [InlineData("snapshot")]
     [InlineData("unknown-type")]
-    public async Task Create_RejectsUnsupportedType(string type)
-    {
+    public async Task Create_RejectsUnsupportedType(string type) {
         var handler = new CronjobCreateHandler(Options);
         var payload = ShellPayload();
         payload["type"] = type;
@@ -86,8 +80,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_RequiresShellScript()
-    {
+    public async Task Create_RequiresShellScript() {
         var handler = new CronjobCreateHandler(Options);
         var payload = ShellPayload();
         payload["script"] = "  ";
@@ -99,8 +92,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_RequiresUrlForCurl()
-    {
+    public async Task Create_RequiresUrlForCurl() {
         var handler = new CronjobCreateHandler(Options);
         var payload = ShellPayload();
         payload["type"] = CronjobTypes.Curl;
@@ -114,8 +106,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_Execute_PostsNormalizedPayload()
-    {
+    public async Task Create_Execute_PostsNormalizedPayload() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(CronjobRoutes.Create, "{}");
         var handler = new CronjobCreateHandler(Options);
@@ -135,8 +126,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Update_Execute_MergesCurrentFieldsAndPreservesSecret()
-    {
+    public async Task Update_Execute_MergesCurrentFieldsAndPreservesSecret() {
         var node = CronjobTestData.Node("node-a");
         var current = """
             {"id":1,"name":"old-name","type":"snapshot","spec":"0 2 * * *","snapshotRule":{"withImage":true},"secret":"keep-me","retainCopies":7}
@@ -146,8 +136,7 @@ public sealed class CronjobOperationHandlerTests
             .Map(CronjobRoutes.Update, "{}");
         var handler = new CronjobUpdateHandler(Options);
 
-        var payload = new JsonObject
-        {
+        var payload = new JsonObject {
             ["id"] = 1,
             ["name"] = "new-name",
             ["spec"] = "0 3 * * *",
@@ -173,8 +162,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Delete_Plan_SingleIsHigh_BatchIsCriticalWithTypedText()
-    {
+    public async Task Delete_Plan_SingleIsHigh_BatchIsCriticalWithTypedText() {
         var handler = new CronjobDeleteHandler(Options);
         var first = CronjobTestData.Node("node-a");
         var second = CronjobTestData.Node("node-b");
@@ -188,10 +176,8 @@ public sealed class CronjobOperationHandlerTests
             PlanContext(
                 "cronjob.delete",
                 [first, second],
-                new JsonObject
-                {
-                    ["cronjobsByNode"] = new JsonObject
-                    {
+                new JsonObject {
+                    ["cronjobsByNode"] = new JsonObject {
                         [first.Id.Value.ToString("D")] = new JsonArray(1, 2),
                         [second.Id.Value.ToString("D")] = new JsonArray(3)
                     }
@@ -203,8 +189,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Delete_Execute_UsesCleanDataFlag()
-    {
+    public async Task Delete_Execute_UsesCleanDataFlag() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(CronjobRoutes.Delete, "{}");
         var handler = new CronjobDeleteHandler(Options);
@@ -223,8 +208,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task Batch_StopsAfterFirstFailure()
-    {
+    public async Task Batch_StopsAfterFirstFailure() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory()
             .Map(CronjobRoutes.Delete, "{}")
@@ -244,8 +228,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task EnableAndDisable_PostExpectedStatus()
-    {
+    public async Task EnableAndDisable_PostExpectedStatus() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory().Map(CronjobRoutes.Status, "{}");
 
@@ -265,8 +248,7 @@ public sealed class CronjobOperationHandlerTests
     }
 
     [Fact]
-    public async Task RunNow_MapsBusinessError()
-    {
+    public async Task RunNow_MapsBusinessError() {
         var node = CronjobTestData.Node("node-a");
         var factory = new CronjobPanelClientFactory()
             .Map(CronjobRoutes.Handle, "{}")

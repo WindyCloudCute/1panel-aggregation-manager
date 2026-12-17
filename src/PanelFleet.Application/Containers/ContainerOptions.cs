@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Containers;
 
 /// <summary>P6 容器模块配置。默认值即生产可用值；可由 Lead 后续绑定 <c>Containers</c> 配置节。</summary>
-public sealed class ContainerOptions
-{
+public sealed class ContainerOptions {
     /// <summary>单节点 1Panel 调用超时（秒）。</summary>
     public int NodeTimeoutSeconds { get; set; } = 10;
 
@@ -25,8 +24,7 @@ public sealed class ContainerOptions
 
     public TimeSpan VerifyTimeout => TimeSpan.FromSeconds(VerifyTimeoutSeconds);
 
-    public void Validate()
-    {
+    public void Validate() {
         EnsureRange(NodeTimeoutSeconds, 3, 120, nameof(NodeTimeoutSeconds));
         EnsureRange(MaxConcurrency, 1, 16, nameof(MaxConcurrency));
         EnsureRange(PerNodePageSize, 20, 1000, nameof(PerNodePageSize));
@@ -35,10 +33,8 @@ public sealed class ContainerOptions
         EnsureRange(LogTailMax, 10, 2000, nameof(LogTailMax));
     }
 
-    private static void EnsureRange(int value, int min, int max, string name)
-    {
-        if (value < min || value > max)
-        {
+    private static void EnsureRange(int value, int min, int max, string name) {
+        if (value < min || value > max) {
             throw new ArgumentOutOfRangeException(name, value, $"Containers:{name} 必须在 {min}..{max} 之间。");
         }
     }

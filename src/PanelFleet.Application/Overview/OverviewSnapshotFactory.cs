@@ -6,16 +6,14 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Overview;
 
 /// <summary>把数据库节点 + 缓存动态数据 + 熔断状态组装为快照与汇总（纯函数）。</summary>
-public static class OverviewSnapshotFactory
-{
+public static class OverviewSnapshotFactory {
     public static NodeOverviewSnapshot Create(
         NodeRecord node,
         string? groupName,
         NodeOverviewData? data,
         CircuitStatus circuit,
         DateTimeOffset now,
-        TimeSpan staleAfter)
-    {
+        TimeSpan staleAfter) {
         ArgumentNullException.ThrowIfNull(node);
 
         var metrics = data?.Metrics;
@@ -56,8 +54,7 @@ public static class OverviewSnapshotFactory
         DateTimeOffset now,
         bool isRefreshing,
         TimeSpan? lastRunElapsed,
-        long generation)
-    {
+        long generation) {
         ArgumentNullException.ThrowIfNull(nodes);
 
         var ordered = nodes
@@ -120,25 +117,20 @@ public static class OverviewSnapshotFactory
         DateTimeOffset? fetchedAt,
         DateTimeOffset? attemptedAt,
         DateTimeOffset now,
-        TimeSpan staleAfter)
-    {
-        if (!isEnabled)
-        {
+        TimeSpan staleAfter) {
+        if (!isEnabled) {
             return NodeDataState.Disabled;
         }
 
-        if (attemptedAt is null)
-        {
+        if (attemptedAt is null) {
             return NodeDataState.Pending;
         }
 
-        if (error is not null)
-        {
+        if (error is not null) {
             return metrics is null ? NodeDataState.Failed : NodeDataState.Stale;
         }
 
-        if (metrics is null)
-        {
+        if (metrics is null) {
             return NodeDataState.Pending;
         }
 
@@ -147,15 +139,12 @@ public static class OverviewSnapshotFactory
             : NodeDataState.Fresh;
     }
 
-    private static NodeHealth DetermineLiveHealth(NodeRecord node, NodeDataState state, PanelError? error)
-    {
-        if (!node.IsEnabled || state == NodeDataState.Pending)
-        {
+    private static NodeHealth DetermineLiveHealth(NodeRecord node, NodeDataState state, PanelError? error) {
+        if (!node.IsEnabled || state == NodeDataState.Pending) {
             return node.Health;
         }
 
-        if (error is not null)
-        {
+        if (error is not null) {
             return NodeHealthEvaluator.Evaluate(error).Status;
         }
 

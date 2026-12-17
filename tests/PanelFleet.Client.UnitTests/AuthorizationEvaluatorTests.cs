@@ -3,14 +3,12 @@ using PanelFleet.Application.Auth;
 
 namespace PanelFleet.Client.UnitTests;
 
-public sealed class AuthorizationEvaluatorTests
-{
+public sealed class AuthorizationEvaluatorTests {
     private static ClaimsPrincipal Principal(params Claim[] claims) =>
         new(new ClaimsIdentity(claims, "test"));
 
     [Fact]
-    public void Unauthenticated_IsDenied()
-    {
+    public void Unauthenticated_IsDenied() {
         var decision = AuthorizationEvaluator.Evaluate(new ClaimsPrincipal(new ClaimsIdentity()), new AuthorizationOptions());
 
         Assert.False(decision.Allowed);
@@ -18,8 +16,7 @@ public sealed class AuthorizationEvaluatorTests
     }
 
     [Fact]
-    public void DefaultOptions_AllowsAnyAuthenticatedUserAsAdmin()
-    {
+    public void DefaultOptions_AllowsAnyAuthenticatedUserAsAdmin() {
         var decision = AuthorizationEvaluator.Evaluate(
             Principal(new Claim("sub", "user-1"), new Claim("email", "user@example.com")),
             new AuthorizationOptions());
@@ -29,8 +26,7 @@ public sealed class AuthorizationEvaluatorTests
     }
 
     [Fact]
-    public void AllowListMismatch_IsDenied()
-    {
+    public void AllowListMismatch_IsDenied() {
         var options = new AuthorizationOptions { AllowedEmails = ["other@example.com"] };
 
         var decision = AuthorizationEvaluator.Evaluate(
@@ -42,8 +38,7 @@ public sealed class AuthorizationEvaluatorTests
     }
 
     [Fact]
-    public void AllowListMatch_IsAllowed()
-    {
+    public void AllowListMatch_IsAllowed() {
         var options = new AuthorizationOptions { AllowedEmails = ["user@example.com"] };
 
         var decision = AuthorizationEvaluator.Evaluate(
@@ -54,8 +49,7 @@ public sealed class AuthorizationEvaluatorTests
     }
 
     [Fact]
-    public void AdminRoleMatch_IsAdmin()
-    {
+    public void AdminRoleMatch_IsAdmin() {
         var options = new AuthorizationOptions { AdminRoles = ["panel-admins"], RoleClaimType = "groups" };
 
         var decision = AuthorizationEvaluator.Evaluate(
@@ -67,8 +61,7 @@ public sealed class AuthorizationEvaluatorTests
     }
 
     [Fact]
-    public void MissingAdminRole_IsDenied()
-    {
+    public void MissingAdminRole_IsDenied() {
         var options = new AuthorizationOptions { AdminRoles = ["panel-admins"], RoleClaimType = "groups" };
 
         var decision = AuthorizationEvaluator.Evaluate(
@@ -80,10 +73,8 @@ public sealed class AuthorizationEvaluatorTests
     }
 
     [Fact]
-    public void ReadOnlyRole_IsAllowedButNotAdmin()
-    {
-        var options = new AuthorizationOptions
-        {
+    public void ReadOnlyRole_IsAllowedButNotAdmin() {
+        var options = new AuthorizationOptions {
             AdminRoles = ["panel-admins"],
             ReadOnlyRoles = ["panel-readonly"],
             RoleClaimType = "groups"

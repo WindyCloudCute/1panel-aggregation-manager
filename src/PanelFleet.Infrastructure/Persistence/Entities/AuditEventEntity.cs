@@ -1,7 +1,6 @@
 namespace PanelFleet.Infrastructure.Persistence.Entities;
 
-public sealed class AuditEventEntity
-{
+public sealed class AuditEventEntity {
     public string Id { get; set; } = string.Empty;
 
     public string OccurredAt { get; set; } = string.Empty;

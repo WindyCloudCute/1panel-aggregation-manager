@@ -1,8 +1,7 @@
 namespace PanelFleet.Client.ContractTests.FakePanel;
 
 /// <summary>假 1Panel 行为配置。</summary>
-public sealed class FakePanelOptions
-{
+public sealed class FakePanelOptions {
     public string ApiKey { get; init; } = "test-api-key";
 
     public bool AcceptHmac { get; init; } = true;

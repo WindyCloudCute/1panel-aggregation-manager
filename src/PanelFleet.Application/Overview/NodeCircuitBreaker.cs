@@ -9,23 +9,18 @@ namespace PanelFleet.Application.Overview;
 /// 只对传输类错误计数（网络/TLS/超时/协议/面板 5xx）；鉴权、参数、404 等配置类错误不熔断，
 /// 以便用户修正配置后立即恢复。
 /// </summary>
-public sealed class NodeCircuitBreaker : INodeCircuitBreaker
-{
+public sealed class NodeCircuitBreaker : INodeCircuitBreaker {
     private readonly ConcurrentDictionary<NodeId, Entry> _entries = new();
     private readonly OverviewOptions _options;
 
-    public NodeCircuitBreaker(OverviewOptions options)
-    {
+    public NodeCircuitBreaker(OverviewOptions options) {
         _options = options;
     }
 
-    public CircuitStatus GetStatus(NodeId nodeId, DateTimeOffset now)
-    {
+    public CircuitStatus GetStatus(NodeId nodeId, DateTimeOffset now) {
         var entry = _entries.GetOrAdd(nodeId, static _ => new Entry());
-        lock (entry.Sync)
-        {
-            if (entry.OpenUntil is not { } openUntil)
-            {
+        lock (entry.Sync) {
+            if (entry.OpenUntil is not { } openUntil) {
                 return new CircuitStatus(CircuitState.Closed, entry.ConsecutiveFailures, null);
             }
 
@@ -34,28 +29,22 @@ public sealed class NodeCircuitBreaker : INodeCircuitBreaker
         }
     }
 
-    public bool TryEnter(NodeId nodeId, DateTimeOffset now, bool force)
-    {
+    public bool TryEnter(NodeId nodeId, DateTimeOffset now, bool force) {
         var entry = _entries.GetOrAdd(nodeId, static _ => new Entry());
-        lock (entry.Sync)
-        {
-            if (force)
-            {
+        lock (entry.Sync) {
+            if (force) {
                 return true;
             }
 
-            if (entry.OpenUntil is not { } openUntil)
-            {
+            if (entry.OpenUntil is not { } openUntil) {
                 return true;
             }
 
-            if (now < openUntil)
-            {
+            if (now < openUntil) {
                 return false;
             }
 
-            if (entry.ProbeInFlight)
-            {
+            if (entry.ProbeInFlight) {
                 return false;
             }
 
@@ -64,24 +53,19 @@ public sealed class NodeCircuitBreaker : INodeCircuitBreaker
         }
     }
 
-    public void RecordSuccess(NodeId nodeId)
-    {
+    public void RecordSuccess(NodeId nodeId) {
         var entry = _entries.GetOrAdd(nodeId, static _ => new Entry());
-        lock (entry.Sync)
-        {
+        lock (entry.Sync) {
             entry.ConsecutiveFailures = 0;
             entry.OpenUntil = null;
             entry.ProbeInFlight = false;
         }
     }
 
-    public void RecordFailure(NodeId nodeId, PanelErrorKind kind, DateTimeOffset now)
-    {
+    public void RecordFailure(NodeId nodeId, PanelErrorKind kind, DateTimeOffset now) {
         var entry = _entries.GetOrAdd(nodeId, static _ => new Entry());
-        lock (entry.Sync)
-        {
-            if (!IsTripping(kind))
-            {
+        lock (entry.Sync) {
+            if (!IsTripping(kind)) {
                 // 配置类错误不计数；若本次是半开探针，释放探针占用以便下次再探测。
                 entry.ProbeInFlight = false;
                 return;
@@ -89,16 +73,14 @@ public sealed class NodeCircuitBreaker : INodeCircuitBreaker
 
             entry.ConsecutiveFailures++;
 
-            if (entry.OpenUntil is not null)
-            {
+            if (entry.OpenUntil is not null) {
                 // 半开探针失败或强制重试失败：重新打开。
                 entry.OpenUntil = now + _options.Circuit.BreakDuration;
                 entry.ProbeInFlight = false;
                 return;
             }
 
-            if (entry.ConsecutiveFailures >= _options.Circuit.FailureThreshold)
-            {
+            if (entry.ConsecutiveFailures >= _options.Circuit.FailureThreshold) {
                 entry.OpenUntil = now + _options.Circuit.BreakDuration;
                 entry.ProbeInFlight = false;
             }
@@ -112,8 +94,7 @@ public sealed class NodeCircuitBreaker : INodeCircuitBreaker
             or PanelErrorKind.Protocol
             or PanelErrorKind.PanelServerError;
 
-    private sealed class Entry
-    {
+    private sealed class Entry {
         public object Sync { get; } = new();
 
         public int ConsecutiveFailures { get; set; }

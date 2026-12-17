@@ -3,11 +3,9 @@ using PanelFleet.Application.Terminal;
 
 namespace PanelFleet.Client.UnitTests.Terminal;
 
-public sealed class TerminalProtocolTests
-{
+public sealed class TerminalProtocolTests {
     [Fact]
-    public void ParseServerFrame_Session_ReturnsSessionId()
-    {
+    public void ParseServerFrame_Session_ReturnsSessionId() {
         var frame = TerminalProtocol.ParseServerFrame("{\"type\":\"session\",\"id\":\"abc-123\"}");
 
         Assert.Equal(TerminalServerFrameKind.Session, frame.Kind);
@@ -15,8 +13,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void ParseServerFrame_Cmd_DecodesBase64Output()
-    {
+    public void ParseServerFrame_Cmd_DecodesBase64Output() {
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes("hello\r\n"));
 
         var frame = TerminalProtocol.ParseServerFrame("{\"type\":\"cmd\",\"data\":\"" + payload + "\"}");
@@ -26,16 +23,14 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void ParseServerFrame_Heartbeat_IsRecognized()
-    {
+    public void ParseServerFrame_Heartbeat_IsRecognized() {
         var frame = TerminalProtocol.ParseServerFrame("{\"type\":\"heartbeat\",\"timestamp\":123}");
 
         Assert.Equal(TerminalServerFrameKind.Heartbeat, frame.Kind);
     }
 
     [Fact]
-    public void ParseServerFrame_AiNotice_IsRecognized()
-    {
+    public void ParseServerFrame_AiNotice_IsRecognized() {
         var frame = TerminalProtocol.ParseServerFrame("{\"type\":\"ai_notice\",\"level\":\"info\",\"message\":\"x\"}");
 
         Assert.Equal(TerminalServerFrameKind.AiNotice, frame.Kind);
@@ -46,16 +41,14 @@ public sealed class TerminalProtocolTests
     [InlineData("not-json")]
     [InlineData("[]")]
     [InlineData("{\"type\":\"unknown\"}")]
-    public void ParseServerFrame_Malformed_ReturnsUnknown(string payload)
-    {
+    public void ParseServerFrame_Malformed_ReturnsUnknown(string payload) {
         var frame = TerminalProtocol.ParseServerFrame(payload);
 
         Assert.Equal(TerminalServerFrameKind.Unknown, frame.Kind);
     }
 
     [Fact]
-    public void ParseServerFrame_InvalidBase64_ReturnsEmptyOutput()
-    {
+    public void ParseServerFrame_InvalidBase64_ReturnsEmptyOutput() {
         var frame = TerminalProtocol.ParseServerFrame("{\"type\":\"cmd\",\"data\":\"%%%\"}");
 
         Assert.Equal(TerminalServerFrameKind.Output, frame.Kind);
@@ -63,8 +56,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void EncodeInput_Produces1PanelCmdFrame()
-    {
+    public void EncodeInput_Produces1PanelCmdFrame() {
         var data = Encoding.UTF8.GetBytes("ls -la\r");
 
         var payload = TerminalProtocol.EncodeInput(data);
@@ -77,8 +69,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void BrowserInputFrame_ParsesToInput()
-    {
+    public void BrowserInputFrame_ParsesToInput() {
         var data = Encoding.UTF8.GetBytes("ls -la\r");
         var payload = "{\"type\":\"input\",\"data\":\"" + Convert.ToBase64String(data) + "\"}";
 
@@ -88,8 +79,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void EncodeResize_ParsesAsResize()
-    {
+    public void EncodeResize_ParsesAsResize() {
         var payload = TerminalProtocol.EncodeResize(120, 40);
 
         Assert.True(TerminalProtocol.TryParseBrowserFrame(payload, out var frame));
@@ -99,8 +89,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void BrowserPing_Parses()
-    {
+    public void BrowserPing_Parses() {
         Assert.True(TerminalProtocol.TryParseBrowserFrame("{\"type\":\"ping\",\"timestamp\":42}", out var frame));
         Assert.Equal(TerminalBrowserFrameKind.Ping, frame.Kind);
         Assert.Equal(42, frame.Timestamp);
@@ -112,14 +101,12 @@ public sealed class TerminalProtocolTests
     [InlineData("{\"type\":\"input\",\"data\":\"%%%\"}")]
     [InlineData("{\"type\":\"resize\",\"cols\":0,\"rows\":10}")]
     [InlineData("{\"type\":\"other\"}")]
-    public void TryParseBrowserFrame_RejectsMalformed(string payload)
-    {
+    public void TryParseBrowserFrame_RejectsMalformed(string payload) {
         Assert.False(TerminalProtocol.TryParseBrowserFrame(payload, out _));
     }
 
     [Fact]
-    public void EncodeOutput_IsBrowserOutputFrame()
-    {
+    public void EncodeOutput_IsBrowserOutputFrame() {
         var payload = TerminalProtocol.EncodeOutput(Encoding.UTF8.GetBytes("x"));
 
         Assert.Contains("\"type\":\"output\"", payload, StringComparison.Ordinal);
@@ -128,8 +115,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void EncodeReady_ContainsSessionAndMode()
-    {
+    public void EncodeReady_ContainsSessionAndMode() {
         var payload = TerminalProtocol.EncodeReady(
             "s1",
             TerminalMode.Container,
@@ -147,8 +133,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void EncodeErrorAndClosed_HaveStableShape()
-    {
+    public void EncodeErrorAndClosed_HaveStableShape() {
         using var error = System.Text.Json.JsonDocument.Parse(
             TerminalProtocol.EncodeError("input_limit", "过于频繁"));
         Assert.Equal("error", error.RootElement.GetProperty("type").GetString());
@@ -161,8 +146,7 @@ public sealed class TerminalProtocolTests
     }
 
     [Fact]
-    public void DecodeBase64_Invalid_ReturnsNull()
-    {
+    public void DecodeBase64_Invalid_ReturnsNull() {
         Assert.Null(TerminalProtocol.DecodeBase64("%%%"));
         Assert.Empty(TerminalProtocol.DecodeBase64(string.Empty)!);
         Assert.Equal("abc", Encoding.UTF8.GetString(TerminalProtocol.DecodeBase64(Convert.ToBase64String(Encoding.UTF8.GetBytes("abc")))!));

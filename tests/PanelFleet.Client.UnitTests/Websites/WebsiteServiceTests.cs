@@ -7,11 +7,9 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.UnitTests.Websites;
 
 /// <summary>网站管理只读服务单元测试（假 IPanelClientFactory + 假 INodeStore，不访问网络）。</summary>
-public sealed class WebsiteServiceTests
-{
+public sealed class WebsiteServiceTests {
     [Fact]
-    public async Task ListAsync_MergesGroups_AndMapsRows()
-    {
+    public async Task ListAsync_MergesGroups_AndMapsRows() {
         var factory = CreateListFactory();
         var (service, node) = CreateService(factory);
 
@@ -37,8 +35,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_GroupFilter_ReturnsOnlyThatGroup()
-    {
+    public async Task ListAsync_GroupFilter_ReturnsOnlyThatGroup() {
         var factory = CreateListFactory();
         var (service, node) = CreateService(factory);
 
@@ -51,8 +48,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_NameFilter_AndPagination()
-    {
+    public async Task ListAsync_NameFilter_AndPagination() {
         var factory = CreateListFactory();
         var (service, node) = CreateService(factory);
 
@@ -67,8 +63,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_NoGroups_FallsBackToUngrouped()
-    {
+    public async Task ListAsync_NoGroups_FallsBackToUngrouped() {
         var factory = new RecordingWebsiteClientFactory()
             .Respond("groups/search", "[]")
             .Respond("websites/search", WebsiteTestJsonData.GroupOneWebsite);
@@ -82,8 +77,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task ListAsync_GroupsError_AddsWarning_AndFallsBack()
-    {
+    public async Task ListAsync_GroupsError_AddsWarning_AndFallsBack() {
         var factory = new RecordingWebsiteClientFactory()
             .Fail("groups/search", PanelErrorKind.Network)
             .Respond("websites/search", WebsiteTestJsonData.GroupOneWebsite);
@@ -96,8 +90,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task GetDetailAsync_MapsFields_AndDomains()
-    {
+    public async Task GetDetailAsync_MapsFields_AndDomains() {
         var factory = new RecordingWebsiteClientFactory()
             .Respond("groups/search", WebsiteTestJsonData.Groups)
             .Respond("websites/11", WebsiteTestJsonData.Detail);
@@ -120,8 +113,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task GetDomainsAsync_MapsDomains()
-    {
+    public async Task GetDomainsAsync_MapsDomains() {
         var factory = new RecordingWebsiteClientFactory().Respond("websites/domains/11", WebsiteTestJsonData.Domains);
         var (service, node) = CreateService(factory);
 
@@ -134,8 +126,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task GetProxiesAsync_MapsProxyConfig()
-    {
+    public async Task GetProxiesAsync_MapsProxyConfig() {
         var factory = new RecordingWebsiteClientFactory().Respond("websites/proxies", WebsiteTestJsonData.Proxies);
         var (service, node) = CreateService(factory);
 
@@ -151,8 +142,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task GetHttpsAsync_MapsCertificateSafely()
-    {
+    public async Task GetHttpsAsync_MapsCertificateSafely() {
         var factory = new RecordingWebsiteClientFactory().Respond("websites/11/https", WebsiteTestJsonData.Https);
         var (service, node) = CreateService(factory);
 
@@ -172,8 +162,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task GetSslCertificatesAsync_ReturnsSafeMetadataOnly()
-    {
+    public async Task GetSslCertificatesAsync_ReturnsSafeMetadataOnly() {
         var factory = new RecordingWebsiteClientFactory().Respond("websites/ssl/list", WebsiteTestJsonData.SslList);
         var (service, node) = CreateService(factory);
 
@@ -191,8 +180,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task GetPhpRuntimesAsync_MapsVersionFromImage()
-    {
+    public async Task GetPhpRuntimesAsync_MapsVersionFromImage() {
         var factory = new RecordingWebsiteClientFactory().Respond("runtimes/search", WebsiteTestJsonData.Runtimes);
         var (service, node) = CreateService(factory);
 
@@ -207,8 +195,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task MissingNode_ThrowsNodeNotFound()
-    {
+    public async Task MissingNode_ThrowsNodeNotFound() {
         var (service, _) = CreateService(new RecordingWebsiteClientFactory());
 
         await Assert.ThrowsAsync<NodeNotFoundException>(
@@ -216,8 +203,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task DisabledNode_ThrowsWebsiteException()
-    {
+    public async Task DisabledNode_ThrowsWebsiteException() {
         var node = WebsiteTestData.Node("disabled", enabled: false);
         var service = new WebsiteService(
             new WebsiteFakeNodeStore(node),
@@ -231,8 +217,7 @@ public sealed class WebsiteServiceTests
     }
 
     [Fact]
-    public async Task PanelError_ThrowsWebsiteExceptionWithKind()
-    {
+    public async Task PanelError_ThrowsWebsiteExceptionWithKind() {
         var factory = new RecordingWebsiteClientFactory().Fail("websites/search", PanelErrorKind.Unauthorized);
         var (service, node) = CreateService(factory);
 
@@ -242,23 +227,18 @@ public sealed class WebsiteServiceTests
         Assert.Equal(PanelErrorKind.Unauthorized, exception.Error.Kind);
     }
 
-    private static RecordingWebsiteClientFactory CreateListFactory()
-    {
+    private static RecordingWebsiteClientFactory CreateListFactory() {
         var factory = new RecordingWebsiteClientFactory().Respond("groups/search", WebsiteTestJsonData.Groups);
-        factory.Responder = (path, body) =>
-        {
-            if (!path.Contains("websites/search", StringComparison.Ordinal) || body is null)
-            {
+        factory.Responder = (path, body) => {
+            if (!path.Contains("websites/search", StringComparison.Ordinal) || body is null) {
                 return null;
             }
 
-            if (body.Contains("\"websiteGroupId\":2", StringComparison.Ordinal))
-            {
+            if (body.Contains("\"websiteGroupId\":2", StringComparison.Ordinal)) {
                 return WebsiteTestJsonData.GroupTwoWebsite;
             }
 
-            if (body.Contains("\"websiteGroupId\":1", StringComparison.Ordinal))
-            {
+            if (body.Contains("\"websiteGroupId\":1", StringComparison.Ordinal)) {
                 return WebsiteTestJsonData.GroupOneWebsite;
             }
 
@@ -269,8 +249,7 @@ public sealed class WebsiteServiceTests
     }
 
     private static (WebsiteService Service, Application.Models.NodeRecord Node) CreateService(
-        RecordingWebsiteClientFactory factory)
-    {
+        RecordingWebsiteClientFactory factory) {
         var node = WebsiteTestData.Node();
         var service = new WebsiteService(
             new WebsiteFakeNodeStore(node),

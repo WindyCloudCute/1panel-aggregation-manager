@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Terminal;
 
 /// <summary>P11 终端配置（绑定 <c>Terminal</c> 配置节）。</summary>
-public sealed class TerminalOptions
-{
+public sealed class TerminalOptions {
     /// <summary>总开关：关闭后页面与 WS 端点均拒绝建立终端。</summary>
     public bool Enabled { get; set; } = true;
 
@@ -34,10 +33,8 @@ public sealed class TerminalOptions
 
     public TimeSpan MaxSessionDuration => TimeSpan.FromMinutes(MaxSessionMinutes);
 
-    public void Validate()
-    {
-        if (!Enabled)
-        {
+    public void Validate() {
+        if (!Enabled) {
             // 关闭状态下仅做宽松校验，避免旧配置阻塞启动。
             return;
         }
@@ -49,21 +46,17 @@ public sealed class TerminalOptions
         EnsureRange(MaxInputBytesPerSecond, 1024, 10485760, nameof(MaxInputBytesPerSecond));
         EnsureRange(MaxConcurrentSessions, 1, 200, nameof(MaxConcurrentSessions));
 
-        foreach (var origin in AllowedOrigins)
-        {
+        foreach (var origin in AllowedOrigins) {
             if (string.IsNullOrWhiteSpace(origin)
                 || !Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
+                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) {
                 throw new ArgumentException($"Terminal:AllowedOrigins 包含非法 Origin「{origin}」，应为 http(s)://host[:port]。", nameof(AllowedOrigins));
             }
         }
     }
 
-    private static void EnsureRange(int value, int min, int max, string name)
-    {
-        if (value < min || value > max)
-        {
+    private static void EnsureRange(int value, int min, int max, string name) {
+        if (value < min || value > max) {
             throw new ArgumentOutOfRangeException(name, value, $"Terminal:{name} 必须在 {min}..{max} 之间。");
         }
     }

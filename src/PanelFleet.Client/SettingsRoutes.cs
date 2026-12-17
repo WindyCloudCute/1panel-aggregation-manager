@@ -6,8 +6,7 @@ namespace PanelFleet.Client;
 /// 路由依据 1Panel 源码 tag <c>v2.3.2</c>：<c>core/router/ro_setting.go</c>、<c>core/router/ro_auth.go</c>、
 /// <c>agent/router/ro_setting.go</c>。</para>
 /// </summary>
-public static class SettingsRoutes
-{
+public static class SettingsRoutes {
     /// <summary>读取完整面板设置（POST，空 body <c>{}</c>）→ <c>PanelSettingInfoDto</c>。</summary>
     public const string CoreSettingsSearch = "api/v2/core/settings/search";
 

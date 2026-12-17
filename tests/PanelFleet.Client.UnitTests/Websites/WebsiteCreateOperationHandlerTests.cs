@@ -1,20 +1,17 @@
 using System.Text.Json.Nodes;
 using PanelFleet.Application.Operations;
 using PanelFleet.Application.Websites;
-using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Websites;
 
 /// <summary>WEBSITE+ 新增写操作处理器单元测试：建站、设主域名、申请证书、关闭 HTTPS。</summary>
-public sealed class WebsiteCreateOperationHandlerTests
-{
+public sealed class WebsiteCreateOperationHandlerTests {
     private readonly WebsiteCreateHandler _create = new();
     private readonly DomainPrimaryHandler _domainPrimary = new();
     private readonly SslRequestHandler _sslRequest = new();
     private readonly SslDisableHandler _sslDisable = new();
 
-    private static JsonObject CreateParameters(string type = "static") => new()
-    {
+    private static JsonObject CreateParameters(string type = "static") => new() {
         ["type"] = type,
         ["primaryDomain"] = "new.example.com",
         ["otherDomains"] = new JsonArray("www.new.example.com"),
@@ -25,8 +22,7 @@ public sealed class WebsiteCreateOperationHandlerTests
     };
 
     [Fact]
-    public async Task Create_PlanIsHigh_WithDomainAndNodeConfirmation()
-    {
+    public async Task Create_PlanIsHigh_WithDomainAndNodeConfirmation() {
         var plan = await _create.PlanAsync(
             WebsiteTestData.PlanContext(
                 [WebsiteTestData.Node()],
@@ -43,8 +39,7 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_BatchNodes_IsRejected()
-    {
+    public async Task Create_BatchNodes_IsRejected() {
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
             () => _create.PlanAsync(
                 WebsiteTestData.PlanContext(
@@ -57,8 +52,7 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_RuntimeWithoutRuntimeId_IsRejected()
-    {
+    public async Task Create_RuntimeWithoutRuntimeId_IsRejected() {
         var parameters = CreateParameters("runtime");
         parameters.Remove("runtimeId");
 
@@ -71,8 +65,7 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task Create_ExecutePostsWebsiteBody()
-    {
+    public async Task Create_ExecutePostsWebsiteBody() {
         var factory = new RecordingWebsiteClientFactory().Respond("api/v2/websites", "{}");
         var node = WebsiteTestData.Node();
         var client = factory.Create(WebsiteTestData.Descriptor(node));
@@ -96,8 +89,7 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task DomainPrimary_PlanIsHigh_AndExecuteReadsCurrentDetail()
-    {
+    public async Task DomainPrimary_PlanIsHigh_AndExecuteReadsCurrentDetail() {
         var parameters = WebsiteTestData.TargetParameters(
             extras: [("primaryDomain", "main.example.com")]);
 
@@ -130,10 +122,8 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslRequest_PlanIsHigh_AndExecuteCreatesThenObtains()
-    {
-        var parameters = new JsonObject
-        {
+    public async Task SslRequest_PlanIsHigh_AndExecuteCreatesThenObtains() {
+        var parameters = new JsonObject {
             ["primaryDomain"] = "cert.example.com",
             ["otherDomains"] = new JsonArray("www.cert.example.com"),
             ["provider"] = "http",
@@ -165,10 +155,8 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslRequest_DnsManual_SkipsObtain()
-    {
-        var parameters = new JsonObject
-        {
+    public async Task SslRequest_DnsManual_SkipsObtain() {
+        var parameters = new JsonObject {
             ["primaryDomain"] = "cert.example.com",
             ["provider"] = "dnsManual",
             ["acmeAccountId"] = 5
@@ -188,10 +176,8 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslRequest_DnsAccountWithoutAccountId_IsRejected()
-    {
-        var parameters = new JsonObject
-        {
+    public async Task SslRequest_DnsAccountWithoutAccountId_IsRejected() {
+        var parameters = new JsonObject {
             ["primaryDomain"] = "cert.example.com",
             ["provider"] = "dnsAccount",
             ["acmeAccountId"] = 5
@@ -206,8 +192,7 @@ public sealed class WebsiteCreateOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslDisable_ExecuteReadsHttpsAndPostsDisabledConfig()
-    {
+    public async Task SslDisable_ExecuteReadsHttpsAndPostsDisabledConfig() {
         var parameters = WebsiteTestData.TargetParameters();
         var factory = new RecordingWebsiteClientFactory()
             .Respond("websites/3/https", WebsiteTestJsonData.Https);

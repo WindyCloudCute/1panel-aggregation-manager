@@ -8,11 +8,9 @@ using PanelFleet.Application.Terminal;
 
 namespace PanelFleet.Client.UnitTests.Settings;
 
-public sealed class PanelFleetSettingsTests
-{
+public sealed class PanelFleetSettingsTests {
     [Fact]
-    public void Catalog_HasUniqueKeys_AndTenFields()
-    {
+    public void Catalog_HasUniqueKeys_AndTenFields() {
         var keys = PanelFleetSettingsCatalog.Fields.Select(field => field.Key).ToArray();
 
         Assert.Equal(10, keys.Length);
@@ -21,8 +19,7 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void Defaults_AreValid()
-    {
+    public void Defaults_AreValid() {
         var defaults = new PanelFleetSettingsValues();
 
         var errors = PanelFleetSettingsCatalog.ValidateAll(defaults);
@@ -33,8 +30,7 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void Apply_EmptyUpdate_Throws()
-    {
+    public void Apply_EmptyUpdate_Throws() {
         var current = new PanelFleetSettingsValues();
 
         var exception = Assert.Throws<PanelFleetSettingsValidationException>(
@@ -44,8 +40,7 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void Apply_OutOfRange_ReportsFieldKey()
-    {
+    public void Apply_OutOfRange_ReportsFieldKey() {
         var current = new PanelFleetSettingsValues();
         var update = new PanelFleetSettingsUpdate { ResourcesPageSize = 1 };
 
@@ -56,8 +51,7 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void Apply_AllowsZero_ForRefreshInterval()
-    {
+    public void Apply_AllowsZero_ForRefreshInterval() {
         var current = new PanelFleetSettingsValues();
         var update = new PanelFleetSettingsUpdate { OverviewRefreshIntervalSeconds = 0, TerminalEnabled = false };
 
@@ -69,8 +63,7 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void Apply_RejectsDisabledZero_ForCacheTtl()
-    {
+    public void Apply_RejectsDisabledZero_ForCacheTtl() {
         var current = new PanelFleetSettingsValues();
         var update = new PanelFleetSettingsUpdate { OverviewCacheTtlSeconds = 0 };
 
@@ -81,10 +74,8 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void ProvidedKeys_ReflectOnlyAssignedValues()
-    {
-        var update = new PanelFleetSettingsUpdate
-        {
+    public void ProvidedKeys_ReflectOnlyAssignedValues() {
+        var update = new PanelFleetSettingsUpdate {
             AuditRetentionDays = 30,
             TerminalEnabled = true
         };
@@ -97,17 +88,14 @@ public sealed class PanelFleetSettingsTests
     }
 
     [Fact]
-    public void Store_RoundTripsDocument()
-    {
+    public void Store_RoundTripsDocument() {
         var path = Path.Combine(Path.GetTempPath(), $"panelfleet-settings-{Guid.NewGuid():N}.json");
-        try
-        {
+        try {
             var store = new JsonFilePanelFleetSettingsStore(path, NullLogger<JsonFilePanelFleetSettingsStore>.Instance);
             var document = new PanelFleetSettingsDocument(
                 7,
                 new DateTimeOffset(2026, 11, 17, 10, 0, 0, TimeSpan.Zero),
-                new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)
-                {
+                new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase) {
                     [PanelFleetSettingsCatalog.ResourcesPageSizeKey] = JsonSerializer.SerializeToElement(120),
                     [PanelFleetSettingsCatalog.TerminalEnabledKey] = JsonSerializer.SerializeToElement(false)
                 });
@@ -119,42 +107,33 @@ public sealed class PanelFleetSettingsTests
             Assert.Equal(7, loaded.Revision);
             Assert.Equal(120, loaded.Values[PanelFleetSettingsCatalog.ResourcesPageSizeKey].GetInt32());
             Assert.False(loaded.Values[PanelFleetSettingsCatalog.TerminalEnabledKey].GetBoolean());
-        }
-        finally
-        {
+        } finally {
             File.Delete(path);
         }
     }
 
     [Fact]
-    public void Store_IgnoresCorruptedFile()
-    {
+    public void Store_IgnoresCorruptedFile() {
         var path = Path.Combine(Path.GetTempPath(), $"panelfleet-settings-{Guid.NewGuid():N}.json");
-        try
-        {
+        try {
             File.WriteAllText(path, "{ this is not json");
             var store = new JsonFilePanelFleetSettingsStore(path, NullLogger<JsonFilePanelFleetSettingsStore>.Instance);
 
             Assert.Null(store.Load());
-        }
-        finally
-        {
+        } finally {
             File.Delete(path);
         }
     }
 
     [Fact]
-    public void Runtime_AppliesPersistedValues_AndRaisesChange()
-    {
+    public void Runtime_AppliesPersistedValues_AndRaisesChange() {
         var path = Path.Combine(Path.GetTempPath(), $"panelfleet-settings-{Guid.NewGuid():N}.json");
-        try
-        {
+        try {
             var seed = new JsonFilePanelFleetSettingsStore(path, NullLogger<JsonFilePanelFleetSettingsStore>.Instance);
             seed.Save(new PanelFleetSettingsDocument(
                 3,
                 DateTimeOffset.UtcNow,
-                new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase)
-                {
+                new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase) {
                     [PanelFleetSettingsCatalog.OverviewRefreshIntervalKey] = JsonSerializer.SerializeToElement(120),
                     [PanelFleetSettingsCatalog.TerminalEnabledKey] = JsonSerializer.SerializeToElement(false)
                 }));
@@ -189,9 +168,7 @@ public sealed class PanelFleetSettingsTests
             Assert.Contains(PanelFleetSettingsCatalog.ResourcesPageSizeKey, updated.ChangedKeys);
             Assert.Equal(4, runtime.Revision);
             Assert.NotNull(seed.Load());
-        }
-        finally
-        {
+        } finally {
             File.Delete(path);
         }
     }

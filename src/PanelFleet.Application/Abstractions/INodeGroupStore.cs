@@ -2,8 +2,7 @@ using PanelFleet.Application.Models;
 
 namespace PanelFleet.Application.Abstractions;
 
-public interface INodeGroupStore
-{
+public interface INodeGroupStore {
     Task<IReadOnlyList<NodeGroupSummary>> ListAsync(CancellationToken cancellationToken);
 
     Task<NodeGroupSummary?> FindAsync(Guid id, CancellationToken cancellationToken);

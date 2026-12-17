@@ -1,8 +1,7 @@
 namespace PanelFleet.Web.Components.Terminal;
 
 /// <summary>终端组件向页面回报的事件（来自 JS 互操作，camelCase JSON）。</summary>
-public sealed class TerminalEvent
-{
+public sealed class TerminalEvent {
     /// <summary>事件类型：mode / status / ready / error / closed / latency。</summary>
     public string Kind { get; set; } = string.Empty;
 

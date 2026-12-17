@@ -1,8 +1,5 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using PanelFleet.Application.Operations;
 using PanelFleet.Domain.Model;
 using PanelFleet.Web.Auth;
@@ -13,10 +10,8 @@ public sealed record OperationPreviewRequest(string Kind, Guid[]? NodeIds, JsonO
 
 public sealed record OperationExecuteRequest(string? TypedConfirmation);
 
-public static class OperationEndpoints
-{
-    public static IEndpointRouteBuilder MapOperationEndpoints(this IEndpointRouteBuilder app)
-    {
+public static class OperationEndpoints {
+    public static IEndpointRouteBuilder MapOperationEndpoints(this IEndpointRouteBuilder app) {
         var operations = app.MapGroup("/api/operations").RequireAuthorization(AuthSetup.AdminPolicy);
 
         operations.MapPost(
@@ -27,33 +22,26 @@ public static class OperationEndpoints
                 IActorProvider actorProvider,
                 HttpContext context,
                 IAntiforgery antiforgery,
-                CancellationToken cancellationToken) =>
-            {
-                if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false))
-                {
-                    return Csrf.Reject();
-                }
+                CancellationToken cancellationToken) => {
+                    if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false)) {
+                        return Csrf.Reject();
+                    }
 
-                var actor = await actorProvider.GetAsync().ConfigureAwait(false);
+                    var actor = await actorProvider.GetAsync().ConfigureAwait(false);
 
-                try
-                {
-                    var invocation = new OperationInvocation(
-                        request.Kind,
-                        (request.NodeIds ?? []).Select(id => new NodeId(id)).ToArray(),
-                        request.Parameters);
+                    try {
+                        var invocation = new OperationInvocation(
+                            request.Kind,
+                            (request.NodeIds ?? []).Select(id => new NodeId(id)).ToArray(),
+                            request.Parameters);
 
-                    return Results.Ok(await service.PreviewAsync(invocation, actor, cancellationToken).ConfigureAwait(false));
-                }
-                catch (OperationValidationException exception)
-                {
-                    return Results.BadRequest(new { message = exception.Message });
-                }
-                catch (OperationNotSupportedException exception)
-                {
-                    return Results.BadRequest(new { message = exception.Message });
-                }
-            });
+                        return Results.Ok(await service.PreviewAsync(invocation, actor, cancellationToken).ConfigureAwait(false));
+                    } catch (OperationValidationException exception) {
+                        return Results.BadRequest(new { message = exception.Message });
+                    } catch (OperationNotSupportedException exception) {
+                        return Results.BadRequest(new { message = exception.Message });
+                    }
+                });
 
         operations.MapPost(
             "/{tokenId:guid}/execute",
@@ -64,38 +52,29 @@ public static class OperationEndpoints
                 IActorProvider actorProvider,
                 HttpContext context,
                 IAntiforgery antiforgery,
-                CancellationToken cancellationToken) =>
-            {
-                if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false))
-                {
-                    return Csrf.Reject();
-                }
+                CancellationToken cancellationToken) => {
+                    if (!await Csrf.ValidateAsync(context, antiforgery).ConfigureAwait(false)) {
+                        return Csrf.Reject();
+                    }
 
-                var actor = await actorProvider.GetAsync().ConfigureAwait(false);
+                    var actor = await actorProvider.GetAsync().ConfigureAwait(false);
 
-                try
-                {
-                    var execution = await service
-                        .ExecuteAsync(tokenId, request.TypedConfirmation, actor, cancellationToken)
-                        .ConfigureAwait(false);
-                    return Results.Ok(execution);
-                }
-                catch (OperationConfirmationException exception)
-                {
-                    return Results.Problem(
-                        title: "确认失败",
-                        detail: exception.Message,
-                        statusCode: StatusCodes.Status409Conflict);
-                }
-                catch (OperationValidationException exception)
-                {
-                    return Results.BadRequest(new { message = exception.Message });
-                }
-                catch (OperationNotSupportedException exception)
-                {
-                    return Results.BadRequest(new { message = exception.Message });
-                }
-            });
+                    try {
+                        var execution = await service
+                            .ExecuteAsync(tokenId, request.TypedConfirmation, actor, cancellationToken)
+                            .ConfigureAwait(false);
+                        return Results.Ok(execution);
+                    } catch (OperationConfirmationException exception) {
+                        return Results.Problem(
+                            title: "确认失败",
+                            detail: exception.Message,
+                            statusCode: StatusCodes.Status409Conflict);
+                    } catch (OperationValidationException exception) {
+                        return Results.BadRequest(new { message = exception.Message });
+                    } catch (OperationNotSupportedException exception) {
+                        return Results.BadRequest(new { message = exception.Message });
+                    }
+                });
 
         operations.MapGet(
             "/",

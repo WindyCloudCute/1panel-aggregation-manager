@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
-using PanelFleet.Client;
 using PanelFleet.Client.ContractTests.FakePanel;
 using PanelFleet.Client.Dto.Resources;
 using PanelFleet.Domain.Model;
@@ -12,8 +11,7 @@ namespace PanelFleet.Client.ContractTests;
 /// P6 容器契约测试：真实 <see cref="PanelClientFactory"/> + 真实 HTTP 打到假面板，
 /// 覆盖容器列表/统计/Compose 列表/inspect 与 SSE 日志读取。
 /// </summary>
-public sealed class ContainerContractTests
-{
+public sealed class ContainerContractTests {
     private const string ListStatsRoute = "api/v2/containers/list/stats";
 
     private const string ComposeSearchRoute = "api/v2/containers/compose/search";
@@ -23,8 +21,7 @@ public sealed class ContainerContractTests
     private const string LogRoute = "api/v2/containers/search/log";
 
     [Fact]
-    public async Task ContainersSearch_MapsFields_AndSendsRequiredParameters()
-    {
+    public async Task ContainersSearch_MapsFields_AndSendsRequiredParameters() {
         // 容器 search 路由由共享假面板 FakePanelServer 已实现（并校验必填参数），这里直接复用。
         var options = new FakePanelOptions();
         await using var server = new FakePanelServer(options);
@@ -61,12 +58,9 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task ContainerListStats_ParsesArrayAndRuntimeFields()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task ContainerListStats_ParsesArrayAndRuntimeFields() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [ListStatsRoute] = """
                     [{"containerID":"aaa111","cpuTotalUsage":100,"systemUsage":1000,"cpuPercent":1.5,"percpuUsage":0,"memoryCache":0,"memoryUsage":1048576,"memoryLimit":2147483648,"memoryPercent":2.5}]
                     """
@@ -86,12 +80,9 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task ComposeSearch_MapsProject_AndDoesNotExposeEnv()
-    {
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+    public async Task ComposeSearch_MapsProject_AndDoesNotExposeEnv() {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [ComposeSearchRoute] = """
                     {"total":1,"items":[
                       {"name":"webstack","createdAt":"2026-11-10 10:00:00","createdBy":"1Panel","containerCount":2,"runningCount":1,"configFile":"/opt/webstack/docker-compose.yml","workdir":"/opt/webstack","composeFileExists":true,"isPinned":false,"path":"/opt/webstack/docker-compose.yml","containers":[{"containerID":"aaa111","name":"web","createTime":"2026-11-10 10:00:00","state":"running","ports":["0.0.0.0:8080->80/tcp"]}],"env":"MYSQL_ROOT_PASSWORD=super-secret"}
@@ -122,13 +113,10 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task Inspect_ReturnsRawDockerJsonString()
-    {
+    public async Task Inspect_ReturnsRawDockerJsonString() {
         const string inspectJson = """{"Id":"aaa111","Name":"/web","State":{"Status":"running"}}""";
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [InspectRoute] = JsonSerializer.Serialize(inspectJson)
             }
         };
@@ -149,12 +137,9 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task ContainerLogClient_ReadsSseDataLines()
-    {
-        var options = new FakePanelOptions
-        {
-            RawJsonRoutes = new Dictionary<string, string>
-            {
+    public async Task ContainerLogClient_ReadsSseDataLines() {
+        var options = new FakePanelOptions {
+            RawJsonRoutes = new Dictionary<string, string> {
                 [LogRoute] = "data: line-1\n\ndata: line-2\n\n"
             }
         };
@@ -176,12 +161,9 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task ContainerLogClient_MapsSseErrorEvent()
-    {
-        var options = new FakePanelOptions
-        {
-            RawJsonRoutes = new Dictionary<string, string>
-            {
+    public async Task ContainerLogClient_MapsSseErrorEvent() {
+        var options = new FakePanelOptions {
+            RawJsonRoutes = new Dictionary<string, string> {
                 [LogRoute] = "event: error\ndata: container not found\n\n"
             }
         };
@@ -202,11 +184,9 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task ComposeCreate_SendsTaskIdNameEditSourceFileAndForcePull()
-    {
+    public async Task ComposeCreate_SendsTaskIdNameEditSourceFileAndForcePull() {
         const string route = "api/v2/containers/compose";
-        var options = new FakePanelOptions
-        {
+        var options = new FakePanelOptions {
             JsonRoutes = new Dictionary<string, string?> { [route] = "{}" }
         };
         await using var server = new FakePanelServer(options);
@@ -236,11 +216,9 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task ComposeUpdate_SendsDetailPathContentAndForcePull()
-    {
+    public async Task ComposeUpdate_SendsDetailPathContentAndForcePull() {
         const string route = "api/v2/containers/compose/update";
-        var options = new FakePanelOptions
-        {
+        var options = new FakePanelOptions {
             JsonRoutes = new Dictionary<string, string?> { [route] = "{}" }
         };
         await using var server = new FakePanelServer(options);
@@ -269,13 +247,10 @@ public sealed class ContainerContractTests
     }
 
     [Fact]
-    public async Task FileContent_PostsPathAndIsDetail_AndParsesFlatFileInfo()
-    {
+    public async Task FileContent_PostsPathAndIsDetail_AndParsesFlatFileInfo() {
         const string route = "api/v2/files/content";
-        var options = new FakePanelOptions
-        {
-            JsonRoutes = new Dictionary<string, string?>
-            {
+        var options = new FakePanelOptions {
+            JsonRoutes = new Dictionary<string, string?> {
                 [route] = """
                     {"content":"services: {}","size":13,"path":"/opt/webstack/docker-compose.yml","name":"docker-compose.yml","mimeType":"text/yaml","extension":".yml","isDir":false}
                     """
@@ -300,11 +275,9 @@ public sealed class ContainerContractTests
         Assert.Contains("\"isDetail\":false", body, StringComparison.Ordinal);
     }
 
-    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options)
-    {
+    private static IPanelClient CreateClient(FakePanelServer server, FakePanelOptions options) {
         var factory = new PanelClientFactory(
-            new PanelHttpOptions
-            {
+            new PanelHttpOptions {
                 RequestTimeout = TimeSpan.FromSeconds(5),
                 ConnectTimeout = TimeSpan.FromSeconds(2)
             },

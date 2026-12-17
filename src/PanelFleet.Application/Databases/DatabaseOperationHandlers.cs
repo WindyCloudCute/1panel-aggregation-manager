@@ -3,17 +3,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
 using PanelFleet.Client;
 using PanelFleet.Client.Dto.Databases;
-using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Application.Databases;
 
 /// <summary>数据库写操作参数解析与校验规则（名称/密码/单节点限制）。</summary>
-internal static class DatabaseOperationRules
-{
+internal static class DatabaseOperationRules {
     private static readonly Regex InstanceNamePattern =
         new("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
@@ -34,11 +31,9 @@ internal static class DatabaseOperationRules
         "/", "\\", ".", "\"", "$", "*", "<", ">", ":", "|", "?", " ", "\t"
     ];
 
-    public static DatabaseEngine RequireDatabaseEngine(OperationParameters parameters)
-    {
+    public static DatabaseEngine RequireDatabaseEngine(OperationParameters parameters) {
         var engine = DatabaseEngines.Parse(parameters.RequireString("engine", "数据库引擎"));
-        if (!DatabaseEngines.IsDatabaseEngine(engine))
-        {
+        if (!DatabaseEngines.IsDatabaseEngine(engine)) {
             throw new OperationValidationException("数据库操作仅支持 MySQL / PostgreSQL / MongoDB（Redis 仅支持配置更新）。");
         }
 
@@ -48,19 +43,16 @@ internal static class DatabaseOperationRules
     public static string RequireInstance(OperationParameters parameters) =>
         RequireName(parameters, "instance", "实例名称", InstanceNamePattern, 64);
 
-    public static string RequireDatabaseName(OperationParameters parameters, DatabaseEngine engine, string key = "database")
-    {
+    public static string RequireDatabaseName(OperationParameters parameters, DatabaseEngine engine, string key = "database") {
         var name = parameters.RequireString(key, "数据库名称").Trim();
-        var valid = engine switch
-        {
+        var valid = engine switch {
             DatabaseEngine.MySql => MysqlDatabasePattern.IsMatch(name),
             DatabaseEngine.PostgreSql => PostgresqlDatabasePattern.IsMatch(name),
             DatabaseEngine.MongoDb => IsValidMongoName(name),
             _ => false
         };
 
-        if (!valid)
-        {
+        if (!valid) {
             throw new OperationValidationException($"数据库名称不合法：{Truncate(name, 64)}。");
         }
 
@@ -70,56 +62,46 @@ internal static class DatabaseOperationRules
     public static string RequireUserName(OperationParameters parameters) =>
         RequireName(parameters, "username", "用户名", UserNamePattern, 32);
 
-    public static string RequireHost(OperationParameters parameters, string fallback = "%")
-    {
+    public static string RequireHost(OperationParameters parameters, string fallback = "%") {
         var host = parameters.GetString("host");
-        if (string.IsNullOrWhiteSpace(host))
-        {
+        if (string.IsNullOrWhiteSpace(host)) {
             return fallback;
         }
 
         host = host.Trim();
-        if (!HostPattern.IsMatch(host))
-        {
+        if (!HostPattern.IsMatch(host)) {
             throw new OperationValidationException($"主机/访问范围不合法：{Truncate(host, 64)}。");
         }
 
         return host;
     }
 
-    public static string RequirePassword(OperationParameters parameters, string key = "password")
-    {
+    public static string RequirePassword(OperationParameters parameters, string key = "password") {
         var password = parameters.GetString(key);
-        if (string.IsNullOrEmpty(password))
-        {
+        if (string.IsNullOrEmpty(password)) {
             throw OperationValidationException.Missing("数据库密码");
         }
 
-        if (password.Length > 128)
-        {
+        if (password.Length > 128) {
             throw new OperationValidationException("数据库密码长度不能超过 128 个字符。");
         }
 
         return password;
     }
 
-    public static long RequireId(OperationParameters parameters)
-    {
+    public static long RequireId(OperationParameters parameters) {
         var id = parameters.GetInt64("id");
-        if (id is null or <= 0)
-        {
+        if (id is null or <= 0) {
             throw new OperationValidationException("缺少有效的数据库记录 id。");
         }
 
         return id.Value;
     }
 
-    public static string RequireFrom(OperationParameters parameters)
-    {
+    public static string RequireFrom(OperationParameters parameters) {
         var from = parameters.GetString("from");
         var value = string.IsNullOrWhiteSpace(from) ? "remote" : from.Trim().ToLowerInvariant();
-        if (value is not ("local" or "remote"))
-        {
+        if (value is not ("local" or "remote")) {
             throw new OperationValidationException("实例来源 from 必须为 local 或 remote。");
         }
 
@@ -129,17 +111,14 @@ internal static class DatabaseOperationRules
     public static string ToBase64(string plainText) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes(plainText));
 
-    public static void EnsureSingleNode(OperationPlanContext context)
-    {
+    public static void EnsureSingleNode(OperationPlanContext context) {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.Nodes.Count == 0)
-        {
+        if (context.Nodes.Count == 0) {
             throw new OperationValidationException("至少选择一个节点。");
         }
 
-        if (context.Nodes.Count > 1)
-        {
+        if (context.Nodes.Count > 1) {
             throw new OperationValidationException("数据库写操作仅支持单节点执行，请逐节点操作。");
         }
     }
@@ -150,8 +129,7 @@ internal static class DatabaseOperationRules
         string summary,
         OperationRisk risk,
         IReadOnlyList<string> warnings,
-        string? typedConfirmationText)
-    {
+        string? typedConfirmationText) {
         var node = context.Nodes[0];
         return new OperationPlan(
             title,
@@ -179,14 +157,12 @@ internal static class DatabaseOperationRules
         string successMessage,
         string? detailJson,
         string? targetId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var result = await context.Client
             .PostAsync<JsonElement>(relativePath, body, cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.Error is not null)
-        {
+        if (result.Error is not null) {
             return new OperationStepResult(
                 context.Node.Id,
                 context.Node.Name,
@@ -211,22 +187,18 @@ internal static class DatabaseOperationRules
             targetId);
     }
 
-    public static string Detail(string operation, DatabaseEngine engine, string instance, string? database, string? user = null)
-    {
-        var detail = new JsonObject
-        {
+    public static string Detail(string operation, DatabaseEngine engine, string instance, string? database, string? user = null) {
+        var detail = new JsonObject {
             ["operation"] = operation,
             ["engine"] = DatabaseEngines.Key(engine),
             ["instance"] = instance
         };
 
-        if (!string.IsNullOrWhiteSpace(database))
-        {
+        if (!string.IsNullOrWhiteSpace(database)) {
             detail["database"] = database;
         }
 
-        if (!string.IsNullOrWhiteSpace(user))
-        {
+        if (!string.IsNullOrWhiteSpace(user)) {
             detail["user"] = user;
         }
 
@@ -238,26 +210,21 @@ internal static class DatabaseOperationRules
         string key,
         string label,
         Regex pattern,
-        int maxLength)
-    {
+        int maxLength) {
         var value = parameters.RequireString(key, label).Trim();
-        if (value.Length > maxLength || !pattern.IsMatch(value))
-        {
+        if (value.Length > maxLength || !pattern.IsMatch(value)) {
             throw new OperationValidationException($"{label}不合法：{Truncate(value, 64)}。");
         }
 
         return value;
     }
 
-    private static bool IsValidMongoName(string name)
-    {
-        if (name.Length is 0 or > 63)
-        {
+    private static bool IsValidMongoName(string name) {
+        if (name.Length is 0 or > 63) {
             return false;
         }
 
-        if (name.Any(char.IsControl))
-        {
+        if (name.Any(char.IsControl)) {
             return false;
         }
 
@@ -268,12 +235,10 @@ internal static class DatabaseOperationRules
 }
 
 /// <summary>创建数据库（database.create，Medium）。</summary>
-public sealed class DatabaseCreateHandler : IOperationHandler
-{
+public sealed class DatabaseCreateHandler : IOperationHandler {
     public string Kind => "database.create";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var engine = DatabaseOperationRules.RequireDatabaseEngine(context.Parameters);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
@@ -283,27 +248,21 @@ public sealed class DatabaseCreateHandler : IOperationHandler
         var description = context.Parameters.GetString("description")?.Trim() ?? string.Empty;
         var summary = $"在节点 {context.Nodes[0].Name} 的 {DatabaseEngines.DisplayName(engine)} 实例 {instance} 上创建数据库 {name}。";
 
-        if (engine is DatabaseEngine.MySql or DatabaseEngine.PostgreSql)
-        {
-            if (engine == DatabaseEngine.PostgreSql && string.IsNullOrWhiteSpace(username))
-            {
+        if (engine is DatabaseEngine.MySql or DatabaseEngine.PostgreSql) {
+            if (engine == DatabaseEngine.PostgreSql && string.IsNullOrWhiteSpace(username)) {
                 throw OperationValidationException.Missing("数据库用户名（username）");
             }
 
-            if (!string.IsNullOrWhiteSpace(username) && string.IsNullOrEmpty(password))
-            {
+            if (!string.IsNullOrWhiteSpace(username) && string.IsNullOrEmpty(password)) {
                 throw OperationValidationException.Missing("数据库用户密码（password）");
             }
-        }
-        else
-        {
+        } else {
             DatabaseOperationRules.RequireUserName(context.Parameters);
             DatabaseOperationRules.RequirePassword(context.Parameters);
             RequireMongoPermission(context.Parameters);
         }
 
-        if (description.Length > 256)
-        {
+        if (description.Length > 256) {
             throw new OperationValidationException("数据库描述不能超过 256 个字符。");
         }
 
@@ -321,8 +280,7 @@ public sealed class DatabaseCreateHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var engine = DatabaseOperationRules.RequireDatabaseEngine(context.Parameters);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
@@ -332,8 +290,7 @@ public sealed class DatabaseCreateHandler : IOperationHandler
         var username = context.Parameters.GetString("username")?.Trim() ?? string.Empty;
         var password = context.Parameters.GetString("password") ?? string.Empty;
 
-        object body = engine switch
-        {
+        object body = engine switch {
             DatabaseEngine.MySql => new MysqlCreateDatabaseRequest(
                 name,
                 from,
@@ -375,8 +332,7 @@ public sealed class DatabaseCreateHandler : IOperationHandler
             .ConfigureAwait(false);
     }
 
-    private static string RequireMongoPermission(OperationParameters parameters)
-    {
+    private static string RequireMongoPermission(OperationParameters parameters) {
         var permission = DefaultIfEmpty(parameters.GetString("permission"), "readWrite");
         return permission is "dbOwner" or "read" or "readWrite" or "userAdmin"
             ? permission
@@ -388,12 +344,10 @@ public sealed class DatabaseCreateHandler : IOperationHandler
 }
 
 /// <summary>删除数据库（database.delete，Critical，强确认文本=库名）。</summary>
-public sealed class DatabaseDeleteHandler : IOperationHandler
-{
+public sealed class DatabaseDeleteHandler : IOperationHandler {
     public string Kind => "database.delete";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var engine = DatabaseOperationRules.RequireDatabaseEngine(context.Parameters);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
@@ -415,8 +369,7 @@ public sealed class DatabaseDeleteHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var engine = DatabaseOperationRules.RequireDatabaseEngine(context.Parameters);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
@@ -443,20 +396,17 @@ public sealed class DatabaseDeleteHandler : IOperationHandler
 }
 
 /// <summary>修改数据库描述（database.description_update，Medium）。</summary>
-public sealed class DatabaseDescriptionUpdateHandler : IOperationHandler
-{
+public sealed class DatabaseDescriptionUpdateHandler : IOperationHandler {
     public string Kind => "database.description_update";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var engine = DatabaseOperationRules.RequireDatabaseEngine(context.Parameters);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var id = DatabaseOperationRules.RequireId(context.Parameters);
         var description = context.Parameters.GetString("description")?.Trim() ?? string.Empty;
 
-        if (description.Length > 256)
-        {
+        if (description.Length > 256) {
             throw new OperationValidationException("数据库描述不能超过 256 个字符。");
         }
 
@@ -471,8 +421,7 @@ public sealed class DatabaseDescriptionUpdateHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var engine = DatabaseOperationRules.RequireDatabaseEngine(context.Parameters);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
@@ -492,12 +441,10 @@ public sealed class DatabaseDescriptionUpdateHandler : IOperationHandler
 }
 
 /// <summary>创建数据库用户（database.user_create，High，MySQL）。</summary>
-public sealed class DatabaseUserCreateHandler : IOperationHandler
-{
+public sealed class DatabaseUserCreateHandler : IOperationHandler {
     public string Kind => "database.user_create";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var username = DatabaseOperationRules.RequireUserName(context.Parameters);
@@ -506,8 +453,7 @@ public sealed class DatabaseUserCreateHandler : IOperationHandler
         var dbs = context.Parameters.GetStringArray("dbs");
         var description = context.Parameters.GetString("description")?.Trim() ?? string.Empty;
 
-        if (description.Length > 256)
-        {
+        if (description.Length > 256) {
             throw new OperationValidationException("用户描述不能超过 256 个字符。");
         }
 
@@ -526,8 +472,7 @@ public sealed class DatabaseUserCreateHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var username = DatabaseOperationRules.RequireUserName(context.Parameters);
@@ -556,12 +501,10 @@ public sealed class DatabaseUserCreateHandler : IOperationHandler
 }
 
 /// <summary>删除数据库用户（database.user_delete，High，MySQL）。</summary>
-public sealed class DatabaseUserDeleteHandler : IOperationHandler
-{
+public sealed class DatabaseUserDeleteHandler : IOperationHandler {
     public string Kind => "database.user_delete";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var username = DatabaseOperationRules.RequireUserName(context.Parameters);
@@ -581,8 +524,7 @@ public sealed class DatabaseUserDeleteHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var username = DatabaseOperationRules.RequireUserName(context.Parameters);
@@ -601,12 +543,10 @@ public sealed class DatabaseUserDeleteHandler : IOperationHandler
 }
 
 /// <summary>修改数据库用户密码（database.user_password，High，MySQL）。</summary>
-public sealed class DatabaseUserPasswordHandler : IOperationHandler
-{
+public sealed class DatabaseUserPasswordHandler : IOperationHandler {
     public string Kind => "database.user_password";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var username = DatabaseOperationRules.RequireUserName(context.Parameters);
@@ -627,8 +567,7 @@ public sealed class DatabaseUserPasswordHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var username = DatabaseOperationRules.RequireUserName(context.Parameters);
@@ -652,12 +591,10 @@ public sealed class DatabaseUserPasswordHandler : IOperationHandler
 }
 
 /// <summary>授予数据库用户访问权限（database.grant，High，MySQL）。</summary>
-public sealed class DatabaseGrantHandler : IOperationHandler
-{
+public sealed class DatabaseGrantHandler : IOperationHandler {
     public string Kind => "database.grant";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var database = DatabaseOperationRules.RequireDatabaseName(context.Parameters, DatabaseEngine.MySql, "db");
@@ -678,8 +615,7 @@ public sealed class DatabaseGrantHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var database = DatabaseOperationRules.RequireDatabaseName(context.Parameters, DatabaseEngine.MySql, "db");
@@ -699,12 +635,10 @@ public sealed class DatabaseGrantHandler : IOperationHandler
 }
 
 /// <summary>取消数据库用户访问权限（database.grant_revoke，High，MySQL）。</summary>
-public sealed class DatabaseGrantRevokeHandler : IOperationHandler
-{
+public sealed class DatabaseGrantRevokeHandler : IOperationHandler {
     public string Kind => "database.grant_revoke";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var database = DatabaseOperationRules.RequireDatabaseName(context.Parameters, DatabaseEngine.MySql, "db");
@@ -725,8 +659,7 @@ public sealed class DatabaseGrantRevokeHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var database = DatabaseOperationRules.RequireDatabaseName(context.Parameters, DatabaseEngine.MySql, "db");
@@ -746,20 +679,17 @@ public sealed class DatabaseGrantRevokeHandler : IOperationHandler
 }
 
 /// <summary>更新 Redis 配置（redis.config_update，High；仅本地实例）。</summary>
-public sealed class RedisConfigUpdateHandler : IOperationHandler
-{
+public sealed class RedisConfigUpdateHandler : IOperationHandler {
     public string Kind => "redis.config_update";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         DatabaseOperationRules.EnsureSingleNode(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var timeout = context.Parameters.GetString("timeout")?.Trim();
         var maxclients = context.Parameters.GetString("maxclients")?.Trim();
         var maxmemory = context.Parameters.GetString("maxmemory")?.Trim();
 
-        if (string.IsNullOrWhiteSpace(timeout) && string.IsNullOrWhiteSpace(maxclients) && string.IsNullOrWhiteSpace(maxmemory))
-        {
+        if (string.IsNullOrWhiteSpace(timeout) && string.IsNullOrWhiteSpace(maxclients) && string.IsNullOrWhiteSpace(maxmemory)) {
             throw new OperationValidationException("至少提供一个 Redis 配置项（timeout/maxclients/maxmemory）。");
         }
 
@@ -782,13 +712,11 @@ public sealed class RedisConfigUpdateHandler : IOperationHandler
 
     public async Task<OperationStepResult> ExecuteAsync(
         OperationNodeContext context,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var instance = DatabaseOperationRules.RequireInstance(context.Parameters);
         var dbType = context.Parameters.GetString("dbType")?.Trim().ToLowerInvariant() ?? "redis";
-        if (dbType is not ("redis" or "redis-cluster"))
-        {
+        if (dbType is not ("redis" or "redis-cluster")) {
             throw new OperationValidationException("Redis 类型必须为 redis 或 redis-cluster。");
         }
 
@@ -810,15 +738,12 @@ public sealed class RedisConfigUpdateHandler : IOperationHandler
             .ConfigureAwait(false);
     }
 
-    private static void ValidateNumber(string? value, string label)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
+    private static void ValidateNumber(string? value, string label) {
+        if (string.IsNullOrWhiteSpace(value)) {
             return;
         }
 
-        if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number < 0)
-        {
+        if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number < 0) {
             throw new OperationValidationException($"Redis 配置 {label} 必须为非负整数。");
         }
     }

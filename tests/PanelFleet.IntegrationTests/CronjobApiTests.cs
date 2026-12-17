@@ -2,9 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PanelFleet.Application.Abstractions;
-using PanelFleet.Application.Cronjobs;
 using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
@@ -15,11 +13,9 @@ namespace PanelFleet.IntegrationTests;
 /// P9 计划任务集成测试：PanelFleetWebApplicationFactory + AdditionalServices 注册假 IPanelClientFactory，
 /// 覆盖只读端点、预览→确认→执行→审计、批量上限拒绝、跨节点批量失败停止。
 /// </summary>
-public sealed class CronjobApiTests
-{
+public sealed class CronjobApiTests {
     [Fact]
-    public async Task Cronjobs_WithoutAuthentication_Returns401()
-    {
+    public async Task Cronjobs_WithoutAuthentication_Returns401() {
         using var factory = CreateHost(out _);
         using var client = factory.CreateClient();
 
@@ -29,8 +25,7 @@ public sealed class CronjobApiTests
     }
 
     [Fact]
-    public async Task Cronjobs_ListDetailRecordsAndLog_WorkForAdmin()
-    {
+    public async Task Cronjobs_ListDetailRecordsAndLog_WorkForAdmin() {
         using var factory = CreateHost(out var fake);
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -71,8 +66,7 @@ public sealed class CronjobApiTests
     }
 
     [Fact]
-    public async Task CronjobDelete_PreviewConfirmExecute_CallsPanelAndWritesAudit()
-    {
+    public async Task CronjobDelete_PreviewConfirmExecute_CallsPanelAndWritesAudit() {
         using var factory = CreateHost(out var fake);
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -81,12 +75,10 @@ public sealed class CronjobApiTests
         var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "cronjob.delete",
                 nodeIds = new[] { nodeId },
-                parameters = new System.Text.Json.Nodes.JsonObject
-                {
+                parameters = new System.Text.Json.Nodes.JsonObject {
                     ["cronjob"] = 1,
                     ["cleanData"] = false
                 }
@@ -124,8 +116,7 @@ public sealed class CronjobApiTests
     }
 
     [Fact]
-    public async Task CronjobBatchPreview_OverLimit_Returns400()
-    {
+    public async Task CronjobBatchPreview_OverLimit_Returns400() {
         using var factory = CreateHost(out _);
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -135,8 +126,7 @@ public sealed class CronjobApiTests
         var response = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "cronjob.delete",
                 nodeIds = new[] { nodeId },
                 parameters = new { ids }
@@ -150,8 +140,7 @@ public sealed class CronjobApiTests
     }
 
     [Fact]
-    public async Task CronjobBatchPreview_AcceptsTypedConfirmationText()
-    {
+    public async Task CronjobBatchPreview_AcceptsTypedConfirmationText() {
         using var factory = CreateHost(out _);
         using var client = factory.CreateAdminClient();
         var (token, cookie) = await GetCsrfAsync(client);
@@ -161,14 +150,11 @@ public sealed class CronjobApiTests
         var response = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "cronjob.delete",
                 nodeIds = new[] { first, second },
-                parameters = new
-                {
-                    cronjobsByNode = new Dictionary<string, int[]>
-                    {
+                parameters = new {
+                    cronjobsByNode = new Dictionary<string, int[]> {
                         [first.ToString("D")] = [1],
                         [second.ToString("D")] = [2]
                     }
@@ -184,8 +170,7 @@ public sealed class CronjobApiTests
     }
 
     [Fact]
-    public async Task CronjobBatchDelete_SecondNodeFails_StopsAndReportsPartial()
-    {
+    public async Task CronjobBatchDelete_SecondNodeFails_StopsAndReportsPartial() {
         using var factory = CreateHost(out var fake);
         fake.FailNode("node-b", new PanelError(PanelErrorKind.Network, "连接超时"));
         using var client = factory.CreateAdminClient();
@@ -196,14 +181,11 @@ public sealed class CronjobApiTests
         var preview = await PostJsonAsync(
             client,
             "/api/operations/preview",
-            new
-            {
+            new {
                 kind = "cronjob.delete",
                 nodeIds = new[] { first, second },
-                parameters = new
-                {
-                    cronjobsByNode = new Dictionary<string, int[]>
-                    {
+                parameters = new {
+                    cronjobsByNode = new Dictionary<string, int[]> {
                         [first.ToString("D")] = [1],
                         [second.ToString("D")] = [2]
                     }
@@ -236,8 +218,7 @@ public sealed class CronjobApiTests
     }
 
     [Fact]
-    public async Task CronjobsPage_RendersForAdmin()
-    {
+    public async Task CronjobsPage_RendersForAdmin() {
         using var factory = CreateHost(out _);
         using var client = factory.CreateAdminClient();
 
@@ -248,12 +229,10 @@ public sealed class CronjobApiTests
         Assert.Contains("计划任务", html, StringComparison.Ordinal);
     }
 
-    private static PanelFleetWebApplicationFactory CreateHost(out CronjobFakePanelFactory fake)
-    {
+    private static PanelFleetWebApplicationFactory CreateHost(out CronjobFakePanelFactory fake) {
         var factory = new PanelFleetWebApplicationFactory();
         var panelFactory = new CronjobFakePanelFactory();
-        factory.AdditionalServices = services =>
-        {
+        factory.AdditionalServices = services => {
             services.RemoveAll<IPanelClientFactory>();
             services.AddSingleton<IPanelClientFactory>(panelFactory);
         };
@@ -265,13 +244,11 @@ public sealed class CronjobApiTests
         HttpClient client,
         string token,
         string cookie,
-        string name)
-    {
+        string name) {
         var response = await PostJsonAsync(
             client,
             "/api/nodes",
-            new
-            {
+            new {
                 name,
                 baseUrl = $"https://{name}.example.test",
                 apiKey = "test-api-key-1234",
@@ -288,8 +265,7 @@ public sealed class CronjobApiTests
         return Guid.Parse(document.RootElement.GetProperty("id").GetString()!);
     }
 
-    private static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url)
-    {
+    private static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url) {
         var response = await client.GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -300,10 +276,8 @@ public sealed class CronjobApiTests
         string url,
         object body,
         string token,
-        string cookie)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, url)
-        {
+        string cookie) {
+        var request = new HttpRequestMessage(HttpMethod.Post, url) {
             Content = JsonContent.Create(body)
         };
         request.Headers.TryAddWithoutValidation("X-CSRF-TOKEN", token);
@@ -311,8 +285,7 @@ public sealed class CronjobApiTests
         return client.SendAsync(request);
     }
 
-    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client)
-    {
+    private static async Task<(string Token, string Cookie)> GetCsrfAsync(HttpClient client) {
         var response = await client.GetAsync("/api/antiforgery/token");
         response.EnsureSuccessStatusCode();
 
@@ -332,10 +305,8 @@ public sealed class CronjobApiTests
 }
 
 /// <summary>集成测试用假 1Panel 客户端工厂（不改共享 FakePanelClientFactory）。</summary>
-internal sealed class CronjobFakePanelFactory : IPanelClientFactory
-{
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
+internal sealed class CronjobFakePanelFactory : IPanelClientFactory {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
         PropertyNameCaseInsensitive = true
     };
 
@@ -343,8 +314,7 @@ internal sealed class CronjobFakePanelFactory : IPanelClientFactory
     private readonly Dictionary<string, PanelError> _nodeFailures = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<CronjobPanelCall> _calls = [];
 
-    public CronjobFakePanelFactory()
-    {
+    public CronjobFakePanelFactory() {
         _payloads[CronjobRoutes.GroupsSearch] = """
             [{"id":7,"name":"备份","type":"cronjob","isDefault":true},{"id":1,"name":"Default","type":"website","isDefault":true}]
             """;
@@ -378,10 +348,8 @@ internal sealed class CronjobFakePanelFactory : IPanelClientFactory
 
     public IPanelClient Create(NodeDescriptor node) => new CronjobFakePanelClient(this, node);
 
-    private PanelCallResult<T> Handle<T>(string nodeName, string path, string method, object? body)
-    {
-        lock (_calls)
-        {
+    private PanelCallResult<T> Handle<T>(string nodeName, string path, string method, object? body) {
+        lock (_calls) {
             _calls.Add(new CronjobPanelCall(
                 nodeName,
                 path,
@@ -389,13 +357,11 @@ internal sealed class CronjobFakePanelFactory : IPanelClientFactory
                 body is null ? null : JsonSerializer.Serialize(body, JsonOptions)));
         }
 
-        if (_nodeFailures.TryGetValue(nodeName, out var error))
-        {
+        if (_nodeFailures.TryGetValue(nodeName, out var error)) {
             return new PanelCallResult<T>(default, error, TimeSpan.FromMilliseconds(1));
         }
 
-        if (_payloads.TryGetValue(path, out var json))
-        {
+        if (_payloads.TryGetValue(path, out var json)) {
             return new PanelCallResult<T>(
                 JsonSerializer.Deserialize<T>(json, JsonOptions),
                 null,
@@ -408,12 +374,10 @@ internal sealed class CronjobFakePanelFactory : IPanelClientFactory
             TimeSpan.FromMilliseconds(1));
     }
 
-    private sealed class CronjobFakePanelClient : IPanelClient
-    {
+    private sealed class CronjobFakePanelClient : IPanelClient {
         private readonly CronjobFakePanelFactory _factory;
 
-        public CronjobFakePanelClient(CronjobFakePanelFactory factory, NodeDescriptor node)
-        {
+        public CronjobFakePanelClient(CronjobFakePanelFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -446,8 +410,7 @@ internal sealed class CronjobFakePanelFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }

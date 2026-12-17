@@ -7,12 +7,9 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.PanelUpdates;
 
-public sealed class PanelUpdateServiceTests
-{
-    private sealed class Harness
-    {
-        public Harness()
-        {
+public sealed class PanelUpdateServiceTests {
+    private sealed class Harness {
+        public Harness() {
             Service = new PanelUpdateService(
                 Nodes,
                 new FakeSecretProtector(),
@@ -30,8 +27,7 @@ public sealed class PanelUpdateServiceTests
 
         public PanelUpdateService Service { get; }
 
-        public NodeRecord AddNode(string name, bool enabled = true)
-        {
+        public NodeRecord AddNode(string name, bool enabled = true) {
             var node = PanelUpdateTestData.Node(name, Factory, enabled);
             Nodes.Nodes.Add(node);
             return node;
@@ -41,8 +37,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_ReturnsCurrentAndAvailableVersion()
-    {
+    public async Task CheckVersions_ReturnsCurrentAndAvailableVersion() {
         var harness = new Harness();
         harness.AddNode("node-a");
 
@@ -66,8 +61,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_AlreadyLatest_IsNotUpgradeable()
-    {
+    public async Task CheckVersions_AlreadyLatest_IsNotUpgradeable() {
         var harness = new Harness();
         harness.AddNode("node-a");
         var script = harness.Script("node-a");
@@ -87,8 +81,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_AlreadyLatestWithEmptyUpgradeInfo_IsReadableAndUpToDate()
-    {
+    public async Task CheckVersions_AlreadyLatestWithEmptyUpgradeInfo_IsReadableAndUpToDate() {
         // 真实 1Panel 在已是最新时 upgrade 接口的 newVersion/latestVersion 可能都为空。
         var harness = new Harness();
         harness.AddNode("node-a");
@@ -109,8 +102,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_OfflineNode_ReportsUnreachable()
-    {
+    public async Task CheckVersions_OfflineNode_ReportsUnreachable() {
         var harness = new Harness();
         harness.AddNode("offline-node");
         harness.Script("offline-node").DashboardReachable = false;
@@ -127,8 +119,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_CurrentVersionUnreadable_BlocksUpgrade()
-    {
+    public async Task CheckVersions_CurrentVersionUnreadable_BlocksUpgrade() {
         var harness = new Harness();
         harness.AddNode("node-a");
         harness.Script("node-a").CurrentVersionReadable = false;
@@ -142,8 +133,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_UpgradeInfoUnreadable_BlocksUpgrade()
-    {
+    public async Task CheckVersions_UpgradeInfoUnreadable_BlocksUpgrade() {
         var harness = new Harness();
         harness.AddNode("node-a");
         harness.Script("node-a").UpgradeInfoReadable = false;
@@ -158,8 +148,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_DiskInsufficient_BlocksUpgrade()
-    {
+    public async Task CheckVersions_DiskInsufficient_BlocksUpgrade() {
         var harness = new Harness();
         harness.AddNode("node-a");
         harness.Script("node-a").DiskFreeBytes = 100L * 1024 * 1024; // 100 MiB < 500 MiB
@@ -173,8 +162,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_DisabledNode_DoesNotCallPanel()
-    {
+    public async Task CheckVersions_DisabledNode_DoesNotCallPanel() {
         var harness = new Harness();
         harness.AddNode("disabled-node", enabled: false);
 
@@ -189,8 +177,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task CheckVersions_NodeIdFilter_PreservesRequestedOrder()
-    {
+    public async Task CheckVersions_NodeIdFilter_PreservesRequestedOrder() {
         var harness = new Harness();
         var nodeA = harness.AddNode("node-a");
         var nodeB = harness.AddNode("node-b");
@@ -201,8 +188,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task Precheck_RejectsAlreadyLatestOfflineAndUnreadableNodes()
-    {
+    public async Task Precheck_RejectsAlreadyLatestOfflineAndUnreadableNodes() {
         var harness = new Harness();
         var current = harness.AddNode("current-node");
         harness.Script("current-node").CurrentVersion = "v2.5.1";
@@ -233,8 +219,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task Precheck_EligibleNode_ReportsCurrentAndTargetVersion()
-    {
+    public async Task Precheck_EligibleNode_ReportsCurrentAndTargetVersion() {
         var harness = new Harness();
         var node = harness.AddNode("node-a");
 
@@ -249,8 +234,7 @@ public sealed class PanelUpdateServiceTests
     }
 
     [Fact]
-    public async Task Precheck_UnknownNode_ReportsMissingNode()
-    {
+    public async Task Precheck_UnknownNode_ReportsMissingNode() {
         var harness = new Harness();
 
         var precheck = await harness.Service.PrecheckAsync([NodeId.New()], default);

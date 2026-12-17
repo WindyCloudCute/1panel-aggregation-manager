@@ -4,18 +4,15 @@ using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Overview;
 
-public sealed class NodeCircuitBreakerTests
-{
+public sealed class NodeCircuitBreakerTests {
     private static readonly DateTimeOffset Now = new(2026, 11, 16, 6, 0, 0, TimeSpan.Zero);
 
-    private static NodeCircuitBreaker CreateBreaker(int threshold = 2, int breakSeconds = 30) => new(new OverviewOptions
-    {
+    private static NodeCircuitBreaker CreateBreaker(int threshold = 2, int breakSeconds = 30) => new(new OverviewOptions {
         Circuit = new CircuitOptions { FailureThreshold = threshold, BreakSeconds = breakSeconds }
     });
 
     [Fact]
-    public void InitiallyClosed_AndAllowsEnter()
-    {
+    public void InitiallyClosed_AndAllowsEnter() {
         var breaker = CreateBreaker();
         var id = NodeId.New();
 
@@ -24,8 +21,7 @@ public sealed class NodeCircuitBreakerTests
     }
 
     [Fact]
-    public void ConsecutiveFailures_OpenCircuit_AndSkip()
-    {
+    public void ConsecutiveFailures_OpenCircuit_AndSkip() {
         var breaker = CreateBreaker(threshold: 2);
         var id = NodeId.New();
 
@@ -40,8 +36,7 @@ public sealed class NodeCircuitBreakerTests
     }
 
     [Fact]
-    public void HalfOpen_AllowsSingleProbe_ThenSuccessCloses()
-    {
+    public void HalfOpen_AllowsSingleProbe_ThenSuccessCloses() {
         var breaker = CreateBreaker(threshold: 1);
         var id = NodeId.New();
 
@@ -58,8 +53,7 @@ public sealed class NodeCircuitBreakerTests
     }
 
     [Fact]
-    public void HalfOpenProbeFailure_ReopensCircuit()
-    {
+    public void HalfOpenProbeFailure_ReopensCircuit() {
         var breaker = CreateBreaker(threshold: 1);
         var id = NodeId.New();
 
@@ -74,13 +68,11 @@ public sealed class NodeCircuitBreakerTests
     }
 
     [Fact]
-    public void NonTrippingKinds_DoNotOpenCircuit()
-    {
+    public void NonTrippingKinds_DoNotOpenCircuit() {
         var breaker = CreateBreaker(threshold: 1);
         var id = NodeId.New();
 
-        for (var index = 0; index < 5; index++)
-        {
+        for (var index = 0; index < 5; index++) {
             breaker.RecordFailure(id, PanelErrorKind.Unauthorized, Now);
             breaker.RecordFailure(id, PanelErrorKind.Validation, Now);
         }
@@ -90,8 +82,7 @@ public sealed class NodeCircuitBreakerTests
     }
 
     [Fact]
-    public void Success_ResetsFailureCount()
-    {
+    public void Success_ResetsFailureCount() {
         var breaker = CreateBreaker(threshold: 2);
         var id = NodeId.New();
 

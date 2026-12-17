@@ -1,8 +1,7 @@
 namespace PanelFleet.Domain.Model;
 
 /// <summary>节点级调用结果状态。</summary>
-public enum NodeResultStatus
-{
+public enum NodeResultStatus {
     /// <summary>本次调用成功。</summary>
     Ok = 0,
 

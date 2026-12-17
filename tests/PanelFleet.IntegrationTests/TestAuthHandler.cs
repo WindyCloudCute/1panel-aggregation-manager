@@ -7,28 +7,23 @@ using Microsoft.Extensions.Options;
 
 namespace PanelFleet.IntegrationTests;
 
-public sealed class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions>
-{
+public sealed class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions> {
     public const string SchemeName = "Test";
 
     public TestAuthHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder)
-        : base(options, logger, encoder)
-    {
+        : base(options, logger, encoder) {
     }
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.Headers.TryGetValue("X-Test-User", out var values))
-        {
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() {
+        if (!Request.Headers.TryGetValue("X-Test-User", out var values)) {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
         var user = values.ToString();
-        if (string.IsNullOrWhiteSpace(user))
-        {
+        if (string.IsNullOrWhiteSpace(user)) {
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
@@ -45,14 +40,12 @@ public sealed class TestAuthHandler : AuthenticationHandler<AuthenticationScheme
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 
-    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
-    {
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties) {
         Response.StatusCode = StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
     }
 
-    protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
-    {
+    protected override Task HandleForbiddenAsync(AuthenticationProperties properties) {
         Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
     }

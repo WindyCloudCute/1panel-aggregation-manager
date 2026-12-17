@@ -5,10 +5,8 @@ using PanelFleet.Application.Operations;
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用商店模块 DI 注册（由 Program/测试在应用服务注册之后调用，可重复调用）。</summary>
-public static class AppStoreServiceCollectionExtensions
-{
-    public static IServiceCollection AddAppStoreModule(this IServiceCollection services)
-    {
+public static class AppStoreServiceCollectionExtensions {
+    public static IServiceCollection AddAppStoreModule(this IServiceCollection services) {
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddScoped<AppStoreService>();

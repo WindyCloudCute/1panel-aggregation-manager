@@ -1,8 +1,7 @@
 namespace PanelFleet.Client;
 
 /// <summary>1Panel v2 计划任务相关路由（P9）。</summary>
-public static class CronjobRoutes
-{
+public static class CronjobRoutes {
     /// <summary>任务列表（POST，body: page/pageSize/info/groupIDs/orderBy/order）。</summary>
     public const string Search = "api/v2/cronjobs/search";
 

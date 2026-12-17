@@ -20,8 +20,7 @@ public sealed record OperationNodeContext(
 /// 业务写操作处理器：每个具体操作（安装应用/停止容器/升级面板…）实现一个。
 /// <para>Kind 使用点分命名，如 <c>app.install</c>、<c>container.stop</c>、<c>panel.update</c>。</para>
 /// </summary>
-public interface IOperationHandler
-{
+public interface IOperationHandler {
     string Kind { get; }
 
     /// <summary>校验参数并给出预览计划（不产生副作用）。</summary>
@@ -32,24 +31,19 @@ public interface IOperationHandler
 }
 
 /// <summary>操作处理器注册表（启动时构建，重复 Kind 直接失败）。</summary>
-public sealed class OperationHandlerRegistry
-{
+public sealed class OperationHandlerRegistry {
     private readonly IReadOnlyDictionary<string, IOperationHandler> _handlers;
 
-    public OperationHandlerRegistry(IEnumerable<IOperationHandler> handlers)
-    {
+    public OperationHandlerRegistry(IEnumerable<IOperationHandler> handlers) {
         ArgumentNullException.ThrowIfNull(handlers);
 
         var map = new Dictionary<string, IOperationHandler>(StringComparer.OrdinalIgnoreCase);
-        foreach (var handler in handlers)
-        {
-            if (string.IsNullOrWhiteSpace(handler.Kind))
-            {
+        foreach (var handler in handlers) {
+            if (string.IsNullOrWhiteSpace(handler.Kind)) {
                 throw new InvalidOperationException($"操作处理器 {handler.GetType().Name} 未声明 Kind。");
             }
 
-            if (!map.TryAdd(handler.Kind.Trim(), handler))
-            {
+            if (!map.TryAdd(handler.Kind.Trim(), handler)) {
                 throw new InvalidOperationException($"重复的操作类型：{handler.Kind}。");
             }
         }

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using PanelFleet.Application.Models;
 using PanelFleet.Client;
 using PanelFleet.Client.Dto.Resources;
@@ -10,8 +9,7 @@ namespace PanelFleet.Application.Resources;
 /// <summary>
 /// 数据库列表/详情：实例列表（MySQL/PostgreSQL/MongoDB）→ 每实例库列表。
 /// </summary>
-public sealed class DatabaseResourceLoader : ResourceLoaderBase
-{
+public sealed class DatabaseResourceLoader : ResourceLoaderBase {
     private static readonly (string Engine, string Display)[] Engines =
     [
         ("mysql", "MySQL"),
@@ -25,24 +23,20 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
         IPanelClient client,
         NodeRecord node,
         ResourceOptions options,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         var stopwatch = Stopwatch.StartNew();
         var rows = new List<ResourceRow>();
         var warnings = new List<string>();
         var total = 0;
         var truncated = false;
 
-        foreach (var (engine, display) in Engines)
-        {
+        foreach (var (engine, display) in Engines) {
             var instancesResult = await client
                 .GetAsync<List<DatabaseInstanceDto>>(ResourceRoutes.DatabaseInstances(engine), cancellationToken)
                 .ConfigureAwait(false);
 
-            if (instancesResult.Error is not null)
-            {
-                if (instancesResult.Error.Kind is PanelErrorKind.NotFound or PanelErrorKind.Unsupported)
-                {
+            if (instancesResult.Error is not null) {
+                if (instancesResult.Error.Kind is PanelErrorKind.NotFound or PanelErrorKind.Unsupported) {
                     continue;
                 }
 
@@ -54,21 +48,18 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
             foreach (var instanceName in instances
                          .Select(instance => instance.Database)
                          .Where(name => !string.IsNullOrWhiteSpace(name))
-                         .Distinct(StringComparer.OrdinalIgnoreCase))
-            {
+                         .Distinct(StringComparer.OrdinalIgnoreCase)) {
                 var searchResult = await SearchAsync<DatabaseItemDto>(
                     client,
                     ResourceRoutes.DatabaseSearch(engine),
-                    new
-                    {
+                    new {
                         page = 1,
                         pageSize = options.PerNodeLimit,
                         database = instanceName,
                         orderBy = "name",
                         order = "descending"
                     },
-                    new
-                    {
+                    new {
                         page = 1,
                         pageSize = options.PerNodeLimit,
                         database = instanceName,
@@ -77,8 +68,7 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
                     },
                     cancellationToken).ConfigureAwait(false);
 
-                if (searchResult.Error is not null)
-                {
+                if (searchResult.Error is not null) {
                     warnings.Add($"{display}/{instanceName} 库列表失败：{searchResult.Error.Message}");
                     continue;
                 }
@@ -86,8 +76,7 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
                 var items = searchResult.Data?.Items ?? [];
                 total += ToInt(searchResult.Data?.Total ?? items.Count);
 
-                foreach (var item in items.Take(options.PerNodeLimit))
-                {
+                foreach (var item in items.Take(options.PerNodeLimit)) {
                     rows.Add(Row(
                         node,
                         Kind,
@@ -105,14 +94,12 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
             }
         }
 
-        if (rows.Count > options.PerNodeLimit)
-        {
+        if (rows.Count > options.PerNodeLimit) {
             truncated = true;
             rows = rows.Take(options.PerNodeLimit).ToList();
         }
 
-        if (rows.Count == 0 && warnings.Count > 0)
-        {
+        if (rows.Count == 0 && warnings.Count > 0) {
             return Failed(
                 node,
                 Kind,
@@ -129,8 +116,7 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
         IPanelClient client,
         NodeRecord node,
         string sourceId,
-        CancellationToken cancellationToken)
-    {
+        CancellationToken cancellationToken) {
         // 数据库无独立详情接口：从列表结果中找对应行。
         var result = await LoadAsync(client, node, new ResourceOptions { PerNodeLimit = 1000 }, cancellationToken)
             .ConfigureAwait(false);
@@ -138,8 +124,7 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
             string.Equals(item.SourceId, sourceId, StringComparison.OrdinalIgnoreCase)
             || string.Equals(item.Name, sourceId, StringComparison.OrdinalIgnoreCase));
 
-        if (row is null)
-        {
+        if (row is null) {
             return new ResourceDetail(
                 node.Id,
                 node.Name,
@@ -151,8 +136,7 @@ public sealed class DatabaseResourceLoader : ResourceLoaderBase
                 result.Error ?? new PanelError(PanelErrorKind.NotFound, "数据库不存在或已被删除。"));
         }
 
-        var fields = new Dictionary<string, string?>(row.Attributes, StringComparer.OrdinalIgnoreCase)
-        {
+        var fields = new Dictionary<string, string?>(row.Attributes, StringComparer.OrdinalIgnoreCase) {
             ["name"] = row.Name
         };
         return new ResourceDetail(node.Id, node.Name, Kind, row.SourceId, row.Name, fields, DateTimeOffset.UtcNow, null);

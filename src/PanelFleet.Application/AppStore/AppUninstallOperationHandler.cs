@@ -6,12 +6,10 @@ using PanelFleet.Client;
 namespace PanelFleet.Application.AppStore;
 
 /// <summary>应用卸载写操作（<c>app.uninstall</c>）：风险 High，批量 Critical；调用 <c>POST apps/installed/op</c>（operate=delete）。</summary>
-public sealed class AppUninstallOperationHandler : IOperationHandler
-{
+public sealed class AppUninstallOperationHandler : IOperationHandler {
     public string Kind => "app.uninstall";
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadUninstall(context.Parameters);
         var display = arguments.Name ?? $"应用 #{AppStoreOperationSupport.FormatInstallId(arguments.InstallId)}";
@@ -23,18 +21,15 @@ public sealed class AppUninstallOperationHandler : IOperationHandler
             "请确认应用数据已备份（是否需要删除备份/镜像由卸载选项决定）。"
         };
 
-        if (arguments.DeleteDatabase)
-        {
+        if (arguments.DeleteDatabase) {
             warnings.Add("已勾选“同时删除关联数据库”，数据库数据将不可恢复！");
         }
 
-        if (arguments.DeleteBackup)
-        {
+        if (arguments.DeleteBackup) {
             warnings.Add("已勾选“删除备份”，历史备份将不可恢复。");
         }
 
-        if (arguments.DeleteImage)
-        {
+        if (arguments.DeleteImage) {
             warnings.Add("已勾选“删除镜像”，之后重装需要重新拉取镜像。");
         }
 
@@ -52,14 +47,12 @@ public sealed class AppUninstallOperationHandler : IOperationHandler
             TargetType: "app"));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ArgumentNullException.ThrowIfNull(context);
         var arguments = AppStoreOperationParameters.ReadUninstall(context.Parameters);
         var taskId = Guid.NewGuid().ToString();
 
-        var body = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
+        var body = new Dictionary<string, object?>(StringComparer.Ordinal) {
             ["operate"] = "delete",
             ["installId"] = arguments.InstallId,
             ["forceDelete"] = arguments.ForceDelete,
@@ -74,8 +67,7 @@ public sealed class AppUninstallOperationHandler : IOperationHandler
             .ConfigureAwait(false);
 
         var targetId = AppStoreOperationSupport.FormatInstallId(arguments.InstallId);
-        var detail = new JsonObject
-        {
+        var detail = new JsonObject {
             ["installId"] = arguments.InstallId,
             ["deleteDB"] = arguments.DeleteDatabase,
             ["deleteBackup"] = arguments.DeleteBackup,

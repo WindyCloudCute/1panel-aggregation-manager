@@ -6,8 +6,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.UnitTests.Websites;
 
 /// <summary>网站管理写操作处理器单元测试：Plan（标题/摘要/风险/目标）与 Execute（请求体/结果）。</summary>
-public sealed class WebsiteOperationHandlerTests
-{
+public sealed class WebsiteOperationHandlerTests {
     private readonly WebsiteStartHandler _start = new();
     private readonly WebsiteStopHandler _stop = new();
     private readonly WebsiteUpdateHandler _update = new();
@@ -23,8 +22,7 @@ public sealed class WebsiteOperationHandlerTests
     private readonly SslDeployHandler _sslDeploy = new();
 
     [Fact]
-    public async Task Start_PlanIsMedium_AndExecutePostsOperate()
-    {
+    public async Task Start_PlanIsMedium_AndExecutePostsOperate() {
         var plan = await _start.PlanAsync(
             WebsiteTestData.PlanContext([WebsiteTestData.Node()], WebsiteTestData.TargetParameters()),
             CancellationToken.None);
@@ -52,8 +50,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task Stop_ExecutePostsStop_AndBatchIsCritical()
-    {
+    public async Task Stop_ExecutePostsStop_AndBatchIsCritical() {
         var batchPlan = await _stop.PlanAsync(
             WebsiteTestData.PlanContext(
                 [WebsiteTestData.Node("node-a"), WebsiteTestData.Node("node-b")],
@@ -74,8 +71,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task Start_Execute_PanelError_ReturnsFailedStep()
-    {
+    public async Task Start_Execute_PanelError_ReturnsFailedStep() {
         var factory = new RecordingWebsiteClientFactory().Fail("websites/operate", PanelErrorKind.PanelServerError);
         var node = WebsiteTestData.Node();
         var client = factory.Create(WebsiteTestData.Descriptor(node));
@@ -89,8 +85,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task Start_MissingWebsiteId_Throws()
-    {
+    public async Task Start_MissingWebsiteId_Throws() {
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
             () => _start.PlanAsync(
                 WebsiteTestData.PlanContext([WebsiteTestData.Node()], new JsonObject { ["name"] = "example.com" }),
@@ -99,8 +94,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task Update_PlanAndExecute_BuildsUpdateBody()
-    {
+    public async Task Update_PlanAndExecute_BuildsUpdateBody() {
         var parameters = WebsiteTestData.TargetParameters(
             extras:
             [
@@ -137,8 +131,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task Update_InvalidDomain_Throws()
-    {
+    public async Task Update_InvalidDomain_Throws() {
         var parameters = WebsiteTestData.TargetParameters(extras: [("primaryDomain", "http://bad.example.com")]);
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
             () => _update.PlanAsync(
@@ -148,8 +141,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task PhpVersion_PlanAndExecute_BuildsBody()
-    {
+    public async Task PhpVersion_PlanAndExecute_BuildsBody() {
         var parameters = WebsiteTestData.TargetParameters(extras: [("runtimeId", 2)]);
         var plan = await _php.PlanAsync(
             WebsiteTestData.PlanContext([WebsiteTestData.Node()], parameters),
@@ -171,8 +163,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task DomainCreate_PlanMedium_AndExecuteBody()
-    {
+    public async Task DomainCreate_PlanMedium_AndExecuteBody() {
         var parameters = WebsiteTestData.TargetParameters(
             extras: [("domain", "new.example.com"), ("port", 80), ("ssl", true)]);
 
@@ -198,8 +189,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task DomainUpdate_ExecuteBody()
-    {
+    public async Task DomainUpdate_ExecuteBody() {
         var parameters = WebsiteTestData.TargetParameters(
             extras: [("domainId", 21), ("domain", "site-a.example.com"), ("ssl", false)]);
 
@@ -222,8 +212,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task DomainDelete_PlanIsHigh_AndExecuteBody()
-    {
+    public async Task DomainDelete_PlanIsHigh_AndExecuteBody() {
         var parameters = WebsiteTestData.TargetParameters(
             extras: [("domainId", 22), ("domain", "www.site-a.example.com")]);
 
@@ -245,8 +234,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task ProxyCreate_PlanMedium_AndExecuteOperateCreate()
-    {
+    public async Task ProxyCreate_PlanMedium_AndExecuteOperateCreate() {
         var parameters = ProxyParameters();
 
         var plan = await _proxyCreate.PlanAsync(
@@ -272,8 +260,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task ProxyUpdate_ExecuteOperateEdit()
-    {
+    public async Task ProxyUpdate_ExecuteOperateEdit() {
         var factory = new RecordingWebsiteClientFactory().Respond("websites/proxies/update", "{}");
         var node = WebsiteTestData.Node();
         var client = factory.Create(WebsiteTestData.Descriptor(node));
@@ -286,8 +273,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task ProxyDelete_PlanHigh_AndExecuteBody()
-    {
+    public async Task ProxyDelete_PlanHigh_AndExecuteBody() {
         var plan = await _proxyDelete.PlanAsync(
             WebsiteTestData.PlanContext([WebsiteTestData.Node()], ProxyParameters()),
             CancellationToken.None);
@@ -307,8 +293,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task ProxyStatus_ExecuteBody()
-    {
+    public async Task ProxyStatus_ExecuteBody() {
         var parameters = ProxyParameters(("status", "disable"));
         var factory = new RecordingWebsiteClientFactory().Respond("websites/proxies/status", "{}");
         var node = WebsiteTestData.Node();
@@ -322,8 +307,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task ProxyCreate_InvalidProxyPass_Throws()
-    {
+    public async Task ProxyCreate_InvalidProxyPass_Throws() {
         var parameters = ProxyParameters(("proxyPass", "ftp://bad"));
         var exception = await Assert.ThrowsAsync<OperationValidationException>(
             () => _proxyCreate.PlanAsync(
@@ -333,10 +317,8 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslApply_PlanMedium_AndExecuteBody()
-    {
-        var parameters = new JsonObject
-        {
+    public async Task SslApply_PlanMedium_AndExecuteBody() {
+        var parameters = new JsonObject {
             ["sslId"] = 2,
             ["primaryDomain"] = "*.example.com",
             ["skipDnsCheck"] = true
@@ -362,10 +344,8 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslDeploy_PlanHigh_AndExecuteHttpsBody()
-    {
-        var parameters = new JsonObject
-        {
+    public async Task SslDeploy_PlanHigh_AndExecuteHttpsBody() {
+        var parameters = new JsonObject {
             ["websiteId"] = 11,
             ["name"] = "site-a.example.com",
             ["sslId"] = 2,
@@ -396,10 +376,8 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task SslDeploy_InvalidHttpConfig_Throws()
-    {
-        var parameters = new JsonObject
-        {
+    public async Task SslDeploy_InvalidHttpConfig_Throws() {
+        var parameters = new JsonObject {
             ["websiteId"] = 11,
             ["sslId"] = 2,
             ["httpConfig"] = "Bad"
@@ -413,8 +391,7 @@ public sealed class WebsiteOperationHandlerTests
     }
 
     [Fact]
-    public async Task DomainDelete_Batch_IsCritical()
-    {
+    public async Task DomainDelete_Batch_IsCritical() {
         var parameters = WebsiteTestData.TargetParameters(extras: [("domainId", 22)]);
         var plan = await _domainDelete.PlanAsync(
             WebsiteTestData.PlanContext(
@@ -425,8 +402,7 @@ public sealed class WebsiteOperationHandlerTests
         Assert.Equal(OperationRisk.Critical, plan.Risk);
     }
 
-    private static JsonObject ProxyParameters(params (string Key, object? Value)[] overrides)
-    {
+    private static JsonObject ProxyParameters(params (string Key, object? Value)[] overrides) {
         var parameters = WebsiteTestData.TargetParameters(
             extras:
             [
@@ -437,8 +413,7 @@ public sealed class WebsiteOperationHandlerTests
                 ("enable", true)
             ]);
 
-        foreach (var (key, value) in overrides)
-        {
+        foreach (var (key, value) in overrides) {
             parameters[key] = JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(value));
         }
 

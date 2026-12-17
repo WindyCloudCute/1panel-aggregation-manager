@@ -1,8 +1,7 @@
 namespace PanelFleet.Application.Overview;
 
 /// <summary>聚合总览配置（绑定 Overview 节）。</summary>
-public sealed class OverviewOptions
-{
+public sealed class OverviewOptions {
     /// <summary>后台整轮刷新间隔（秒）。0 或负数 = 禁用自动刷新；合法范围 10..3600。</summary>
     public int RefreshIntervalSeconds { get; set; } = 30;
 
@@ -32,14 +31,10 @@ public sealed class OverviewOptions
     public TimeSpan CacheTtl => TimeSpan.FromSeconds(CacheTtlSeconds);
 
     /// <summary>启动时 fail-closed 校验；任何越界都抛异常，不做静默 clamp。</summary>
-    public void Validate()
-    {
-        if (RefreshIntervalSeconds == 0 || RefreshIntervalSeconds < 0)
-        {
+    public void Validate() {
+        if (RefreshIntervalSeconds == 0 || RefreshIntervalSeconds < 0) {
             // 显式禁用自动刷新。
-        }
-        else if (RefreshIntervalSeconds is < 10 or > 3600)
-        {
+        } else if (RefreshIntervalSeconds is < 10 or > 3600) {
             throw new ArgumentOutOfRangeException(
                 nameof(RefreshIntervalSeconds),
                 RefreshIntervalSeconds,
@@ -55,10 +50,8 @@ public sealed class OverviewOptions
         Circuit.Validate();
     }
 
-    private static void EnsureRange(int value, int min, int max, string name)
-    {
-        if (value < min || value > max)
-        {
+    private static void EnsureRange(int value, int min, int max, string name) {
+        if (value < min || value > max) {
             throw new ArgumentOutOfRangeException(
                 name,
                 value,
@@ -68,8 +61,7 @@ public sealed class OverviewOptions
 }
 
 /// <summary>熔断配置。</summary>
-public sealed class CircuitOptions
-{
+public sealed class CircuitOptions {
     /// <summary>连续失败多少次后打开熔断。</summary>
     public int FailureThreshold { get; set; } = 3;
 
@@ -78,18 +70,15 @@ public sealed class CircuitOptions
 
     public TimeSpan BreakDuration => TimeSpan.FromSeconds(BreakSeconds);
 
-    internal void Validate()
-    {
-        if (FailureThreshold is < 1 or > 10)
-        {
+    internal void Validate() {
+        if (FailureThreshold is < 1 or > 10) {
             throw new ArgumentOutOfRangeException(
                 nameof(FailureThreshold),
                 FailureThreshold,
                 "Overview:Circuit:FailureThreshold 必须在 1..10 之间。");
         }
 
-        if (BreakSeconds is < 5 or > 600)
-        {
+        if (BreakSeconds is < 5 or > 600) {
             throw new ArgumentOutOfRangeException(
                 nameof(BreakSeconds),
                 BreakSeconds,

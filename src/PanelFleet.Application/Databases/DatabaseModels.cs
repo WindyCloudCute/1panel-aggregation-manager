@@ -4,8 +4,7 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Application.Databases;
 
 /// <summary>P8 支持的数据库引擎。</summary>
-public enum DatabaseEngine
-{
+public enum DatabaseEngine {
     MySql = 0,
     PostgreSql = 1,
     MongoDb = 2,
@@ -13,8 +12,7 @@ public enum DatabaseEngine
 }
 
 /// <summary>引擎名与显示名转换（与 1Panel 路由参数一致）。</summary>
-public static class DatabaseEngines
-{
+public static class DatabaseEngines {
     public static readonly IReadOnlyList<DatabaseEngine> All =
     [
         DatabaseEngine.MySql,
@@ -23,8 +21,7 @@ public static class DatabaseEngines
         DatabaseEngine.Redis
     ];
 
-    public static string Key(DatabaseEngine engine) => engine switch
-    {
+    public static string Key(DatabaseEngine engine) => engine switch {
         DatabaseEngine.MySql => "mysql",
         DatabaseEngine.PostgreSql => "postgresql",
         DatabaseEngine.MongoDb => "mongodb",
@@ -32,8 +29,7 @@ public static class DatabaseEngines
         _ => throw new ArgumentOutOfRangeException(nameof(engine), engine, "未知数据库引擎。")
     };
 
-    public static string DisplayName(DatabaseEngine engine) => engine switch
-    {
+    public static string DisplayName(DatabaseEngine engine) => engine switch {
         DatabaseEngine.MySql => "MySQL",
         DatabaseEngine.PostgreSql => "PostgreSQL",
         DatabaseEngine.MongoDb => "MongoDB",
@@ -41,10 +37,8 @@ public static class DatabaseEngines
         _ => engine.ToString()
     };
 
-    public static bool TryParse(string? value, out DatabaseEngine engine)
-    {
-        switch (value?.Trim().ToLowerInvariant())
-        {
+    public static bool TryParse(string? value, out DatabaseEngine engine) {
+        switch (value?.Trim().ToLowerInvariant()) {
             case "mysql" or "mariadb":
                 engine = DatabaseEngine.MySql;
                 return true;
@@ -119,8 +113,7 @@ public sealed record DatabaseOverview(
     DateTimeOffset GeneratedAt);
 
 /// <summary>只读列表结果（带错误，不抛异常）。</summary>
-public sealed record DatabaseReadResult<T>(IReadOnlyList<T> Items, PanelError? Error)
-{
+public sealed record DatabaseReadResult<T>(IReadOnlyList<T> Items, PanelError? Error) {
     public static DatabaseReadResult<T> Empty { get; } = new([], null);
 }
 
@@ -182,19 +175,15 @@ public sealed record DatabaseRedisView(
     PanelError? Error);
 
 /// <summary>数据库操作仅支持单节点（由处理器校验）。</summary>
-public sealed class DatabaseOperationRejectedException : Exception
-{
+public sealed class DatabaseOperationRejectedException : Exception {
     public DatabaseOperationRejectedException(string message)
-        : base(message)
-    {
+        : base(message) {
     }
 }
 
 /// <summary>节点不存在或已禁用（Web 层映射为 404）。</summary>
-public sealed class DatabaseNodeNotFoundException : Exception
-{
+public sealed class DatabaseNodeNotFoundException : Exception {
     public DatabaseNodeNotFoundException(Guid nodeId)
-        : base($"节点不存在或已禁用（{nodeId}）。")
-    {
+        : base($"节点不存在或已禁用（{nodeId}）。") {
     }
 }

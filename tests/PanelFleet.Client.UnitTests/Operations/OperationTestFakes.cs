@@ -1,14 +1,12 @@
 using PanelFleet.Application.Abstractions;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
 
 namespace PanelFleet.Client.UnitTests.Operations;
 
-internal sealed class FakeNodeStore : INodeStore
-{
+internal sealed class FakeNodeStore : INodeStore {
     public List<NodeRecord> Nodes { get; } = [];
 
     public Task<IReadOnlyList<NodeRecord>> ListAsync(CancellationToken cancellationToken) =>
@@ -33,19 +31,16 @@ internal sealed class FakeNodeStore : INodeStore
     public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => throw new NotSupportedException();
 }
 
-internal sealed class FakeSecretProtector : INodeSecretProtector
-{
+internal sealed class FakeSecretProtector : INodeSecretProtector {
     public ProtectedSecret Protect(string apiKey) => new("cipher:" + apiKey, "hint");
 
     public string Unprotect(string cipherText) => "fake-api-key";
 }
 
-internal sealed class FakePanelClientFactory : IPanelClientFactory
-{
+internal sealed class FakePanelClientFactory : IPanelClientFactory {
     public IPanelClient Create(NodeDescriptor node) => new FakePanelClient(node);
 
-    private sealed class FakePanelClient : IPanelClient
-    {
+    private sealed class FakePanelClient : IPanelClient {
         public FakePanelClient(NodeDescriptor node) => Node = node;
 
         public NodeDescriptor Node { get; }
@@ -70,20 +65,16 @@ internal sealed class FakePanelClientFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }
 
-internal sealed class FakeAuditStore : IAuditStore
-{
+internal sealed class FakeAuditStore : IAuditStore {
     public List<AuditEntry> Entries { get; } = [];
 
-    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken)
-    {
-        lock (Entries)
-        {
+    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken) {
+        lock (Entries) {
             Entries.Add(entry);
         }
 
@@ -94,18 +85,14 @@ internal sealed class FakeAuditStore : IAuditStore
         int take,
         string? action,
         NodeId? nodeId,
-        CancellationToken cancellationToken)
-    {
-        lock (Entries)
-        {
+        CancellationToken cancellationToken) {
+        lock (Entries) {
             var query = Entries.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(action))
-            {
+            if (!string.IsNullOrWhiteSpace(action)) {
                 query = query.Where(entry => entry.Action == action);
             }
 
-            if (nodeId is { } id)
-            {
+            if (nodeId is { } id) {
                 query = query.Where(entry => entry.NodeId == id);
             }
 
@@ -114,8 +101,7 @@ internal sealed class FakeAuditStore : IAuditStore
     }
 }
 
-internal sealed class RecordingOperationHandler : IOperationHandler
-{
+internal sealed class RecordingOperationHandler : IOperationHandler {
     public string Kind { get; set; } = "test.run";
 
     public OperationRisk Risk { get; set; } = OperationRisk.Low;
@@ -128,8 +114,7 @@ internal sealed class RecordingOperationHandler : IOperationHandler
 
     public Func<OperationNodeContext, CancellationToken, Task<OperationStepResult>>? Execute { get; set; }
 
-    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken)
-    {
+    public Task<OperationPlan> PlanAsync(OperationPlanContext context, CancellationToken cancellationToken) {
         var targets = context.Nodes.Select(node => new OperationTarget(node.Id, node.Name)).ToArray();
         return Task.FromResult(new OperationPlan(
             "测试操作",
@@ -141,12 +126,10 @@ internal sealed class RecordingOperationHandler : IOperationHandler
             TargetType));
     }
 
-    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken)
-    {
+    public async Task<OperationStepResult> ExecuteAsync(OperationNodeContext context, CancellationToken cancellationToken) {
         ExecutedNodes.Add(context.Node.Name);
 
-        if (Execute is { } execute)
-        {
+        if (Execute is { } execute) {
             return await execute(context, cancellationToken).ConfigureAwait(false);
         }
 
@@ -163,8 +146,7 @@ internal sealed class RecordingOperationHandler : IOperationHandler
     }
 }
 
-internal static class OperationTestData
-{
+internal static class OperationTestData {
     public static NodeRecord Node(string name, bool enabled = true) => new(
         NodeId.New(),
         name,

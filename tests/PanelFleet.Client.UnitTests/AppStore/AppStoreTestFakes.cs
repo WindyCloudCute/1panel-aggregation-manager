@@ -2,10 +2,8 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PanelFleet.Application.Abstractions;
-using PanelFleet.Application.AppStore;
 using PanelFleet.Application.Models;
 using PanelFleet.Application.Operations;
-using PanelFleet.Client;
 using PanelFleet.Client.Dto;
 using PanelFleet.Domain.Model;
 
@@ -17,60 +15,49 @@ internal sealed record RecordedPanelCall(string Method, string Path, string? Bod
 /// <summary>
 /// 应用商店单元测试用假 1Panel 客户端工厂：按路径包含关键字返回预设 JSON，并记录所有调用（含请求体）。
 /// </summary>
-internal sealed class RecordingPanelClientFactory : IPanelClientFactory
-{
+internal sealed class RecordingPanelClientFactory : IPanelClientFactory {
     private readonly ConcurrentDictionary<string, string> _responses = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, PanelErrorKind> _failures = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, (int AllowedCalls, PanelErrorKind Kind)> _failAfterCalls = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, int> _matchedCalls = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<RecordedPanelCall> _calls = [];
 
-    public IReadOnlyList<RecordedPanelCall> Calls
-    {
-        get
-        {
-            lock (_calls)
-            {
+    public IReadOnlyList<RecordedPanelCall> Calls {
+        get {
+            lock (_calls) {
                 return _calls.ToArray();
             }
         }
     }
 
     /// <summary>按路径“包含”匹配返回 data JSON；路径最长匹配优先。</summary>
-    public RecordingPanelClientFactory Respond(string pathContains, string dataJson)
-    {
+    public RecordingPanelClientFactory Respond(string pathContains, string dataJson) {
         _responses[pathContains] = dataJson;
         return this;
     }
 
     /// <summary>按路径“包含”匹配返回错误。</summary>
-    public RecordingPanelClientFactory Fail(string pathContains, PanelErrorKind kind)
-    {
+    public RecordingPanelClientFactory Fail(string pathContains, PanelErrorKind kind) {
         _failures[pathContains] = kind;
         return this;
     }
 
     /// <summary>按路径“包含”匹配：前 <paramref name="allowedCalls"/> 次成功，之后返回错误（用于验证部分成功/失败停止）。</summary>
-    public RecordingPanelClientFactory FailAfterCalls(string pathContains, int allowedCalls, PanelErrorKind kind)
-    {
+    public RecordingPanelClientFactory FailAfterCalls(string pathContains, int allowedCalls, PanelErrorKind kind) {
         _failAfterCalls[pathContains] = (allowedCalls, kind);
         return this;
     }
 
     public IPanelClient Create(NodeDescriptor node) => new RecordingPanelClient(this, node);
 
-    internal PanelCallResult<T> Handle<T>(NodeDescriptor node, string method, string path, object? body)
-    {
+    internal PanelCallResult<T> Handle<T>(NodeDescriptor node, string method, string path, object? body) {
         var bodyText = body is null ? null : JsonSerializer.Serialize(body);
-        lock (_calls)
-        {
+        lock (_calls) {
             _calls.Add(new RecordedPanelCall(method, path, bodyText, node.Name));
         }
 
-        foreach (var failure in _failures)
-        {
-            if (path.Contains(failure.Key, StringComparison.OrdinalIgnoreCase))
-            {
+        foreach (var failure in _failures) {
+            if (path.Contains(failure.Key, StringComparison.OrdinalIgnoreCase)) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(failure.Value, $"[{node.Name}] 假面板错误：{failure.Key}"),
@@ -78,16 +65,13 @@ internal sealed class RecordingPanelClientFactory : IPanelClientFactory
             }
         }
 
-        foreach (var rule in _failAfterCalls)
-        {
-            if (!path.Contains(rule.Key, StringComparison.OrdinalIgnoreCase))
-            {
+        foreach (var rule in _failAfterCalls) {
+            if (!path.Contains(rule.Key, StringComparison.OrdinalIgnoreCase)) {
                 continue;
             }
 
             var matched = _matchedCalls.AddOrUpdate(rule.Key, 1, (_, count) => count + 1);
-            if (matched > rule.Value.AllowedCalls)
-            {
+            if (matched > rule.Value.AllowedCalls) {
                 return new PanelCallResult<T>(
                     default,
                     new PanelError(rule.Value.Kind, $"[{node.Name}] 假面板第 {matched} 次调用失败：{rule.Key}"),
@@ -100,16 +84,14 @@ internal sealed class RecordingPanelClientFactory : IPanelClientFactory
             .OrderByDescending(pair => pair.Key.Length)
             .FirstOrDefault();
 
-        if (match.Key is null)
-        {
+        if (match.Key is null) {
             return new PanelCallResult<T>(
                 default,
                 new PanelError(PanelErrorKind.NotFound, $"[{node.Name}] 未配置假响应：{path}"),
                 TimeSpan.FromMilliseconds(3));
         }
 
-        if (string.Equals(match.Value, "null", StringComparison.OrdinalIgnoreCase))
-        {
+        if (string.Equals(match.Value, "null", StringComparison.OrdinalIgnoreCase)) {
             return new PanelCallResult<T>(default, null, TimeSpan.FromMilliseconds(3));
         }
 
@@ -117,12 +99,10 @@ internal sealed class RecordingPanelClientFactory : IPanelClientFactory
         return new PanelCallResult<T>(data, null, TimeSpan.FromMilliseconds(3));
     }
 
-    private sealed class RecordingPanelClient : IPanelClient
-    {
+    private sealed class RecordingPanelClient : IPanelClient {
         private readonly RecordingPanelClientFactory _factory;
 
-        public RecordingPanelClient(RecordingPanelClientFactory factory, NodeDescriptor node)
-        {
+        public RecordingPanelClient(RecordingPanelClientFactory factory, NodeDescriptor node) {
             _factory = factory;
             Node = node;
         }
@@ -153,15 +133,13 @@ internal sealed class RecordingPanelClientFactory : IPanelClientFactory
             CancellationToken cancellationToken = default) =>
             Task.FromResult(new PanelCallResult<DashboardBaseDto>(null, null, TimeSpan.Zero));
 
-        public void Dispose()
-        {
+        public void Dispose() {
         }
     }
 }
 
 /// <summary>应用商店单元测试用假节点存储。</summary>
-internal sealed class AppStoreFakeNodeStore : INodeStore
-{
+internal sealed class AppStoreFakeNodeStore : INodeStore {
     public AppStoreFakeNodeStore(params NodeRecord[] nodes) => Nodes = nodes.ToList();
 
     public List<NodeRecord> Nodes { get; }
@@ -188,25 +166,21 @@ internal sealed class AppStoreFakeNodeStore : INodeStore
     public Task DeleteAsync(NodeId id, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
-internal sealed class AppStoreFakeProtector : INodeSecretProtector
-{
+internal sealed class AppStoreFakeProtector : INodeSecretProtector {
     public ProtectedSecret Protect(string apiKey) => new("cipher", "hint");
 
     public string Unprotect(string cipherText) => "test-api-key";
 }
 
-internal static class TestJson
-{
-    public static readonly JsonSerializerOptions Options = new()
-    {
+internal static class TestJson {
+    public static readonly JsonSerializerOptions Options = new() {
         PropertyNameCaseInsensitive = true,
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
     };
 }
 
 /// <summary>应用商店单元测试数据构造。</summary>
-internal static class AppStoreTestData
-{
+internal static class AppStoreTestData {
     public static NodeRecord Node(string name = "node-a", bool enabled = true) => new(
         NodeId.New(),
         name,
@@ -236,24 +210,20 @@ internal static class AppStoreTestData
         string name = "mysql",
         string? version = "8.4.13",
         string? appName = "MySQL",
-        bool pullImage = true)
-    {
-        var parameters = new JsonObject
-        {
+        bool pullImage = true) {
+        var parameters = new JsonObject {
             ["appDetailId"] = appDetailId,
             ["name"] = name,
             ["appKey"] = "mysql",
             ["appName"] = appName,
-            ["params"] = new JsonObject
-            {
+            ["params"] = new JsonObject {
                 ["PANEL_APP_PORT_HTTP"] = 3306,
                 ["PANEL_DB_ROOT_PASSWORD"] = "secret-value"
             },
             ["pullImage"] = pullImage
         };
 
-        if (version is not null)
-        {
+        if (version is not null) {
             parameters["version"] = version;
         }
 

@@ -5,37 +5,32 @@ using PanelFleet.Domain.Model;
 namespace PanelFleet.Client.Errors;
 
 /// <summary>将 HTTP 状态、1Panel 业务码与传输异常映射为 <see cref="PanelError"/>。</summary>
-internal static class PanelErrorMapper
-{
+internal static class PanelErrorMapper {
     public const int PanelSuccessCode = 200;
 
     public static PanelError FromHttpStatus(
         HttpStatusCode status,
         string? panelMessage,
         string? errorCode,
-        string nodeName)
-    {
-        var kind = status switch
-        {
+        string nodeName) {
+        var kind = status switch {
             HttpStatusCode.Unauthorized => PanelErrorKind.Unauthorized,
             HttpStatusCode.Forbidden => PanelErrorKind.Forbidden,
             HttpStatusCode.NotFound => PanelErrorKind.NotFound,
             HttpStatusCode.BadRequest => PanelErrorKind.Validation,
-            _ when (int)status >= 500 => PanelErrorKind.PanelServerError,
+            _ when (int) status >= 500 => PanelErrorKind.PanelServerError,
             _ => PanelErrorKind.Protocol
         };
 
-        return Create(kind, nodeName, panelMessage, errorCode, (int)status);
+        return Create(kind, nodeName, panelMessage, errorCode, (int) status);
     }
 
     public static PanelError FromPanelCode(
         int code,
         string? panelMessage,
         string? errorCode,
-        string nodeName)
-    {
-        var kind = code switch
-        {
+        string nodeName) {
+        var kind = code switch {
             401 => PanelErrorKind.Unauthorized,
             403 => PanelErrorKind.Forbidden,
             404 => PanelErrorKind.NotFound,
@@ -47,12 +42,10 @@ internal static class PanelErrorMapper
         return Create(kind, nodeName, panelMessage, errorCode, httpStatus: null, panelCode: code);
     }
 
-    public static PanelError MapTransport(Exception exception, string nodeName)
-    {
+    public static PanelError MapTransport(Exception exception, string nodeName) {
         ArgumentNullException.ThrowIfNull(exception);
 
-        if (exception is HttpRequestException { InnerException: AuthenticationException })
-        {
+        if (exception is HttpRequestException { InnerException: AuthenticationException }) {
             return Create(PanelErrorKind.Tls, nodeName, detail: exception.Message, cause: exception);
         }
 
@@ -67,17 +60,14 @@ internal static class PanelErrorMapper
         int? httpStatus = null,
         int? panelCode = null,
         string? detail = null,
-        Exception? cause = null)
-    {
+        Exception? cause = null) {
         var parts = new List<string> { $"[{nodeName}] {UserText(kind)}" };
 
-        if (!string.IsNullOrWhiteSpace(detail))
-        {
+        if (!string.IsNullOrWhiteSpace(detail)) {
             parts.Add(detail);
         }
 
-        if (!string.IsNullOrWhiteSpace(panelMessage))
-        {
+        if (!string.IsNullOrWhiteSpace(panelMessage)) {
             parts.Add($"1Panel: {panelMessage}");
         }
 
@@ -90,8 +80,7 @@ internal static class PanelErrorMapper
             cause);
     }
 
-    private static string UserText(PanelErrorKind kind) => kind switch
-    {
+    private static string UserText(PanelErrorKind kind) => kind switch {
         PanelErrorKind.Unauthorized => "API Key 错误、时间不同步或 IP 不在白名单。",
         PanelErrorKind.Forbidden => "面板拒绝访问（检查 API Key 的 IP 白名单）。",
         PanelErrorKind.NotFound => "接口不存在，可能 1Panel 版本不兼容。",

@@ -4,8 +4,7 @@ using PanelFleet.Application.Operations;
 namespace PanelFleet.Application.PanelUpdates;
 
 /// <summary>P12 面板更新模块的依赖注入扩展（由 Host 接线调用）。</summary>
-public static class PanelUpdateModule
-{
+public static class PanelUpdateModule {
     /// <summary>注册版本检查服务与 <c>panel.update</c> 写操作处理器。</summary>
     public static IServiceCollection AddPanelUpdateModule(this IServiceCollection services) =>
         AddPanelUpdateModule(services, configure: null);
@@ -17,12 +16,10 @@ public static class PanelUpdateModule
     /// </summary>
     public static IServiceCollection AddPanelUpdateModule(
         this IServiceCollection services,
-        Action<PanelUpdateOptions>? configure)
-    {
+        Action<PanelUpdateOptions>? configure) {
         ArgumentNullException.ThrowIfNull(services);
 
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(PanelUpdateOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(PanelUpdateOptions))) {
             return services;
         }
 

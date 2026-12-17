@@ -11,8 +11,7 @@ namespace PanelFleet.Application.Settings;
 /// 设置模块注册：PanelFleet 自身设置（热更新 + 审计）、1Panel 面板设置只读聚合、以及 3 个设置类写操作处理器。
 /// <para>Host 需在注册完 <see cref="OverviewOptions"/>、<see cref="ResourceOptions"/> 与 <see cref="TimeProvider"/> 之后调用。</para>
 /// </summary>
-public static class SettingsModule
-{
+public static class SettingsModule {
     /// <summary>注册设置模块（默认选项）。</summary>
     public static IServiceCollection AddSettingsModule(this IServiceCollection services) =>
         AddSettingsModule(services, configure: null);
@@ -20,13 +19,11 @@ public static class SettingsModule
     /// <summary>注册设置模块，并允许覆盖选项。</summary>
     public static IServiceCollection AddSettingsModule(
         this IServiceCollection services,
-        Action<SettingsModuleOptions>? configure)
-    {
+        Action<SettingsModuleOptions>? configure) {
         ArgumentNullException.ThrowIfNull(services);
 
         // 幂等：重复注册会产生重复的 IOperationHandler，导致操作注册表启动即失败。
-        if (services.Any(descriptor => descriptor.ServiceType == typeof(SettingsModuleOptions)))
-        {
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(SettingsModuleOptions))) {
             return services;
         }
 
