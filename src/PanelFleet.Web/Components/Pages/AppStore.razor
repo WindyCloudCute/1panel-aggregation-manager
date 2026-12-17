@@ -1,8 +1,6 @@
 @page "/appstore"
 @attribute [Authorize]
 @using System.Text.Json.Nodes
-@using System.Net
-@using System.Text
 @using PanelFleet.Application.AppStore
 @using PanelFleet.Web.Components.AppStore
 @inject INodeService NodeService
@@ -626,13 +624,13 @@ else
                     }
                     else
                     {
-                        <div class="compose-diff-view compose-diff-old">@((MarkupString)RenderUpgradeComposeSide(oldSide: true))</div>
+                        <div class="compose-diff-view compose-diff-old">@RenderUpgradeComposeSide(oldSide: true)</div>
                     }
                 </section>
                 <section class="compose-diff-pane">
                     <h3>目标版本（可编辑）</h3>
                     <div class="compose-editor">
-                        <div class="compose-diff-view compose-diff-highlight" aria-hidden="true">@((MarkupString)RenderUpgradeComposeSide(oldSide: false))</div>
+                        <div class="compose-diff-view compose-diff-highlight" aria-hidden="true">@RenderUpgradeComposeSide(oldSide: false)</div>
                         <textarea class="compose-diff-editor"
                                   @bind="_upgradeNewCompose"
                                   @bind:event="oninput"
@@ -2095,10 +2093,10 @@ else
         }
     }
 
-    /// <summary>给差异窗口输出按行 HTML（已编码）；旧侧标出将被移除的行，新侧叠在编辑器下面标出新增行。</summary>
-    private string RenderUpgradeComposeSide(bool oldSide)
+    /// <summary>输出差异窗口的一侧；旧侧标出将被移除的行，新侧叠在编辑器下面标出新增行。</summary>
+    private RenderFragment RenderUpgradeComposeSide(bool oldSide) => builder =>
     {
-        var builder = new StringBuilder();
+        var sequence = 0;
         foreach (var line in _upgradeDiff.Lines)
         {
             var text = oldSide ? line.OldText : line.NewText;
@@ -2110,13 +2108,12 @@ else
             var changed = oldSide
                 ? line.Kind == AppComposeDiffLineKind.Removed
                 : line.Kind == AppComposeDiffLineKind.Added;
-            builder.Append(changed ? "<span class=\"compose-diff-line is-changed\">" : "<span class=\"compose-diff-line\">");
-            builder.Append(WebUtility.HtmlEncode(text));
-            builder.Append("</span>");
+            builder.OpenElement(sequence++, "span");
+            builder.AddAttribute(sequence++, "class", changed ? "compose-diff-line is-changed" : "compose-diff-line");
+            builder.AddContent(sequence++, text);
+            builder.CloseElement();
         }
-
-        return builder.ToString();
-    }
+    };
 
     private async Task OpenUninstallAsync(InstalledAppItem app)
     {

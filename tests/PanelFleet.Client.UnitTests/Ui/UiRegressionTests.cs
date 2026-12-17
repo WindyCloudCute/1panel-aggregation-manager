@@ -101,11 +101,20 @@ public sealed class UiRegressionTests {
         var css = ReadWebFile("Components", "Pages", "AppStore.razor.css");
 
         Assert.Contains("class=\"compose-diff-view compose-diff-highlight\" aria-hidden=\"true\"", source, StringComparison.Ordinal);
-        Assert.Contains("@((MarkupString)RenderUpgradeComposeSide(oldSide: false))", source, StringComparison.Ordinal);
+        Assert.Contains("@RenderUpgradeComposeSide(oldSide: true)", source, StringComparison.Ordinal);
+        Assert.Contains("@RenderUpgradeComposeSide(oldSide: false)", source, StringComparison.Ordinal);
+        Assert.Contains("private RenderFragment RenderUpgradeComposeSide(bool oldSide) => builder =>", source, StringComparison.Ordinal);
+        Assert.Contains("builder.AddContent(sequence++, text);", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("MarkupString", source, StringComparison.Ordinal);
         Assert.Contains("class=\"compose-diff-editor\"", source, StringComparison.Ordinal);
         Assert.Contains("field-sizing: content", css, StringComparison.Ordinal);
         Assert.Contains("white-space: pre-wrap", css, StringComparison.Ordinal);
         Assert.Contains("pointer-events: none", css, StringComparison.Ordinal);
+        // RenderFragment 通过 RenderTreeBuilder 输出 span，不走 Razor 标记编译，不会自动带上
+        // CSS 隔离作用域属性；必须用 ::deep 从带作用域的父容器向下选择，否则 display:block 与高亮失效。
+        Assert.Contains(".compose-diff-view ::deep .compose-diff-line {", css, StringComparison.Ordinal);
+        Assert.Contains(".compose-diff-old ::deep .compose-diff-line.is-changed {", css, StringComparison.Ordinal);
+        Assert.Contains(".compose-diff-highlight ::deep .compose-diff-line {", css, StringComparison.Ordinal);
     }
 
     [Fact]

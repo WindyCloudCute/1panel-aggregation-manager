@@ -241,27 +241,27 @@ h3 {
     color: var(--muted);
 }
 
-.compose-diff-line {
+.compose-diff-view ::deep .compose-diff-line {
     display: block;
     min-height: 18px;
     color: var(--muted);
 }
 
-.compose-diff-line.is-changed {
+.compose-diff-view ::deep .compose-diff-line.is-changed {
     color: var(--text);
 }
 
-.compose-diff-old .compose-diff-line.is-changed {
+.compose-diff-old ::deep .compose-diff-line.is-changed {
     margin: 0 -12px;
     padding: 0 12px;
     background: color-mix(in srgb, var(--error) 22%, transparent);
 }
 
-.compose-diff-highlight .compose-diff-line {
+.compose-diff-highlight ::deep .compose-diff-line {
     color: transparent;
 }
 
-.compose-diff-highlight .compose-diff-line.is-changed {
+.compose-diff-highlight ::deep .compose-diff-line.is-changed {
     background: color-mix(in srgb, var(--success) 22%, transparent);
 }
 
